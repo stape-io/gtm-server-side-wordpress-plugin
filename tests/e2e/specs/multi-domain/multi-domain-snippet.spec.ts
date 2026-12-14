@@ -20,6 +20,9 @@ const EMPTY_ROW = emptyDomainRow() as Record< string, string >;
 const FR_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-FRROW1', web_container_url: `${ SGTM_URL }/fr` };
 const DE_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-DEROW1', web_container_url: `${ SGTM_URL }/de` };
 
+/** The main domain (no host), both listed domains and a host no row lists. */
+const EVERY_HOST = [ undefined, MATRIX_HOSTS.fr, MATRIX_HOSTS.de, MATRIX_HOSTS.other ] as const;
+
 const DEFAULT_GTM_JS = `${ SGTM_URL }/gtm.js?id=GTM-DEFAULT`;
 
 test( 'A filled row loads its own Web GTM ID from its own Server GTM container URL on its domain, while the main domain keeps the default setup @T00000000', MULTI_DOMAIN, async ( {
@@ -85,14 +88,14 @@ test( 'With the toggle on and every row empty, each host\'s GTM snippet block is
 } ) => {
 	await writeStoredOptions( { ...DEFAULT_SETUP_WITH_STAPE_ID, [ TOGGLE ]: '', [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: EMPTY_ROW, [ MATRIX_HOSTS.de ]: EMPTY_ROW } } );
 	const off: string[] = [];
-	for ( const host of [ undefined, MATRIX_HOSTS.fr, MATRIX_HOSTS.de, MATRIX_HOSTS.other ] ) {
+	for ( const host of EVERY_HOST ) {
 		await storefrontPage.goto( '/', { host } );
 		off.push( ( await storefrontPage.source() ).match( GTM_BLOCK )?.[ 0 ] ?? 'no GTM block' );
 	}
 
 	await writeStoredOptions( { [ TOGGLE ]: 'yes' } );
 	const on: string[] = [];
-	for ( const host of [ undefined, MATRIX_HOSTS.fr, MATRIX_HOSTS.de, MATRIX_HOSTS.other ] ) {
+	for ( const host of EVERY_HOST ) {
 		await storefrontPage.goto( '/', { host } );
 		on.push( ( await storefrontPage.source() ).match( GTM_BLOCK )?.[ 0 ] ?? 'no GTM block' );
 	}
