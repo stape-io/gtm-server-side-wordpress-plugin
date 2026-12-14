@@ -10,8 +10,11 @@
  */
 class PluginTest extends WP_UnitTestCase {
 
+	/**
+	 * The Web GTM ID saved in the settings is the one the plugin uses.
+	 */
 	public function test_reads_the_stored_web_gtm_id(): void {
-		update_option( 'gtm_server_side_web_container_id', 'GTM-PHPUNIT' );
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-PHPUNIT' );
 
 		$this->assertSame( 'GTM-PHPUNIT', GTM_Server_Side_Helpers::get_gtm_container_id() );
 	}
