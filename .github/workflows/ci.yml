@@ -60,6 +60,29 @@ jobs:
           npm run build
           git diff --exit-code -- assets/js/service-worker-patch.js
 
+  phpunit:
+    name: PHPUnit (WordPress integration)
+    # The suite runs on the WordPress pinned in .wp-env.phpunit.json, which a
+    # schedule doesn't change.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    # Stops a hung wp-env from burning a full runner hour.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      # Starts the plain WordPress site of .wp-env.phpunit.json, installs the
+      # Composer dev dependencies in its cli container and runs tests/phpunit.
+      # A failing test exits non-zero and fails the job (bin/phpunit.sh).
+      - run: npm run test:php
+
   e2e:
     name: End-to-end (WordPress + WooCommerce${{ github.event_name == 'schedule' && ', latest' || '' }})
     runs-on: ubuntu-latest
