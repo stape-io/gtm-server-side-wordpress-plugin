@@ -17,12 +17,17 @@ class GTM_Server_Side_Domain_Rows {
 	/** The fields of a row that the admin fills in. */
 	const FIELDS = array( 'web_container_id', 'web_container_url', 'web_identifier', 'cookie_keeper' );
 
+	const SOURCE_WPML = 'wpml';
+
 	const SOURCE_POLYLANG = 'polylang';
 
 	const SOURCE_TRANSLATEPRESS = 'translatepress';
 
 	/** How TranslatePress's Multiple Domains add-on marks a language's domain as in use. */
 	const TRANSLATEPRESS_DOMAIN_ENABLED = 'yes';
+
+	/** WPML's "A different domain per language" language URL format. */
+	const WPML_NEGOTIATION_DOMAINS = 2;
 
 	/** Polylang's "The language is set from different domains" mode. */
 	const POLYLANG_FORCE_LANG_DOMAINS = 3;
@@ -190,6 +195,7 @@ class GTM_Server_Side_Domain_Rows {
 	 */
 	private static function source_domains() {
 		$by_source = array(
+			self::SOURCE_WPML           => self::wpml_domains(),
 			self::SOURCE_POLYLANG       => self::polylang_domains(),
 			self::SOURCE_TRANSLATEPRESS => self::translatepress_domains(),
 		);
@@ -202,6 +208,27 @@ class GTM_Server_Side_Domain_Rows {
 			}
 		}
 		return $domains;
+	}
+
+	/**
+	 * WPML's language domains, while it is active and gives each language
+	 * its own domain. Read through WPML's documented `wpml_setting` filter,
+	 * which returns the default while WPML is inactive. WPML keeps the
+	 * domains of languages it no longer has active, so only active ones count.
+	 *
+	 * @return string[] Hosts, normalised.
+	 */
+	private static function wpml_domains() {
+		if ( self::WPML_NEGOTIATION_DOMAINS !== (int) apply_filters( 'wpml_setting', 0, 'language_negotiation_type' ) ) {
+			return array();
+		}
+		$domains = apply_filters( 'wpml_setting', array(), 'language_domains' );
+		$active  = apply_filters( 'wpml_active_languages', null, array( 'skip_missing' => 0 ) );
+		if ( ! is_array( $domains ) || ! is_array( $active ) ) {
+			return array();
+		}
+		$domains = array_intersect_key( $domains, $active );
+		return array_map( array( self::class, 'normalise_host' ), array_map( 'strval', array_values( $domains ) ) );
 	}
 
 	/**
