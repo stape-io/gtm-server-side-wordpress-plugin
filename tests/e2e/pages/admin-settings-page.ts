@@ -286,6 +286,21 @@ export class AdminSettingsPage {
 		return this.domainRow( host ).locator( 'label.error:visible' );
 	}
 
+	/** The Delete buttons of the domains table, one per domain that left its source plugin. */
+	get domainDeleteButtons(): Locator {
+		return this.domainsTable.getByRole( 'button', { name: /^Delete\b/ } );
+	}
+
+	/**
+	 * Clicks a listed domain's Delete and waits for its row to leave the
+	 * table. A confirmation dialog would be dismissed, as Playwright does with
+	 * any dialog, and keep the row, so this fails if Delete asks first.
+	 */
+	async deleteDomain( host: string ): Promise< void > {
+		await this.domainRow( host ).getByRole( 'button', { name: `Delete ${ host }` } ).click();
+		await expect( this.domainRow( host ) ).toHaveCount( 0 );
+	}
+
 	/** General tab: turns "Use multiple domains" on or off; on shows the domains table. */
 	async setMultipleDomains( on: boolean ): Promise< void > {
 		if ( ( await this.multiDomainsCheckbox.isChecked() ) !== on ) {

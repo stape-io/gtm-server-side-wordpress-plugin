@@ -557,19 +557,33 @@ class GTM_Server_Side_Admin_Settings_General {
 		$name         = GTM_SERVER_SIDE_FIELD_DOMAINS . '[' . $host . ']';
 		$status_own   = __( 'Own setup', 'gtm-server-side' );
 		$status_empty = __( 'Not set up: same as today', 'gtm-server-side' );
+		$has_left     = GTM_Server_Side_Domain_Rows::has_left_source( $host );
 		?>
 		<tr class="js-gtm-md-row">
 			<th scope="row">
 				<span class="gtm-md-domain"><?php echo esc_html( $host ); ?></span>
-				<span class="gtm-md-note">
+				<span class="gtm-md-note<?php echo $has_left ? ' gtm-md-note-left' : ''; ?>">
 					<?php
-					/* translators: %s: the multilingual plugin the domain comes from, such as WPML. */
-					echo esc_html( sprintf( __( 'From %s', 'gtm-server-side' ), self::source_label( $row['source'] ) ) );
+					echo esc_html(
+						$has_left
+							/* translators: %s: the multilingual plugin the domain came from, such as WPML. */
+							? sprintf( __( 'No longer in %s', 'gtm-server-side' ), self::source_label( $row['source'] ) )
+							/* translators: %s: the multilingual plugin the domain comes from, such as WPML. */
+							: sprintf( __( 'From %s', 'gtm-server-side' ), self::source_label( $row['source'] ) )
+					);
 					?>
 				</span>
 				<span class="gtm-md-status js-gtm-md-status" data-filled="<?php echo esc_attr( $status_own ); ?>" data-empty="<?php echo esc_attr( $status_empty ); ?>">
 					<?php echo esc_html( GTM_Server_Side_Domain_Rows::is_filled( $row ) ? $status_own : $status_empty ); ?>
 				</span>
+				<?php if ( $has_left ) : ?>
+					<button
+						type="button"
+						class="button-link button-link-delete gtm-md-delete js-gtm-md-delete"
+						data-name="<?php echo esc_attr( $name . '[delete]' ); ?>"
+						<?php /* translators: %s: domain. */ ?>
+						aria-label="<?php echo esc_attr( sprintf( __( 'Delete %s', 'gtm-server-side' ), $host ) ); ?>"><?php esc_html_e( 'Delete', 'gtm-server-side' ); ?></button>
+				<?php endif; ?>
 			</th>
 			<td>
 				<input
@@ -634,12 +648,20 @@ class GTM_Server_Side_Admin_Settings_General {
 	}
 
 	/**
-	 * The pill next to the toggle: how many domains were found, and where.
+	 * The pill next to the toggle: how many domains the source plugins list
+	 * now, and which. A domain that left its source is not counted.
 	 *
 	 * @param array $rows The listed domains, from GTM_Server_Side_Domain_Rows::listed().
 	 * @return string
 	 */
 	private static function domains_found_text( $rows ) {
+		$rows = array_filter(
+			$rows,
+			function ( $host ) {
+				return ! GTM_Server_Side_Domain_Rows::has_left_source( $host );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
 		if ( ! $rows ) {
 			return __( 'No domains found in WPML, Polylang or TranslatePress', 'gtm-server-side' );
 		}

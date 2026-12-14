@@ -78,3 +78,12 @@ export function multiDomainSourceLabel(): string {
 	}
 	return SOURCE_LABELS[ source as keyof typeof SOURCE_LABELS ];
 }
+
+/**
+ * A multilingual plugin other than the matrix site's (`MULTI_DOMAIN_SOURCE`),
+ * so not active there: a stored row with it as its source has left it.
+ */
+export function inactiveMultiDomainSource(): { source: keyof typeof SOURCE_LABELS; label: string } {
+	const source = process.env.MULTI_DOMAIN_SOURCE === 'wpml' ? 'polylang' : 'wpml';
+	return { source, label: SOURCE_LABELS[ source ] };
+}
