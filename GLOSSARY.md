@@ -37,3 +37,9 @@ _Avoid_: proxy, reverse proxy (for the feature as a whole)
 **Proxy path**:
 The path on the site's own host where Same Origin answers, such as `/gtm`.
 _Avoid_: same-origin path, Same-origin proxy path
+
+### Testing
+
+**Matrix site**:
+An e2e WordPress site started with one multilingual plugin active and its
+language domains on `*.localhost` hosts. Only the multi-domain specs run on it.
