@@ -656,7 +656,13 @@ MULTI_DOMAIN_SOURCE=polylang npm run test:e2e:multi-domain
   multi-domain test writes its settings to the database, and the `siteState`
   fixture saves the site before it and puts it back after, as for an
   exclusive test (`mu-plugins/site-state.php`). The matrix job runs one
-  worker, so no other test sees them.
+  worker, so no other test sees them. A test of what the pages print writes
+  the toggle, the domain rows and the default setup with
+  `writeStoredOptions( { … } )`, the case's `wp option update`: a string as
+  it is, an array serialized, no option hook run.
+- **Logged in on a language domain**: `localhost`'s cookies don't reach
+  `fr.localhost`, so `loginAsAdmin( { host: MATRIX_HOSTS.fr } )` logs the
+  browser in on that host.
 - **A test of what the General tab saves** for the domains table posts the
   form straight to the server with `adminSettingsPage.submitGeneralTab()`,
   which skips the tab's own script, so it checks what the server accepts.
