@@ -14,7 +14,8 @@ dataLayer.
 
 ## Release flow
 
-Task branches (`DEV-1234-...`) and epic branches merge into `master`, which
+Task branches (`feature/DEV-1234-...`, `fix/DEV-1234-...` for bugs) and epic
+branches merge into `master`, which
 publishes nothing. A release is a `vX.Y.Z` branch from `master` that bumps the
 version and adds the changelog, merged into `master` with a merge commit. The
 `X.Y.Z` tag (no `v`) then runs `.github/workflows/deploy.yml`, which publishes
