@@ -269,4 +269,34 @@ class DomainListTest extends WP_UnitTestCase {
 		$this->assertSame( 'GTM-FR2', GTM_Server_Side_Domain_Rows::listed()['example.fr']['web_container_id'] );
 		$this->assertSame( 'fr loader', get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS )['example.fr']['js'] );
 	}
+
+	public function test_a_front_end_page_reads_no_source_plugin(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_PLACEMENT, GTM_SERVER_SIDE_FIELD_PLACEMENT_VALUE_CODE );
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-FRONT' );
+		// The plugin loaded before this test placed the snippet by code, so
+		// the snippet's hooks are added now, as a page load would add them.
+		GTM_Server_Side_Tracking_Code::instance()->init();
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'example.fr' => $this->stored_row( 'wpml', 'GTM-FR' ) ) );
+		$this->wpml_with_domains( array( 'fr' => 'example.fr' ) );
+		$reads = array();
+		$count = static function ( $value, $what ) use ( &$reads ) {
+			$reads[] = $what;
+			return $value;
+		};
+		add_filter( 'wpml_setting', $count, 1, 2 );
+		add_filter( 'wpml_active_languages', static function ( $value ) use ( $count ) { return $count( $value, 'wpml_active_languages' ); }, 1 );
+		add_filter( 'option_polylang', static function ( $value ) use ( $count ) { return $count( $value, 'polylang' ); } );
+		add_filter( 'option_trp_settings', static function ( $value ) use ( $count ) { return $count( $value, 'trp_settings' ); } );
+
+		$this->go_to( home_url( '/' ) );
+		ob_start();
+		do_action( 'wp_head' );
+		do_action( 'wp_body_open' );
+		do_action( 'wp_footer' );
+		$page = ob_get_clean();
+
+		$this->assertStringContainsString( 'GTM-FRONT', $page, 'The page printed no GTM snippet, so it proves nothing.' );
+		$this->assertSame( array(), $reads );
+	}
 }
