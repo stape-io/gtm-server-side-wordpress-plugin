@@ -17,6 +17,9 @@ class GTM_Server_Side_Domain_Rows {
 	/** The fields of a row that the admin fills in. */
 	const FIELDS = array( 'web_container_id', 'web_container_url', 'web_identifier', 'cookie_keeper' );
 
+	/** The field the General tab posts as `yes` for a row the admin deleted. */
+	const DELETE_FIELD = 'delete';
+
 	const SOURCE_WPML = 'wpml';
 
 	const SOURCE_POLYLANG = 'polylang';
@@ -104,21 +107,28 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
-	 * Whether `$host` has a stored row that its source no longer lists:
-	 * the domain was removed there, or the source plugin left its
+	 * Whether `$host` has a stored row that no source lists any more: the
+	 * domain was removed there, or its source plugin left its
 	 * domain-per-language mode or was deactivated. Only such a row can be
-	 * deleted.
+	 * deleted, so a domain another source now lists stays.
 	 *
 	 * @param string $host A host, as listed() keys it.
 	 * @return bool
 	 */
 	public static function has_left_source( $host ) {
-		$stored = self::stored();
-		if ( ! isset( $stored[ $host ] ) ) {
-			return false;
-		}
-		$source_domains = self::source_domains();
-		return ( $source_domains[ $host ] ?? null ) !== ( $stored[ $host ]['source'] ?? null );
+		return isset( self::stored()[ $host ] ) && ! isset( self::source_domains()[ $host ] );
+	}
+
+	/**
+	 * The part of a per-domain transient's name that stands for `$host`:
+	 * the first 12 hex characters of its md5, so that a long host keeps the
+	 * name within WordPress's limit.
+	 *
+	 * @param string $host A normalised host.
+	 * @return string
+	 */
+	public static function host_key( $host ) {
+		return substr( md5( $host ), 0, 12 );
 	}
 
 	/**
@@ -159,7 +169,8 @@ class GTM_Server_Side_Domain_Rows {
 	 * The result is listed(), with the posted fields of each listed host
 	 * that passes validation. A refused row keeps what it had and adds a
 	 * settings error. A row posted with `delete` set to `yes` is removed if
-	 * it has left its source, and saved as usual if not. A host nobody lists is dropped, and a form that posts
+	 * it has left its source, and keeps what it had if not. A host nobody
+	 * lists is dropped, and a form that posts
 	 * no rows keeps the stored ones. A site that has no rows and keeps the
 	 * toggle off stores nothing: false, which update_option() sees as the
 	 * missing option's value.
@@ -175,8 +186,10 @@ class GTM_Server_Side_Domain_Rows {
 			if ( ! isset( $rows[ $host ] ) || ! is_array( $fields ) ) {
 				continue;
 			}
-			if ( GTM_SERVER_SIDE_FIELD_VALUE_YES === ( $fields['delete'] ?? '' ) && self::has_left_source( $host ) ) {
-				unset( $rows[ $host ] );
+			if ( GTM_SERVER_SIDE_FIELD_VALUE_YES === ( $fields[ self::DELETE_FIELD ] ?? '' ) ) {
+				if ( self::has_left_source( $host ) ) {
+					unset( $rows[ $host ] );
+				}
 				continue;
 			}
 			$row    = self::row_from_form( $fields, $rows[ $host ]['source'] );

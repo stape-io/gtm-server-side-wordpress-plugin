@@ -199,6 +199,13 @@ class DomainListTest extends WP_UnitTestCase {
 		$this->assertTrue( GTM_Server_Side_Domain_Rows::has_left_source( 'example.fr' ) );
 	}
 
+	public function test_a_stored_domain_another_source_now_lists_has_not_left(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'example.fr' => $this->stored_row( 'polylang', 'GTM-FR' ) ) );
+		$this->wpml_with_domains( array( 'fr' => 'example.fr' ) );
+
+		$this->assertFalse( GTM_Server_Side_Domain_Rows::has_left_source( 'example.fr' ) );
+	}
+
 	public function test_a_domain_not_stored_yet_has_not_left_its_source(): void {
 		$this->wpml_with_domains( array( 'fr' => 'example.fr' ) );
 
@@ -274,15 +281,9 @@ class DomainListTest extends WP_UnitTestCase {
 	public function test_a_domain_its_source_still_serves_cannot_be_deleted(): void {
 		$this->fr_left_wpml_and_de_still_in_it();
 
-		$this->save_rows(
-			array(
-				'example.de' => array(
-					'web_container_id' => 'GTM-DE',
-					'delete'           => 'yes',
-				),
-			)
-		);
+		$this->save_rows( array( 'example.de' => array( 'delete' => 'yes' ) ) );
 
+		// The Delete link posts no fields, so the row keeps what it had.
 		$rows = GTM_Server_Side_Domain_Rows::listed();
 		$this->assertSame( array( 'example.de', 'example.fr' ), array_keys( $rows ) );
 		$this->assertSame( 'GTM-DE', $rows['example.de']['web_container_id'] );
