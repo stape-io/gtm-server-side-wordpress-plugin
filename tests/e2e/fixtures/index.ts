@@ -64,7 +64,9 @@ import {
 	readStoredOptionAutoload,
 	readStoredOptions,
 	restoreSiteState,
+	writeStoredArrayOption,
 	type PluginOptionName,
+	type StoredArray,
 	type StoredValue,
 } from '../api/site-state';
 import { createCoupon, deleteCoupon, type CreatedCoupon } from '../api/coupons';
@@ -420,6 +422,14 @@ type ShopFixtures = {
 	 */
 	deleteStoredOption: ( name: PluginOptionName ) => Promise< void >;
 	/**
+	 * Stores one of the plugin's array options straight in the database, with
+	 * no save hook (see writeStoredArrayOption()): a state the settings form
+	 * can't reach by itself, such as a stored domain row its source plugin no
+	 * longer lists. Exclusive and multi-domain tests only, whose siteState
+	 * puts it back.
+	 */
+	writeStoredArrayOption: ( name: PluginOptionName, value: StoredArray ) => Promise< void >;
+	/**
 	 * Option: uncaught errors pageErrors lets through, set with `test.use()` for
 	 * a case that lists a known defect's error under "Not covered here". Only
 	 * an uncaught error from the plugin with exactly that message is let
@@ -538,6 +548,15 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 		await use( async ( name ) => {
 			expect( testInfo.tags, 'deleteStoredOption() in a test without EXCLUSIVE' ).toContain( EXCLUSIVE.tag );
 			await deleteStoredOption( requestUtils, name );
+		} );
+	},
+	writeStoredArrayOption: async ( { requestUtils }, use, testInfo ) => {
+		await use( async ( name, value ) => {
+			expect(
+				testInfo.tags.some( ( tag ) => tag === EXCLUSIVE.tag || tag === MULTI_DOMAIN.tag ),
+				'writeStoredArrayOption() in a test without EXCLUSIVE or MULTI_DOMAIN'
+			).toBe( true );
+			await writeStoredArrayOption( requestUtils, name, value );
 		} );
 	},
 	dataLayer: async ( { page }, use ) => {

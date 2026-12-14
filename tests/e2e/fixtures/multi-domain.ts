@@ -43,8 +43,8 @@ export function domainRowFields( host: string, fields: Partial< Record< DomainRo
  * A stored domain row with every field empty, from the matrix site's plugin
  * (`MULTI_DOMAIN_SOURCE`), the row a listed domain gets until it is filled.
  */
-export function emptyDomainRow(): Record< 'source' | DomainRowField, string | undefined > {
-	return { source: process.env.MULTI_DOMAIN_SOURCE, web_container_id: '', web_container_url: '', web_identifier: '', cookie_keeper: '' };
+export function emptyDomainRow(): Record< 'source' | DomainRowField, string > {
+	return { source: process.env.MULTI_DOMAIN_SOURCE ?? '', web_container_id: '', web_container_url: '', web_identifier: '', cookie_keeper: '' };
 }
 
 /**
