@@ -304,6 +304,8 @@ class GTM_Server_Side_Admin_Settings_General {
 			)
 		);
 
+		GTM_Server_Side_Domain_Rows::register_settings();
+
 		register_setting(
 			GTM_SERVER_SIDE_ADMIN_GROUP,
 			GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER,
