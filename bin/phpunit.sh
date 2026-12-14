@@ -15,4 +15,4 @@ plugin_dir="wp-content/plugins/$( basename "$PWD" )"
 
 npx wp-env --config="$config" start
 npx wp-env --config="$config" run cli --env-cwd="$plugin_dir" composer install --no-interaction --no-progress
-npx wp-env --config="$config" run cli --env-cwd="$plugin_dir" vendor/bin/phpunit "$@"
+npx wp-env --config="$config" run cli --env-cwd="$plugin_dir" vendor/bin/phpunit -- "$@"
