@@ -77,6 +77,24 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
+	 * Whether `$host` has a stored row that its source no longer lists:
+	 * the domain was removed there, or the source plugin left its
+	 * domain-per-language mode or was deactivated. Only such a row can be
+	 * deleted.
+	 *
+	 * @param string $host A host, as listed() keys it.
+	 * @return bool
+	 */
+	public static function has_left_source( $host ) {
+		$stored = self::stored();
+		if ( ! isset( $stored[ $host ] ) ) {
+			return false;
+		}
+		$source_domains = self::source_domains();
+		return ( $source_domains[ $host ] ?? null ) !== ( $stored[ $host ]['source'] ?? null );
+	}
+
+	/**
 	 * Whether a row has any field set, making it its own setup.
 	 *
 	 * @param array<string, string> $row A row of listed().

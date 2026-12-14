@@ -124,4 +124,56 @@ class DomainListTest extends WP_UnitTestCase {
 
 		$this->assertSame( array( 'example.fr' ), array_keys( GTM_Server_Side_Domain_Rows::listed() ) );
 	}
+
+	/**
+	 * A stored row, as a save of the General tab leaves it.
+	 *
+	 * @param string $source       The row's source.
+	 * @param string $web_gtm_id   The row's Web GTM ID.
+	 * @return array<string, string>
+	 */
+	private function stored_row( string $source, string $web_gtm_id = '' ): array {
+		return array(
+			'source'            => $source,
+			'web_container_id'  => $web_gtm_id,
+			'web_container_url' => '',
+			'web_identifier'    => '',
+			'cookie_keeper'     => '',
+		);
+	}
+
+	public function test_a_stored_domain_its_source_no_longer_lists_has_left_it_and_keeps_its_settings(): void {
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'example.de' => $this->stored_row( 'wpml' ),
+				'example.fr' => $this->stored_row( 'wpml', 'GTM-FR' ),
+			)
+		);
+		$this->wpml_with_domains( array( 'de' => 'example.de' ) );
+
+		$this->assertTrue( GTM_Server_Side_Domain_Rows::has_left_source( 'example.fr' ) );
+		$this->assertFalse( GTM_Server_Side_Domain_Rows::has_left_source( 'example.de' ) );
+		$this->assertSame( 'GTM-FR', GTM_Server_Side_Domain_Rows::listed()['example.fr']['web_container_id'] );
+	}
+
+	public function test_every_domain_of_a_deactivated_source_has_left_it(): void {
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'example.de' => $this->stored_row( 'wpml' ),
+				'example.fr' => $this->stored_row( 'wpml' ),
+			)
+		);
+
+		$this->assertTrue( GTM_Server_Side_Domain_Rows::has_left_source( 'example.de' ) );
+		$this->assertTrue( GTM_Server_Side_Domain_Rows::has_left_source( 'example.fr' ) );
+	}
+
+	public function test_a_domain_not_stored_yet_has_not_left_its_source(): void {
+		$this->wpml_with_domains( array( 'fr' => 'example.fr' ) );
+
+		$this->assertFalse( GTM_Server_Side_Domain_Rows::has_left_source( 'example.fr' ) );
+		$this->assertFalse( GTM_Server_Side_Domain_Rows::has_left_source( 'example.it' ) );
+	}
 }
