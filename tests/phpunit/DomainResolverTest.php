@@ -351,6 +351,31 @@ class DomainResolverTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Saving a row with a new Web GTM ID generates its disguised values
+	 * again; the rows that kept theirs keep their disguised values.
+	 */
+	public function test_a_rows_disguised_values_follow_its_saved_ids(): void {
+		$this->store_rows( array( 'de.localhost' => array( 'web_container_id' => 'GTM-DE' ) + self::FR_ROW ) );
+		$this->setup_for( 'de.localhost' );
+		$de_id = GTM_Server_Side_Helpers::get_gtm_container_id();
+		$this->setup_for( 'fr.localhost' );
+		GTM_Server_Side_Helpers::get_gtm_container_id();
+
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'fr.localhost' => array( 'web_container_id' => 'GTM-FR2' ) + self::FR_ROW,
+				'de.localhost' => array( 'web_container_id' => 'GTM-DE' ) + self::FR_ROW,
+			)
+		);
+
+		$this->setup_for( 'fr.localhost' );
+		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-FR2' ) ), GTM_Server_Side_Helpers::get_gtm_container_id() ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$this->setup_for( 'de.localhost' );
+		$this->assertSame( $de_id, GTM_Server_Side_Helpers::get_gtm_container_id() );
+	}
+
+	/**
 	 * A row with only a Web GTM ID loads Google's standard gtm.js, with nothing
 	 * from the default setup.
 	 */

@@ -56,7 +56,47 @@ class GTM_Server_Side_Domain_Resolver {
 	 */
 	public static function cache_key( $option ) {
 		$host = self::matched_host();
-		return '' === $host ? $option : $option . '__' . substr( md5( $host ), 0, 12 );
+		return '' === $host ? $option : self::row_cache_key( $option, $host );
+	}
+
+	/**
+	 * Forgets the generated values of every row whose Web GTM ID or Stape
+	 * container ID a save changed, and of every row it removed, as the
+	 * update_option hook of the rows.
+	 *
+	 * @param mixed $old_rows The rows before the save.
+	 * @param mixed $new_rows The rows after it.
+	 * @return void
+	 */
+	public static function forget_changed_generated_values( $old_rows, $new_rows ) {
+		$new_rows = is_array( $new_rows ) ? $new_rows : array();
+		foreach ( is_array( $old_rows ) ? $old_rows : array() as $host => $old ) {
+			$new = $new_rows[ $host ] ?? null;
+			if (
+				is_array( $new )
+				&& ( $old['web_container_id'] ?? '' ) === ( $new['web_container_id'] ?? '' )
+				&& ( $old['web_identifier'] ?? '' ) === ( $new['web_identifier'] ?? '' )
+			) {
+				continue;
+			}
+			$host = GTM_Server_Side_Domain_Rows::normalise_host( (string) $host );
+			GTM_Server_Side_Helpers::delete_cache_field( self::row_cache_key( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, $host ) );
+			GTM_Server_Side_Helpers::delete_cache_field( self::row_cache_key( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER, $host ) );
+		}
+	}
+
+	/**
+	 * The name a row's generated value of `$option` is cached under: the
+	 * option plus the first 12 hex characters of the host's md5, which keeps
+	 * a long host under WordPress's limit on transient names (DEV-14651,
+	 * decision 11).
+	 *
+	 * @param string $option The option the value is generated from.
+	 * @param string $host   The row's normalised host.
+	 * @return string
+	 */
+	private static function row_cache_key( $option, $host ) {
+		return $option . '__' . substr( md5( $host ), 0, 12 );
 	}
 
 	/**
@@ -93,7 +133,7 @@ class GTM_Server_Side_Domain_Resolver {
 		if ( GTM_SERVER_SIDE_FIELD_VALUE_YES !== get_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ) ) {
 			return '';
 		}
-		$host = self::request_host();
+		$host = self::host_header();
 		if ( '' === $host ) {
 			return '';
 		}
@@ -116,13 +156,13 @@ class GTM_Server_Side_Domain_Resolver {
 	}
 
 	/**
-	 * The request's host, normalised: the Host header only, never
+	 * The request's Host header, normalised: the Host header only, never
 	 * X-Forwarded-Host, which any client can send and page caches don't key
 	 * on, nor home_url(), which multilingual plugins rewrite per language.
 	 *
 	 * @return string Empty when the header is missing or is not a host with an optional port.
 	 */
-	private static function request_host() {
+	private static function host_header() {
 		$raw = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
 		/**
 		 * Filters the host the domain rows are matched against, for a proxy
