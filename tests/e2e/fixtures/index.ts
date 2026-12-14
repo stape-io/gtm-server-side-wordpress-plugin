@@ -71,6 +71,7 @@ import { createCoupon, deleteCoupon, type CreatedCoupon } from '../api/coupons';
 import { createTaxRate, deleteTaxRate, type CreatedTaxRate, type TaxRateOptions } from '../api/taxes';
 import { STORE_OPTIONS_COOKIE, storeOptionsCookieValue, type StoreOptions } from './store-options';
 import { EXCLUSIVE } from './exclusive';
+import { MULTI_DOMAIN } from './multi-domain';
 
 /** Read by mu-plugins/record-php-errors.php; the PHP side names it GTM_SERVER_SIDE_E2E_PHP_ERRORS_COOKIE. */
 const PHP_ERRORS_COOKIE = 'gtm_e2e_php_errors';
@@ -462,7 +463,9 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 	knownPageErrors: [ [], { option: true } ],
 	siteState: [
 		async ( { requestUtils }, use, testInfo ) => {
-			if ( ! testInfo.tags.includes( EXCLUSIVE.tag ) ) {
+			// A multi-domain test writes its settings to the database too: the
+			// storeOptions() cookie doesn't reach a matrix site's other hosts.
+			if ( ! testInfo.tags.includes( EXCLUSIVE.tag ) && ! testInfo.tags.includes( MULTI_DOMAIN.tag ) ) {
 				await use();
 				return;
 			}
@@ -475,8 +478,10 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 		{ auto: true },
 	],
 	pageErrors: [
-		async ( { page, pluginDir, knownPageErrors }, use ) => {
+		async ( { page, baseURL, pluginDir, knownPageErrors }, use ) => {
 			const errors: string[] = [];
+			const storeHost = baseURL ? new URL( baseURL ).host : undefined;
+			const onLanguageDomain = () => new URL( page.url() ).host !== storeHost;
 			// Only errors from the plugin's own scripts count: WooCommerce, the
 			// theme and other plugins log their own (SCRIPT_DEBUG makes React
 			// warn through console.error), and they change with every release.
@@ -492,14 +497,15 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 				errors.push( error.message );
 			} );
 			// "Failed to load resource" lines are judged by URL below instead, and
-			// so are CORS refusals: Chrome reports them as the page's own, and on
-			// a matrix site's language domain (fr.localhost) every asset of core,
-			// WooCommerce and the theme still comes from the main domain.
+			// so are CORS refusals on a matrix site's language domain
+			// (fr.localhost): Chrome reports them as the page's own, and every
+			// asset of core, WooCommerce and the theme still comes from the main
+			// domain. On the store's own host a CORS refusal still counts.
 			page.on( 'console', ( message ) => {
 				if (
 					message.type() === 'error' &&
 					! message.text().startsWith( 'Failed to load resource' ) &&
-					! message.text().includes( 'has been blocked by CORS policy' ) &&
+					! ( onLanguageDomain() && message.text().includes( 'has been blocked by CORS policy' ) ) &&
 					isPluginScript( message.location().url, pluginDir, page.url() )
 				) {
 					errors.push( message.text() );
