@@ -6,8 +6,8 @@
  */
 
 /**
- * Until GTM4WP mode follows the domain rows, it keeps the default setup on
- * every host, with its three values together.
+ * GTM4WP mode keeps the default setup on every host, with its three values
+ * together, until DEV-14658 makes it follow the domain rows.
  */
 class TrackingGtm4wpTest extends WP_UnitTestCase {
 

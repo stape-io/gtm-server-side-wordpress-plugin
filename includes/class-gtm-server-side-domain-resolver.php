@@ -11,7 +11,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Picks the GTM setup a request gets: the filled domain row of its host, or
- * the default setup. Matches once per request and keeps the result.
+ * the default setup.
  */
 class GTM_Server_Side_Domain_Resolver {
 	/**
@@ -49,8 +49,7 @@ class GTM_Server_Side_Domain_Resolver {
 	/**
 	 * The name a generated (disguised) value of `$option` is cached under
 	 * for this request's setup: the option itself for the default setup, the
-	 * option plus a short hash of the host for a row, so that one domain's
-	 * values never show on another.
+	 * option plus a short hash of the host for a row.
 	 *
 	 * @param string $option GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID or GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER.
 	 * @return string
@@ -71,9 +70,7 @@ class GTM_Server_Side_Domain_Resolver {
 	}
 
 	/**
-	 * The host whose filled row this request gets. Matched once per visitor
-	 * request. Without a visitor it is always the default setup, read as the
-	 * options are now, since an admin save changes them mid-request.
+	 * The host whose filled row this request gets.
 	 *
 	 * @return string Empty for the default setup.
 	 */
@@ -110,8 +107,7 @@ class GTM_Server_Side_Domain_Resolver {
 
 	/**
 	 * Whether the request comes from a visitor on a front-end page or REST
-	 * route. Cron and WP-CLI have no visitor host, and admin and admin-ajax
-	 * always work on the default setup.
+	 * route. Admin and admin-ajax always work on the default setup.
 	 *
 	 * @return bool
 	 */
@@ -127,7 +123,7 @@ class GTM_Server_Side_Domain_Resolver {
 	 * @return string Empty when the header is missing or is not a host with an optional port.
 	 */
 	private static function request_host() {
-		$raw = isset( $_SERVER['HTTP_HOST'] ) ? wp_unslash( $_SERVER['HTTP_HOST'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$raw = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
 		/**
 		 * Filters the host the domain rows are matched against, for a proxy
 		 * that rewrites the Host header. Hook it before `plugins_loaded`.

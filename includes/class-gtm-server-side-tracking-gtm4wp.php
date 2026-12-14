@@ -10,9 +10,8 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Rewrites GTM4WP's snippet with the default setup, on every domain: its Web
- * GTM ID, server host and Stape container ID move together, so a domain row
- * never mixes with it.
+ * Rewrites GTM4WP's snippet with the default setup, on every domain, until
+ * DEV-14658 makes it follow the domain rows.
  */
 class GTM_Server_Side_Tracking_Gtm4wp {
 	use GTM_Server_Side_Singleton;

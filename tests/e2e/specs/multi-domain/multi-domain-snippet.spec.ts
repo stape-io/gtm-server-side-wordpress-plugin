@@ -5,10 +5,6 @@ import { GTM_BLOCK, SGTM_URL } from '../../data-layer/gtm-snippet';
 const TOGGLE = 'gtm_server_side_multi_domain_enable';
 const DOMAINS = 'gtm_server_side_domains';
 
-/**
- * The default setup every test starts from: a Web GTM ID served from the sGTM
- * URL, without a Stape container ID, Cookie Keeper or a loader from the API.
- */
 const DEFAULT_SETUP = {
 	gtm_server_side_web_container_id: 'GTM-DEFAULT',
 	gtm_server_side_web_container_url: SGTM_URL,
@@ -17,9 +13,10 @@ const DEFAULT_SETUP = {
 	gtm_server_side_gtm_custom_loader_from_api: '',
 } as const;
 
+const DEFAULT_SETUP_WITH_STAPE_ID = { ...DEFAULT_SETUP, gtm_server_side_web_identifier: 'abcdefgh' } as const;
+
 const EMPTY_ROW = emptyDomainRow() as Record< string, string >;
 
-/** Rows on paths of the sGTM URL, which stubGtm answers, so each domain's requests tell apart. */
 const FR_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-FRROW1', web_container_url: `${ SGTM_URL }/fr` };
 const DE_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-DEROW1', web_container_url: `${ SGTM_URL }/de` };
 
@@ -86,9 +83,7 @@ test( 'With the toggle on and every row empty, each host\'s GTM snippet block is
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
-	// With a Stape container ID, so the disguised values, generated once and
-	// kept, are part of what has to stay the same.
-	await writeStoredOptions( { ...DEFAULT_SETUP, gtm_server_side_web_identifier: 'abcdefgh', [ TOGGLE ]: '', [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: EMPTY_ROW, [ MATRIX_HOSTS.de ]: EMPTY_ROW } } );
+	await writeStoredOptions( { ...DEFAULT_SETUP_WITH_STAPE_ID, [ TOGGLE ]: '', [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: EMPTY_ROW, [ MATRIX_HOSTS.de ]: EMPTY_ROW } } );
 	const off: string[] = [];
 	for ( const host of [ undefined, MATRIX_HOSTS.fr, MATRIX_HOSTS.de, MATRIX_HOSTS.other ] ) {
 		await storefrontPage.goto( '/', { host } );
@@ -122,7 +117,7 @@ test( 'A filled row without a Stape container ID loads the standard gtm.js path,
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
-	await writeStoredOptions( { ...DEFAULT_SETUP, gtm_server_side_web_identifier: 'abcdefgh', [ TOGGLE ]: 'yes', [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: FR_ROW, [ MATRIX_HOSTS.de ]: EMPTY_ROW } } );
+	await writeStoredOptions( { ...DEFAULT_SETUP_WITH_STAPE_ID, [ TOGGLE ]: 'yes', [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: FR_ROW, [ MATRIX_HOSTS.de ]: EMPTY_ROW } } );
 
 	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.fr } );
 
@@ -134,8 +129,7 @@ test( 'A filled row without a Stape container ID loads the standard gtm.js path,
 
 test( 'A filled row with only a Web GTM ID loads gtm.js from www.googletagmanager.com @T00000000', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
 	await writeStoredOptions( {
-		...DEFAULT_SETUP,
-		gtm_server_side_web_identifier: 'abcdefgh',
+		...DEFAULT_SETUP_WITH_STAPE_ID,
 		[ TOGGLE ]: 'yes',
 		[ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: { ...EMPTY_ROW, web_container_id: 'GTM-FRONLY' }, [ MATRIX_HOSTS.de ]: EMPTY_ROW },
 	} );
@@ -151,8 +145,7 @@ test( 'A filled row with its own Stape container ID loads from its own Server GT
 	storefrontPage,
 } ) => {
 	await writeStoredOptions( {
-		...DEFAULT_SETUP,
-		gtm_server_side_web_identifier: 'abcdefgh',
+		...DEFAULT_SETUP_WITH_STAPE_ID,
 		[ TOGGLE ]: 'yes',
 		[ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: { ...FR_ROW, web_identifier: 'frstape1' }, [ MATRIX_HOSTS.de ]: EMPTY_ROW },
 	} );
