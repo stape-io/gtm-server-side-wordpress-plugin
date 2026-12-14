@@ -36,6 +36,9 @@ export class AdminSettingsPage {
 		this.requireExclusive();
 		await this.page.evaluate( () => {
 			( window as SamePageMarker ).gtmE2eSamePage = true;
+			// Leaving a field shows its message, which moves the button: a click
+			// that blurred it on the way down would be released elsewhere.
+			( document.activeElement as HTMLElement | null )?.blur();
 		} );
 		await this.saveButton.click();
 		return ! ( await this.page.evaluate( () => ( window as SamePageMarker ).gtmE2eSamePage === true ) );
