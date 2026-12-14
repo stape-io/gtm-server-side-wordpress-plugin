@@ -12,6 +12,7 @@
 /.gitignore export-ignore
 README.md export-ignore
 CLAUDE.md export-ignore
+GLOSSARY.md export-ignore
 package.json export-ignore
 package-lock.json export-ignore
 tsconfig.json export-ignore
