@@ -30,7 +30,7 @@ export type MatrixHost = ( typeof MATRIX_HOSTS )[ keyof typeof MATRIX_HOSTS ];
 /**
  * The details of a multi-domain test that saves the settings in wp-admin: a
  * multi-domain test (above) that is also exclusive (EXCLUSIVE, ./exclusive.ts),
- * since the save writes what every page reads and siteState puts it back.
+ * since AdminSettingsPage saves only in a test that carries EXCLUSIVE's tag.
  */
 export const MULTI_DOMAIN_EXCLUSIVE: { tag: string[]; lock: typeof EXCLUSIVE.lock } = {
 	tag: [ MULTI_DOMAIN.tag, EXCLUSIVE.tag ],
