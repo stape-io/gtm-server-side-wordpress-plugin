@@ -77,3 +77,20 @@ export function multiDomainSourceLabel(): string {
 	}
 	return SOURCE_LABELS[ source as keyof typeof SOURCE_LABELS ];
 }
+
+/** The slug requestUtils gives each multilingual plugin a matrix site can run. */
+const SOURCE_PLUGINS = {
+	polylang: 'polylang',
+	translatepress: 'translatepress-multilingual',
+	wpml: 'wpml-multilingual-cms',
+} as const;
+
+/**
+ * The matrix site's multilingual plugin as `requestUtils.deactivatePlugin()`
+ * names it, from `MULTI_DOMAIN_SOURCE`. A test that deactivates it makes every
+ * domain it listed leave it; siteState activates it again afterwards.
+ */
+export function multiDomainSourcePlugin(): string {
+	multiDomainSourceLabel();
+	return SOURCE_PLUGINS[ process.env.MULTI_DOMAIN_SOURCE as keyof typeof SOURCE_PLUGINS ];
+}

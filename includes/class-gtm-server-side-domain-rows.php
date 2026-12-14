@@ -55,6 +55,33 @@ class GTM_Server_Side_Domain_Rows {
 				'sanitize_callback' => array( self::class, 'sanitize' ),
 			)
 		);
+		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_DOMAINS, array( self::class, 'forget_removed_rows' ), 10, 2 );
+	}
+
+	/**
+	 * Removes the loader and the disguised values of every row a save of
+	 * the rows removed, as the rows option's update_option action.
+	 *
+	 * @param mixed $old_rows The rows before the save.
+	 * @param mixed $new_rows The rows after it.
+	 * @return void
+	 */
+	public static function forget_removed_rows( $old_rows, $new_rows ) {
+		$removed = array_diff_key( is_array( $old_rows ) ? $old_rows : array(), is_array( $new_rows ) ? $new_rows : array() );
+		if ( ! $removed ) {
+			return;
+		}
+
+		$loaders = get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS );
+		if ( is_array( $loaders ) && array_intersect_key( $loaders, $removed ) ) {
+			update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, array_diff_key( $loaders, $removed ) );
+		}
+
+		foreach ( array_keys( $removed ) as $host ) {
+			$host_key = substr( md5( (string) $host ), 0, 12 );
+			GTM_Server_Side_Helpers::delete_cache_field( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID . '__' . $host_key );
+			GTM_Server_Side_Helpers::delete_cache_field( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER . '__' . $host_key );
+		}
 	}
 
 	/**
@@ -131,7 +158,8 @@ class GTM_Server_Side_Domain_Rows {
 	 *
 	 * The result is listed(), with the posted fields of each listed host
 	 * that passes validation. A refused row keeps what it had and adds a
-	 * settings error. A host nobody lists is dropped, and a form that posts
+	 * settings error. A row posted with `delete` set to `yes` is removed if
+	 * it has left its source, and saved as usual if not. A host nobody lists is dropped, and a form that posts
 	 * no rows keeps the stored ones. A site that has no rows and keeps the
 	 * toggle off stores nothing: false, which update_option() sees as the
 	 * missing option's value.
@@ -145,6 +173,10 @@ class GTM_Server_Side_Domain_Rows {
 		foreach ( is_array( $posted ) ? $posted : array() as $host => $fields ) {
 			$host = self::normalise_host( (string) $host );
 			if ( ! isset( $rows[ $host ] ) || ! is_array( $fields ) ) {
+				continue;
+			}
+			if ( GTM_SERVER_SIDE_FIELD_VALUE_YES === ( $fields['delete'] ?? '' ) && self::has_left_source( $host ) ) {
+				unset( $rows[ $host ] );
 				continue;
 			}
 			$row    = self::row_from_form( $fields, $rows[ $host ]['source'] );

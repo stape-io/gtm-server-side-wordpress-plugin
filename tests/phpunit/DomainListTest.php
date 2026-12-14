@@ -176,4 +176,97 @@ class DomainListTest extends WP_UnitTestCase {
 		$this->assertFalse( GTM_Server_Side_Domain_Rows::has_left_source( 'example.fr' ) );
 		$this->assertFalse( GTM_Server_Side_Domain_Rows::has_left_source( 'example.it' ) );
 	}
+
+	/**
+	 * Stores fr (left WPML, with its own setup) and de (still in WPML), each
+	 * with a loader and disguised values, and turns the toggle on: the state
+	 * a General tab save starts from.
+	 */
+	private function fr_left_wpml_and_de_still_in_it(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, 'yes' );
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'example.de' => $this->stored_row( 'wpml' ),
+				'example.fr' => $this->stored_row( 'wpml', 'GTM-FR' ),
+			)
+		);
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
+			array(
+				'example.de' => array(
+					'js'    => 'de loader',
+					'error' => '',
+				),
+				'example.fr' => array(
+					'js'    => 'fr loader',
+					'error' => '',
+				),
+			)
+		);
+		// <h> is the first 12 hex characters of md5( host ) (Epic decision 11).
+		foreach ( array( 'c47c4a0cbbab', '5df51721c6ba' ) as $h ) {
+			set_transient( 'gtm_server_side_web_container_id__' . $h . '__generated', 'disguised id' );
+			set_transient( 'gtm_server_side_web_identifier__' . $h . '__generated', 'disguised identifier' );
+		}
+		$this->wpml_with_domains( array( 'de' => 'example.de' ) );
+		GTM_Server_Side_Domain_Rows::register_settings();
+	}
+
+	/**
+	 * Saves the domain rows as the General tab posts them.
+	 *
+	 * @param array<string, array<string, string>> $posted Host => posted fields.
+	 */
+	private function save_rows( array $posted ): void {
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, $posted );
+	}
+
+	public function test_deleting_a_domain_that_left_its_source_removes_its_row_loader_and_disguised_values(): void {
+		$this->fr_left_wpml_and_de_still_in_it();
+
+		$this->save_rows(
+			array(
+				'example.fr' => array(
+					'web_container_id' => 'GTM-FR',
+					'delete'           => 'yes',
+				),
+			)
+		);
+
+		$this->assertSame( array( 'example.de' ), array_keys( GTM_Server_Side_Domain_Rows::listed() ) );
+		$this->assertSame( array( 'example.de' ), array_keys( get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS ) ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_container_id__c47c4a0cbbab__generated' ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_identifier__c47c4a0cbbab__generated' ) );
+		$this->assertSame( 'disguised id', get_transient( 'gtm_server_side_web_container_id__5df51721c6ba__generated' ) );
+		$this->assertSame( 'disguised identifier', get_transient( 'gtm_server_side_web_identifier__5df51721c6ba__generated' ) );
+	}
+
+	public function test_a_domain_its_source_still_serves_cannot_be_deleted(): void {
+		$this->fr_left_wpml_and_de_still_in_it();
+
+		$this->save_rows(
+			array(
+				'example.de' => array(
+					'web_container_id' => 'GTM-DE',
+					'delete'           => 'yes',
+				),
+			)
+		);
+
+		$rows = GTM_Server_Side_Domain_Rows::listed();
+		$this->assertSame( array( 'example.de', 'example.fr' ), array_keys( $rows ) );
+		$this->assertSame( 'GTM-DE', $rows['example.de']['web_container_id'] );
+		$this->assertSame( 'de loader', get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS )['example.de']['js'] );
+		$this->assertSame( 'disguised id', get_transient( 'gtm_server_side_web_container_id__5df51721c6ba__generated' ) );
+	}
+
+	public function test_a_save_without_delete_keeps_a_domain_that_left_its_source(): void {
+		$this->fr_left_wpml_and_de_still_in_it();
+
+		$this->save_rows( array( 'example.fr' => array( 'web_container_id' => 'GTM-FR2' ) ) );
+
+		$this->assertSame( 'GTM-FR2', GTM_Server_Side_Domain_Rows::listed()['example.fr']['web_container_id'] );
+		$this->assertSame( 'fr loader', get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS )['example.fr']['js'] );
+	}
 }
