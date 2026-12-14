@@ -478,11 +478,15 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 				}
 				errors.push( error.message );
 			} );
-			// "Failed to load resource" lines are judged by URL below instead.
+			// "Failed to load resource" lines are judged by URL below instead, and
+			// so are CORS refusals: Chrome reports them as the page's own, and on
+			// a matrix site's language domain (fr.localhost) every asset of core,
+			// WooCommerce and the theme still comes from the main domain.
 			page.on( 'console', ( message ) => {
 				if (
 					message.type() === 'error' &&
 					! message.text().startsWith( 'Failed to load resource' ) &&
+					! message.text().includes( 'has been blocked by CORS policy' ) &&
 					isPluginScript( message.location().url, pluginDir, page.url() )
 				) {
 					errors.push( message.text() );
