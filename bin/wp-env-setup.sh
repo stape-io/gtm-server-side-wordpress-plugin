@@ -15,6 +15,11 @@ fi
 # wp-env mounts the project as wp-content/plugins/<directory name>.
 plugin_dir="wp-content/plugins/$( basename "$PWD" )"
 
+configure='bin/wp-env-configure.sh'
+if [[ $# -gt 1 ]]; then
+	configure="bin/wp-env-configure-multi-domain.sh $2"
+fi
+
 # The ${a[@]+...} form: macOS still ships bash 3.2, where an empty array
 # trips `set -u`.
-npx wp-env ${config_args[@]+"${config_args[@]}"} run cli --env-cwd="$plugin_dir" bash bin/wp-env-configure.sh
+npx wp-env ${config_args[@]+"${config_args[@]}"} run cli --env-cwd="$plugin_dir" bash $configure
