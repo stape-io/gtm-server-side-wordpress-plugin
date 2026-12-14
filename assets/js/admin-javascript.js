@@ -213,6 +213,13 @@ jQuery( document ).ready(
 					pluginGtmServerSide.initMultiDomain();
 				}
 			);
+			jQuery( document ).on(
+				'click',
+				'.js-gtm-md-delete',
+				function() {
+					pluginGtmServerSide.deleteDomainRow( jQuery( this ) );
+				}
+			);
 		}
 
 		pluginGtmServerSide.initCopyToClipboard();
@@ -621,6 +628,22 @@ const pluginGtmServerSide = {
 
 		const $status = $row.find( '.js-gtm-md-status' );
 		$status.text( $status.data( this.isDomainRowFilled( $row ) ? 'filled' : 'empty' ) );
+	},
+
+	/**
+	 * Take a domain that left its source plugin out of the table, without
+	 * asking: the form then posts only the row's delete marker, and the save
+	 * removes the row. Nothing is stored until the admin saves.
+	 *
+	 * @param {jQuery} $button The row's Delete button, `.js-gtm-md-delete`.
+	 * @return {void}
+	 */
+	deleteDomainRow: function( $button ) {
+		const $row = $button.closest( '.js-gtm-md-row' );
+		$row.closest( 'form' ).append(
+			jQuery( '<input type="hidden" value="yes">' ).attr( 'name', $button.data( 'name' ) )
+		);
+		$row.remove();
 	},
 
 	/**

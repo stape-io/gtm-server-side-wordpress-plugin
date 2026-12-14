@@ -1,5 +1,19 @@
 import { expect, test } from '../../fixtures';
-import { MATRIX_HOSTS, MULTI_DOMAIN, MULTI_DOMAIN_EXCLUSIVE, multiDomainSourceLabel } from '../../fixtures/multi-domain';
+import {
+	emptyDomainRow,
+	inactiveMultiDomainSource,
+	MATRIX_HOSTS,
+	MULTI_DOMAIN,
+	MULTI_DOMAIN_EXCLUSIVE,
+	multiDomainSourceLabel,
+} from '../../fixtures/multi-domain';
+
+const DOMAINS = 'gtm_server_side_domains';
+
+const EMPTY_ROW = emptyDomainRow();
+// Stored for a host the matrix site's plugin doesn't list: how a domain that
+// left that plugin looks to the settings page.
+const LEFT_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-LEFT123' };
 
 test( 'Use multiple domains is off by default @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
 	await loginAsAdmin();
@@ -145,4 +159,67 @@ test( 'The default domain\'s validation message moves with its field into the do
 	await adminSettingsPage.setMultipleDomains( true );
 
 	await expect( adminSettingsPage.validationError( 'gtm_server_side_web_container_id' ) ).toBeVisible();
+} );
+
+test( 'A domain that left its source plugin shows No longer in that plugin with its settings, and only its row has Delete @T00000000', MULTI_DOMAIN, async ( {
+	adminSettingsPage,
+	loginAsAdmin,
+	writeStoredArrayOption,
+} ) => {
+	const source = multiDomainSourceLabel();
+	await writeStoredArrayOption( DOMAINS, { [ MATRIX_HOSTS.fr ]: EMPTY_ROW, [ MATRIX_HOSTS.other ]: LEFT_ROW } );
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+	await adminSettingsPage.setSameOriginProxy( false );
+	await adminSettingsPage.setMultipleDomains( true );
+
+	await expect( adminSettingsPage.domainRowHeaders ).toHaveText( [
+		/\bDEFAULT\b/,
+		`${ MATRIX_HOSTS.de } From ${ source } Not set up: same as today`,
+		`${ MATRIX_HOSTS.fr } From ${ source } Not set up: same as today`,
+		`${ MATRIX_HOSTS.other } No longer in ${ source } Own setup Delete`,
+	] );
+	await expect( adminSettingsPage.domainField( MATRIX_HOSTS.other, 'Web GTM ID' ) ).toHaveValue( 'GTM-LEFT123' );
+	await expect( adminSettingsPage.domainDeleteButtons ).toHaveCount( 1 );
+	await expect( adminSettingsPage.domainDeleteButton( MATRIX_HOSTS.other ) ).toBeVisible();
+	await expect( adminSettingsPage.domainsFoundPill ).toHaveText( `2 domains found in ${ source }` );
+} );
+
+test( 'Delete removes a domain that left its source plugin, without asking, when the settings are saved @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+	adminSettingsPage,
+	loginAsAdmin,
+	storedArrayOption,
+	writeStoredArrayOption,
+} ) => {
+	const filledFr = { ...EMPTY_ROW, web_container_id: 'GTM-FR12345' };
+	await writeStoredArrayOption( DOMAINS, { [ MATRIX_HOSTS.fr ]: filledFr, [ MATRIX_HOSTS.other ]: LEFT_ROW } );
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+	await adminSettingsPage.setSameOriginProxy( false );
+	await adminSettingsPage.setMultipleDomains( true );
+
+	await adminSettingsPage.deleteDomain( MATRIX_HOSTS.other );
+	await adminSettingsPage.save();
+
+	expect( await storedArrayOption( DOMAINS ) ).toEqual( { [ MATRIX_HOSTS.de ]: EMPTY_ROW, [ MATRIX_HOSTS.fr ]: filledFr } );
+	await expect( adminSettingsPage.domainRow( MATRIX_HOSTS.other ) ).toHaveCount( 0 );
+	await expect( adminSettingsPage.domainDeleteButtons ).toHaveCount( 0 );
+} );
+
+test( 'The domains of a source plugin that is not active show as having left it @T00000000', MULTI_DOMAIN, async ( {
+	adminSettingsPage,
+	loginAsAdmin,
+	writeStoredArrayOption,
+} ) => {
+	const inactive = inactiveMultiDomainSource();
+	await writeStoredArrayOption( DOMAINS, { [ MATRIX_HOSTS.other ]: { ...EMPTY_ROW, source: inactive.source } } );
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+	await adminSettingsPage.setSameOriginProxy( false );
+	await adminSettingsPage.setMultipleDomains( true );
+
+	await expect( adminSettingsPage.domainRowHeader( MATRIX_HOSTS.other ) ).toHaveText(
+		`${ MATRIX_HOSTS.other } No longer in ${ inactive.label } Not set up: same as today Delete`
+	);
+	await expect( adminSettingsPage.domainsFoundPill ).toHaveText( `2 domains found in ${ multiDomainSourceLabel() }` );
 } );

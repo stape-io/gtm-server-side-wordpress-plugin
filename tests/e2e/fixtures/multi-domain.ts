@@ -33,9 +33,10 @@ export type DomainRowField = 'web_container_id' | 'web_container_url' | 'web_ide
 /**
  * The General tab's form fields for the domain row of `host`
  * (`gtm_server_side_domains[<host>][<field>]`), for
- * AdminSettingsPage.submitGeneralTab().
+ * AdminSettingsPage.submitGeneralTab(). `delete` is what the row's Delete
+ * posts.
  */
-export function domainRowFields( host: string, fields: Partial< Record< DomainRowField, string > > ): Record< string, string > {
+export function domainRowFields( host: string, fields: Partial< Record< DomainRowField | 'delete', string > > ): Record< string, string > {
 	return Object.fromEntries( Object.entries( fields ).map( ( [ field, value ] ) => [ `gtm_server_side_domains[${ host }][${ field }]`, value ] ) );
 }
 
@@ -52,8 +53,8 @@ export function deleteDomainRowField( host: string ): Record< string, string > {
  * A stored domain row with every field empty, from the matrix site's plugin
  * (`MULTI_DOMAIN_SOURCE`), the row a listed domain gets until it is filled.
  */
-export function emptyDomainRow(): Record< 'source' | DomainRowField, string | undefined > {
-	return { source: process.env.MULTI_DOMAIN_SOURCE, web_container_id: '', web_container_url: '', web_identifier: '', cookie_keeper: '' };
+export function emptyDomainRow(): Record< 'source' | DomainRowField, string > {
+	return { source: process.env.MULTI_DOMAIN_SOURCE ?? '', web_container_id: '', web_container_url: '', web_identifier: '', cookie_keeper: '' };
 }
 
 /**
@@ -96,4 +97,13 @@ export function multiDomainSourceLabel(): string {
  */
 export function multiDomainSourcePlugin(): string {
 	return multiDomainSource().plugin;
+}
+
+/**
+ * A multilingual plugin other than the matrix site's (`MULTI_DOMAIN_SOURCE`),
+ * so not active there: a stored row with it as its source has left it.
+ */
+export function inactiveMultiDomainSource(): { source: keyof typeof SOURCES; label: string } {
+	const source = process.env.MULTI_DOMAIN_SOURCE === 'wpml' ? 'polylang' : 'wpml';
+	return { source, label: SOURCES[ source ].label };
 }

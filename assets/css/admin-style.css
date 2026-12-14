@@ -377,6 +377,15 @@
 	color: #50575e;
 }
 
+.gtm-md-note-left {
+	color: #b32d2e;
+}
+
+.gtm-md-table .gtm-md-delete {
+	margin-top: 4px;
+	font-weight: 400;
+}
+
 .gtm-md-info {
 	font-size: 16px;
 	color: #787c82;
