@@ -126,7 +126,7 @@ class GTM_Server_Side_Domain_Rows {
 	 * The result is listed(), with the posted fields of each listed host
 	 * that passes validation. A refused row keeps what it had and adds a
 	 * settings error. A row posted with `delete` set to yes is removed when it
-	 * has left its source, and kept as stored when it hasn't. A host nobody
+	 * has left its source; on any other row `delete` is ignored. A host nobody
 	 * lists is dropped, and a form that posts
 	 * no rows keeps the stored ones. A site that has no rows and keeps the
 	 * toggle off stores nothing: false, which update_option() sees as the
@@ -143,10 +143,8 @@ class GTM_Server_Side_Domain_Rows {
 			if ( ! isset( $rows[ $host ] ) || ! is_array( $fields ) ) {
 				continue;
 			}
-			if ( GTM_SERVER_SIDE_FIELD_VALUE_YES === ( $fields['delete'] ?? '' ) ) {
-				if ( self::has_left_source( $host ) ) {
-					unset( $rows[ $host ] );
-				}
+			if ( GTM_SERVER_SIDE_FIELD_VALUE_YES === ( $fields['delete'] ?? '' ) && self::has_left_source( $host ) ) {
+				unset( $rows[ $host ] );
 				continue;
 			}
 			$row    = self::row_from_form( $fields, $rows[ $host ]['source'] );
