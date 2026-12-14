@@ -66,6 +66,46 @@ export class AdminSettingsPage {
 		return field.evaluate( ( element ) => ( window as unknown as { jQuery: JQueryValid } ).jQuery( element ).valid() );
 	}
 
+	/**
+	 * Saves the General tab with `changes` applied to its form, straight to
+	 * the server: a field set to a string is posted with that value (added if
+	 * the form has no such field), one set to null is left out, as an
+	 * unticked checkbox is. The tab's own script is skipped, so this tests
+	 * what the server accepts. Waits for the page the save reloads into, which
+	 * shows its notices (settingsError()).
+	 */
+	async submitGeneralTab( changes: Record< string, string | null > ): Promise< void > {
+		this.requireExclusive();
+		await this.page.evaluate( ( fields ) => {
+			const form = document.querySelector< HTMLFormElement >( 'form[action="options.php"]' );
+			if ( ! form ) {
+				throw new Error( 'No settings form on the page.' );
+			}
+			for ( const [ name, value ] of Object.entries( fields ) ) {
+				form.querySelectorAll( `[name="${ CSS.escape( name ) }"]` ).forEach( ( field ) => field.remove() );
+				if ( value !== null ) {
+					const input = document.createElement( 'input' );
+					input.type = 'hidden';
+					input.name = name;
+					input.value = value;
+					form.append( input );
+				}
+			}
+			HTMLFormElement.prototype.submit.call( form );
+		}, changes );
+		await this.page.waitForURL( /[?&]settings-updated=true/ );
+	}
+
+	/**
+	 * The error notices WordPress shows after a save for `setting`, as their
+	 * text, in order.
+	 */
+	async settingErrors( setting: string ): Promise< string[] > {
+		// WordPress renders a notice's setting only in its id, `setting-error-<code>`; the codes start with the setting.
+		const notices = this.page.locator( `.notice-error[id^="setting-error-${ setting }"]` );
+		return ( await notices.allTextContents() ).map( ( text ) => text.replace( /\s*Dismiss this notice\.\s*$/, '' ).trim() );
+	}
+
 	private requireExclusive(): void {
 		if ( ! this.exclusive ) {
 			throw new Error( 'Saving the settings changes every page: mark the test with EXCLUSIVE (fixtures/exclusive.ts).' );

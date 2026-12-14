@@ -59,9 +59,13 @@ import { deleteOutgoingHttp, OUTGOING_HTTP_COOKIE, readOutgoingHttp, type Outgoi
 import {
 	deleteStoredOption,
 	readSiteState,
+	readStoredArrayOption,
 	readStoredOption,
+	readStoredOptionAutoload,
+	readStoredOptions,
 	restoreSiteState,
 	type PluginOptionName,
+	type StoredValue,
 } from '../api/site-state';
 import { createCoupon, deleteCoupon, type CreatedCoupon } from '../api/coupons';
 import { createTaxRate, deleteTaxRate, type CreatedTaxRate, type TaxRateOptions } from '../api/taxes';
@@ -319,6 +323,15 @@ type ShopFixtures = {
 	 * undefined when there is no such row (see readStoredOption()).
 	 */
 	storedOption: ( name: PluginOptionName ) => Promise< string | undefined >;
+	/**
+	 * `wp option get <name> --format=json` for an option stored as an array:
+	 * as storedOption(), unserialized (see readStoredArrayOption()).
+	 */
+	storedArrayOption: ( name: PluginOptionName ) => Promise< StoredValue | undefined >;
+	/** The autoload flag of one of the plugin's options (see readStoredOptionAutoload()). */
+	storedOptionAutoload: ( name: PluginOptionName ) => Promise< string | undefined >;
+	/** Every one of the plugin's options as storedOption() reads it, by name. */
+	storedOptions: () => Promise< Record< PluginOptionName, string > >;
 	/** See TestPlugins. */
 	testPlugins: TestPlugins;
 	/**
@@ -637,6 +650,15 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 	},
 	storedOption: async ( { requestUtils }, use ) => {
 		await use( ( name ) => readStoredOption( requestUtils, name ) );
+	},
+	storedArrayOption: async ( { requestUtils }, use ) => {
+		await use( ( name ) => readStoredArrayOption( requestUtils, name ) );
+	},
+	storedOptionAutoload: async ( { requestUtils }, use ) => {
+		await use( ( name ) => readStoredOptionAutoload( requestUtils, name ) );
+	},
+	storedOptions: async ( { requestUtils }, use ) => {
+		await use( () => readStoredOptions( requestUtils ) );
 	},
 	loaderCache: async ( { page, baseURL }, use ) => {
 		let scope: string | undefined;

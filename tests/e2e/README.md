@@ -647,6 +647,13 @@ MULTI_DOMAIN_SOURCE=polylang npm run test:e2e:multi-domain
   for `localhost` only, so the browser doesn't send it to `fr.localhost`. A
   multi-domain test writes its settings with the `site-state` REST route,
   which saves the site first and puts it back after.
+- **A test of what the General tab saves** for the domains table posts the
+  form straight to the server with `adminSettingsPage.submitGeneralTab()`,
+  which skips the tab's own script, so it checks what the server accepts. The
+  save writes the database, so it passes `MULTI_DOMAIN_EXCLUSIVE`, both tags
+  at once. A domain row's fields come from `domainRowFields( host, … )`; the
+  stored rows are read with `storedArrayOption( 'gtm_server_side_domains' )`
+  and the notices with `settingErrors()`.
 - **A host is a `goto()` option**: `storefrontPage.goto( '/', { host:
   MATRIX_HOSTS.fr } )` opens the page on that host of the store's port.
 - **`MULTI_DOMAIN_SOURCE`** names the site's plugin (`polylang`,
