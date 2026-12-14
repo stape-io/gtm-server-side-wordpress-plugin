@@ -264,7 +264,9 @@ class GTM_Server_Side_Domain_Rows {
 	 * WPML's language domains, while it is active and gives each language
 	 * its own domain. Read through WPML's documented `wpml_setting` filter,
 	 * which returns the default while WPML is inactive. WPML keeps the
-	 * domains of languages it no longer has active, so only active ones count.
+	 * domains of languages it no longer has active, so only active ones
+	 * count, hidden ones included: the `wpml_active_languages` filter is the
+	 * language switcher's and leaves hidden languages out.
 	 *
 	 * @return string[] Hosts, normalised.
 	 */
@@ -272,8 +274,9 @@ class GTM_Server_Side_Domain_Rows {
 		if ( self::WPML_NEGOTIATION_DOMAINS !== (int) apply_filters( 'wpml_setting', 0, 'language_negotiation_type' ) ) {
 			return array();
 		}
-		$domains = apply_filters( 'wpml_setting', array(), 'language_domains' );
-		$active  = apply_filters( 'wpml_active_languages', null, array( 'skip_missing' => 0 ) );
+		$domains   = apply_filters( 'wpml_setting', array(), 'language_domains' );
+		$sitepress = $GLOBALS['sitepress'] ?? null;
+		$active    = is_object( $sitepress ) && method_exists( $sitepress, 'get_active_languages' ) ? $sitepress->get_active_languages() : null;
 		if ( ! is_array( $domains ) || ! is_array( $active ) ) {
 			return array();
 		}
