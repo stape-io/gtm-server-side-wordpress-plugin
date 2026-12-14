@@ -17,12 +17,20 @@ class GTM_Server_Side_Domain_Rows {
 	/** The fields of a row that the admin fills in. */
 	const FIELDS = array( 'web_container_id', 'web_container_url', 'web_identifier', 'cookie_keeper' );
 
+	/** The field the General tab posts as `yes` for a row the admin deleted. */
+	const DELETE_FIELD = 'delete';
+
+	const SOURCE_WPML = 'wpml';
+
 	const SOURCE_POLYLANG = 'polylang';
 
 	const SOURCE_TRANSLATEPRESS = 'translatepress';
 
 	/** How TranslatePress's Multiple Domains add-on marks a language's domain as in use. */
 	const TRANSLATEPRESS_DOMAIN_ENABLED = 'yes';
+
+	/** WPML's "A different domain per language" language URL format. */
+	const WPML_NEGOTIATION_DOMAINS = 2;
 
 	/** Polylang's "The language is set from different domains" mode. */
 	const POLYLANG_FORCE_LANG_DOMAINS = 3;
@@ -50,6 +58,32 @@ class GTM_Server_Side_Domain_Rows {
 				'sanitize_callback' => array( self::class, 'sanitize' ),
 			)
 		);
+		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_DOMAINS, array( self::class, 'forget_deleted_rows' ), 10, 2 );
+	}
+
+	/**
+	 * Removes the loader and the disguised values of every row a save
+	 * deleted, as the rows option's update_option action.
+	 *
+	 * @param mixed $old_rows The rows before the save.
+	 * @param mixed $new_rows The rows after it.
+	 * @return void
+	 */
+	public static function forget_deleted_rows( $old_rows, $new_rows ) {
+		$removed = array_diff_key( is_array( $old_rows ) ? $old_rows : array(), is_array( $new_rows ) ? $new_rows : array() );
+		if ( ! $removed ) {
+			return;
+		}
+
+		$loaders = get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS );
+		if ( is_array( $loaders ) && array_intersect_key( $loaders, $removed ) ) {
+			update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, array_diff_key( $loaders, $removed ) );
+		}
+
+		foreach ( array_keys( $removed ) as $host ) {
+			GTM_Server_Side_Helpers::delete_cache_field( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID . '__' . self::host_key( (string) $host ) );
+			GTM_Server_Side_Helpers::delete_cache_field( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER . '__' . self::host_key( (string) $host ) );
+		}
 	}
 
 	/**
@@ -69,6 +103,31 @@ class GTM_Server_Side_Domain_Rows {
 		ksort( $rows );
 
 		return $rows;
+	}
+
+	/**
+	 * Whether `$host` has a stored row that no source lists any more: the
+	 * domain was removed there, or its source plugin left its
+	 * domain-per-language mode or was deactivated. Only such a row can be
+	 * deleted, so a domain another source now lists stays.
+	 *
+	 * @param string $host A host, as listed() keys it.
+	 * @return bool
+	 */
+	public static function has_left_source( $host ) {
+		return isset( self::stored()[ $host ] ) && ! isset( self::source_domains()[ $host ] );
+	}
+
+	/**
+	 * The part of a per-domain transient's name that stands for `$host`:
+	 * the first 12 hex characters of its md5, so that a long host keeps the
+	 * name within WordPress's limit.
+	 *
+	 * @param string $host A normalised host.
+	 * @return string
+	 */
+	public static function host_key( $host ) {
+		return substr( md5( $host ), 0, 12 );
 	}
 
 	/**
@@ -108,7 +167,9 @@ class GTM_Server_Side_Domain_Rows {
 	 *
 	 * The result is listed(), with the posted fields of each listed host
 	 * that passes validation. A refused row keeps what it had and adds a
-	 * settings error. A host nobody lists is dropped, and a form that posts
+	 * settings error. A row posted with `delete` set to `yes` is removed if
+	 * it has left its source, and keeps what it had if not. A host nobody
+	 * lists is dropped, and a form that posts
 	 * no rows keeps the stored ones. A site that has no rows and keeps the
 	 * toggle off stores nothing: false, which update_option() sees as the
 	 * missing option's value.
@@ -122,6 +183,12 @@ class GTM_Server_Side_Domain_Rows {
 		foreach ( is_array( $posted ) ? $posted : array() as $host => $fields ) {
 			$host = self::normalise_host( (string) $host );
 			if ( ! isset( $rows[ $host ] ) || ! is_array( $fields ) ) {
+				continue;
+			}
+			if ( GTM_SERVER_SIDE_FIELD_VALUE_YES === ( $fields[ self::DELETE_FIELD ] ?? '' ) ) {
+				if ( self::has_left_source( $host ) ) {
+					unset( $rows[ $host ] );
+				}
 				continue;
 			}
 			$row    = self::row_from_form( $fields, $rows[ $host ]['source'] );
@@ -190,6 +257,7 @@ class GTM_Server_Side_Domain_Rows {
 	 */
 	private static function source_domains() {
 		$by_source = array(
+			self::SOURCE_WPML           => self::wpml_domains(),
 			self::SOURCE_POLYLANG       => self::polylang_domains(),
 			self::SOURCE_TRANSLATEPRESS => self::translatepress_domains(),
 		);
@@ -202,6 +270,30 @@ class GTM_Server_Side_Domain_Rows {
 			}
 		}
 		return $domains;
+	}
+
+	/**
+	 * WPML's language domains, while it is active and gives each language
+	 * its own domain. Read through WPML's documented `wpml_setting` filter,
+	 * which returns the default while WPML is inactive. WPML keeps the
+	 * domains of languages it no longer has active, so only active ones
+	 * count, hidden ones included: the `wpml_active_languages` filter is the
+	 * language switcher's and leaves hidden languages out.
+	 *
+	 * @return string[] Hosts, normalised.
+	 */
+	private static function wpml_domains() {
+		if ( self::WPML_NEGOTIATION_DOMAINS !== (int) apply_filters( 'wpml_setting', 0, 'language_negotiation_type' ) ) {
+			return array();
+		}
+		$domains   = apply_filters( 'wpml_setting', array(), 'language_domains' );
+		$sitepress = $GLOBALS['sitepress'] ?? null;
+		$active    = is_object( $sitepress ) && method_exists( $sitepress, 'get_active_languages' ) ? $sitepress->get_active_languages() : null;
+		if ( ! is_array( $domains ) || ! is_array( $active ) ) {
+			return array();
+		}
+		$domains = array_intersect_key( $domains, $active );
+		return array_map( array( self::class, 'normalise_host' ), array_map( 'strval', array_values( $domains ) ) );
 	}
 
 	/**
