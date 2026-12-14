@@ -58,18 +58,18 @@ class GTM_Server_Side_Domain_Rows {
 				'sanitize_callback' => array( self::class, 'sanitize' ),
 			)
 		);
-		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_DOMAINS, array( self::class, 'forget_removed_rows' ), 10, 2 );
+		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_DOMAINS, array( self::class, 'forget_deleted_rows' ), 10, 2 );
 	}
 
 	/**
-	 * Removes the loader and the disguised values of every row a save of
-	 * the rows removed, as the rows option's update_option action.
+	 * Removes the loader and the disguised values of every row a save
+	 * deleted, as the rows option's update_option action.
 	 *
 	 * @param mixed $old_rows The rows before the save.
 	 * @param mixed $new_rows The rows after it.
 	 * @return void
 	 */
-	public static function forget_removed_rows( $old_rows, $new_rows ) {
+	public static function forget_deleted_rows( $old_rows, $new_rows ) {
 		$removed = array_diff_key( is_array( $old_rows ) ? $old_rows : array(), is_array( $new_rows ) ? $new_rows : array() );
 		if ( ! $removed ) {
 			return;
@@ -81,9 +81,8 @@ class GTM_Server_Side_Domain_Rows {
 		}
 
 		foreach ( array_keys( $removed ) as $host ) {
-			$host_key = substr( md5( (string) $host ), 0, 12 );
-			GTM_Server_Side_Helpers::delete_cache_field( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID . '__' . $host_key );
-			GTM_Server_Side_Helpers::delete_cache_field( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER . '__' . $host_key );
+			GTM_Server_Side_Helpers::delete_cache_field( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID . '__' . self::host_key( (string) $host ) );
+			GTM_Server_Side_Helpers::delete_cache_field( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER . '__' . self::host_key( (string) $host ) );
 		}
 	}
 

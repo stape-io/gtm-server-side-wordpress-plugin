@@ -1,5 +1,5 @@
 import { expect, test } from '../../fixtures';
-import { domainRowFields as row, emptyDomainRow, MATRIX_HOSTS, MULTI_DOMAIN_EXCLUSIVE, multiDomainSourcePlugin } from '../../fixtures/multi-domain';
+import { deleteDomainRowField, domainRowFields as row, emptyDomainRow, MATRIX_HOSTS, MULTI_DOMAIN_EXCLUSIVE, multiDomainSourcePlugin } from '../../fixtures/multi-domain';
 
 const TOGGLE = 'gtm_server_side_multi_domain_enable';
 const DOMAINS = 'gtm_server_side_domains';
@@ -16,11 +16,7 @@ test( 'A domain its plugin still serves is not deleted by a save that asks to de
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.submitGeneralTab( { [ TOGGLE ]: 'yes', ...row( MATRIX_HOSTS.fr, { web_container_id: 'GTM-FRROW1' } ) } );
 
-	await adminSettingsPage.submitGeneralTab( {
-		[ TOGGLE ]: 'yes',
-		...row( MATRIX_HOSTS.fr, { web_container_id: 'GTM-FRROW1' } ),
-		[ `${ DOMAINS }[${ MATRIX_HOSTS.fr }][delete]` ]: 'yes',
-	} );
+	await adminSettingsPage.submitGeneralTab( { [ TOGGLE ]: 'yes', ...deleteDomainRowField( MATRIX_HOSTS.fr ) } );
 
 	expect( await storedArrayOption( DOMAINS ) ).toEqual( {
 		[ MATRIX_HOSTS.de ]: EMPTY_ROW,
@@ -44,7 +40,7 @@ test( 'A domain whose plugin is deactivated stays listed with its settings, and 
 	await expect( adminSettingsPage.domainField( MATRIX_HOSTS.fr, 'Web GTM ID' ) ).toHaveValue( 'GTM-FRROW1' );
 	await expect( adminSettingsPage.domainField( MATRIX_HOSTS.de, 'Web GTM ID' ) ).toHaveValue( '' );
 
-	await adminSettingsPage.submitGeneralTab( { [ TOGGLE ]: 'yes', [ `${ DOMAINS }[${ MATRIX_HOSTS.fr }][delete]` ]: 'yes' } );
+	await adminSettingsPage.submitGeneralTab( { [ TOGGLE ]: 'yes', ...deleteDomainRowField( MATRIX_HOSTS.fr ) } );
 
 	expect( await storedArrayOption( DOMAINS ) ).toEqual( { [ MATRIX_HOSTS.de ]: EMPTY_ROW } );
 } );

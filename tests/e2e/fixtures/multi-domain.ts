@@ -40,6 +40,15 @@ export function domainRowFields( host: string, fields: Partial< Record< DomainRo
 }
 
 /**
+ * The General tab's field for deleting the domain row of `host`, as the
+ * Delete link of a domain that left its source posts it, for
+ * AdminSettingsPage.submitGeneralTab().
+ */
+export function deleteDomainRowField( host: string ): Record< string, string > {
+	return { [ `gtm_server_side_domains[${ host }][delete]` ]: 'yes' };
+}
+
+/**
  * A stored domain row with every field empty, from the matrix site's plugin
  * (`MULTI_DOMAIN_SOURCE`), the row a listed domain gets until it is filled.
  */
@@ -57,40 +66,34 @@ export const MULTI_DOMAIN_EXCLUSIVE: { tag: string[]; lock: typeof EXCLUSIVE.loc
 	lock: EXCLUSIVE.lock,
 };
 
-/** What the settings page calls each multilingual plugin a matrix site can run. */
-const SOURCE_LABELS = {
-	polylang: 'Polylang',
-	translatepress: 'TranslatePress',
-	wpml: 'WPML',
+/** What the settings page calls each multilingual plugin a matrix site can run, and its slug for requestUtils. */
+const SOURCES = {
+	polylang: { label: 'Polylang', plugin: 'polylang' },
+	translatepress: { label: 'TranslatePress', plugin: 'translatepress-multilingual' },
+	wpml: { label: 'WPML', plugin: 'wpml-multilingual-cms' },
 } as const;
 
-/**
- * The name the settings page gives the matrix site's multilingual plugin
- * ("Polylang"), from `MULTI_DOMAIN_SOURCE`, which CI sets per matrix entry.
- */
-export function multiDomainSourceLabel(): string {
+/** The matrix site's multilingual plugin, from `MULTI_DOMAIN_SOURCE`, which CI sets per matrix entry. */
+function multiDomainSource(): ( typeof SOURCES )[ keyof typeof SOURCES ] {
 	const source = process.env.MULTI_DOMAIN_SOURCE;
-	if ( ! source || ! ( source in SOURCE_LABELS ) ) {
+	if ( ! source || ! ( source in SOURCES ) ) {
 		throw new Error(
-			`Set MULTI_DOMAIN_SOURCE to the matrix site's plugin (${ Object.keys( SOURCE_LABELS ).join( ', ' ) }); got "${ source ?? '' }".`
+			`Set MULTI_DOMAIN_SOURCE to the matrix site's plugin (${ Object.keys( SOURCES ).join( ', ' ) }); got "${ source ?? '' }".`
 		);
 	}
-	return SOURCE_LABELS[ source as keyof typeof SOURCE_LABELS ];
+	return SOURCES[ source as keyof typeof SOURCES ];
 }
 
-/** The slug requestUtils gives each multilingual plugin a matrix site can run. */
-const SOURCE_PLUGINS = {
-	polylang: 'polylang',
-	translatepress: 'translatepress-multilingual',
-	wpml: 'wpml-multilingual-cms',
-} as const;
+/** The name the settings page gives the matrix site's multilingual plugin ("Polylang"). */
+export function multiDomainSourceLabel(): string {
+	return multiDomainSource().label;
+}
 
 /**
  * The matrix site's multilingual plugin as `requestUtils.deactivatePlugin()`
- * names it, from `MULTI_DOMAIN_SOURCE`. A test that deactivates it makes every
- * domain it listed leave it; siteState activates it again afterwards.
+ * names it. A test that deactivates it makes every domain it listed leave it;
+ * siteState activates it again afterwards.
  */
 export function multiDomainSourcePlugin(): string {
-	multiDomainSourceLabel();
-	return SOURCE_PLUGINS[ process.env.MULTI_DOMAIN_SOURCE as keyof typeof SOURCE_PLUGINS ];
+	return multiDomainSource().plugin;
 }
