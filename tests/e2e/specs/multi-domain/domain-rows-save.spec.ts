@@ -158,7 +158,7 @@ test( 'Turning multiple domains off keeps the rows, and turning it back on bring
 	} );
 } );
 
-test( 'A row posted with delete is removed when its domain left its plugin, and saved as usual when its plugin still lists it @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'A row posted with delete is removed when its domain left its source plugin, and saved as usual when that plugin still lists it @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	loginAsAdmin,
 	adminSettingsPage,
 	storedArrayOption,
