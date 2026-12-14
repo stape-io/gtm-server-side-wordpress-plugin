@@ -42,13 +42,6 @@ class GTM_Server_Side_Helpers {
 	private static $is_enable_webhook;
 
 	/**
-	 * Enable or disable cookie keeper.
-	 *
-	 * @var bool
-	 */
-	private static $is_enable_cookie_keeper;
-
-	/**
 	 * Enable or disable GTM exclude roles.
 	 *
 	 * @var bool
@@ -77,30 +70,30 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Return Raw GTM web container ID (Web Google Tag Manager ID).
+	 * Return the raw Web GTM ID of the request's GTM setup (its domain row, or the default setup).
 	 *
 	 * @return string
 	 */
 	public static function get_raw_gtm_container_id() {
-		return self::get_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID );
+		return GTM_Server_Side_Domain_Resolver::setup()['web_container_id'];
 	}
 
 	/**
-	 * Return Raw GTM web container url (Server GTM container URL).
+	 * Return the raw Server GTM container URL of the request's GTM setup.
 	 *
 	 * @return string
 	 */
 	public static function get_raw_gtm_container_url() {
-		return self::get_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_URL );
+		return GTM_Server_Side_Domain_Resolver::setup()['web_container_url'];
 	}
 
 	/**
-	 * Return Raw web identifier (Stape container identifier).
+	 * Return the raw Stape container ID of the request's GTM setup.
 	 *
 	 * @return string
 	 */
 	public static function get_raw_gtm_container_identifier() {
-		return self::get_option( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER );
+		return GTM_Server_Side_Domain_Resolver::setup()['web_identifier'];
 	}
 
 	/**
@@ -113,20 +106,12 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Return gtm custom loader from api.
+	 * Return the custom loader of the request's GTM setup.
 	 *
 	 * @return string
 	 */
 	public static function get_gtm_custom_loader_from_api() {
-		static $cache = null;
-
-		if ( null !== $cache ) {
-			return $cache;
-		}
-
-		$cache = self::get_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API );
-
-		return $cache;
+		return GTM_Server_Side_Domain_Resolver::setup()['custom_loader'];
 	}
 
 	/**
@@ -428,7 +413,7 @@ class GTM_Server_Side_Helpers {
 		}
 
 		$container_id = self::get_cache_field(
-			GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID,
+			GTM_Server_Side_Domain_Resolver::cache_key( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID ),
 			function() use ( $container_id ) {
 				$query_ends = array(
 					'cgm=nmB',
@@ -494,7 +479,7 @@ class GTM_Server_Side_Helpers {
 		}
 
 		$identifier = self::get_cache_field(
-			GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER,
+			GTM_Server_Side_Domain_Resolver::cache_key( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER ),
 			function() {
 				$raw_identifier = self::get_raw_gtm_container_identifier();
 				$random_string  = self::generate_gtm_container_identifier_prefix( 1, 5 );
@@ -565,11 +550,7 @@ class GTM_Server_Side_Helpers {
 	 * @return bool
 	 */
 	public static function is_enable_cookie_keeper() {
-		if ( null === static::$is_enable_cookie_keeper ) {
-			static::$is_enable_cookie_keeper = GTM_SERVER_SIDE_FIELD_VALUE_YES === self::get_option( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER ) && ! self::has_same_origin_settings();
-		}
-
-		return static::$is_enable_cookie_keeper;
+		return GTM_SERVER_SIDE_FIELD_VALUE_YES === GTM_Server_Side_Domain_Resolver::setup()['cookie_keeper'] && ! self::has_same_origin_settings();
 	}
 
 	/**
