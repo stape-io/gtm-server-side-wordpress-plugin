@@ -10,7 +10,9 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * The public-facing functionality of the plugin.
+ * Rewrites GTM4WP's snippet with the default setup, on every domain: its Web
+ * GTM ID, server host and Stape container ID move together, so a domain row
+ * never mixes with it.
  */
 class GTM_Server_Side_Tracking_Gtm4wp {
 	use GTM_Server_Side_Singleton;
@@ -73,7 +75,7 @@ class GTM_Server_Side_Tracking_Gtm4wp {
 	 */
 	public function gtm4wp_get_the_gtm_tag( $html ) {
 		$domain = $this->get_gtm_container_domain();
-		$id     = GTM_Server_Side_Helpers::get_raw_gtm_container_id();
+		$id     = GTM_Server_Side_Domain_Resolver::default_setup()['web_container_id'];
 
 		if ( ! empty( $domain ) ) {
 			$html = str_replace( 'www.googletagmanager.com/', esc_attr( $domain ) . '/', $html );
@@ -93,8 +95,9 @@ class GTM_Server_Side_Tracking_Gtm4wp {
 	 */
 	private function change_javascript_function( $html ) {
 		$domain     = $this->get_gtm_container_domain();
-		$identifier = GTM_Server_Side_Helpers::get_option( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER );
-		$id         = GTM_Server_Side_Helpers::get_raw_gtm_container_id();
+		$setup      = GTM_Server_Side_Domain_Resolver::default_setup();
+		$identifier = $setup['web_identifier'];
+		$id         = $setup['web_container_id'];
 
 		if ( ! empty( $domain ) ) {
 			$html = str_replace( 'www.googletagmanager.com/', esc_attr( $domain ) . '/', $html );
@@ -127,7 +130,7 @@ class GTM_Server_Side_Tracking_Gtm4wp {
 	 * @return string
 	 */
 	private function get_gtm_container_domain() {
-		$url = GTM_Server_Side_Helpers::get_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_URL );
+		$url = GTM_Server_Side_Domain_Resolver::default_setup()['web_container_url'];
 		if ( empty( $url ) ) {
 			return null;
 		}
