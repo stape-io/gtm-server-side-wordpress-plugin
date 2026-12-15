@@ -230,12 +230,12 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Absolute URL to the same-origin proxy path on this site.
+	 * Absolute URL to the same-origin proxy path on the current domain.
 	 *
-	 * Built from home_url() so it reflects WordPress's canonical host, scheme
-	 * and (sub-directory) path. Used directly as the connection-test target in
-	 * the admin, and decomposed into host + path when registering the custom
-	 * loader with Stape.
+	 * Built from home_url() so it keeps WordPress's scheme, port and
+	 * (sub-directory) path, on the resolver's current domain. Used directly
+	 * as the connection-test target in the admin, and decomposed into host +
+	 * path when registering the custom loader with Stape.
 	 *
 	 * @return string  Empty string when no path is configured.
 	 */
@@ -243,7 +243,12 @@ class GTM_Server_Side_Helpers {
 		if ( '' === self::get_raw_same_origin_path() ) {
 			return '';
 		}
-		return home_url( self::get_same_origin_path() );
+		$url    = home_url( self::get_same_origin_path() );
+		$domain = GTM_Server_Side_Domain_Resolver::current_domain();
+		if ( strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) ) === $domain ) {
+			return $url;
+		}
+		return (string) preg_replace( '#^([a-z][a-z0-9+.-]*://)[^/:?\#]+#i', '${1}' . $domain, $url, 1 );
 	}
 
 	/**
@@ -464,7 +469,7 @@ class GTM_Server_Side_Helpers {
 	 */
 	public static function get_gtm_container_url() {
 		if ( self::has_same_origin_settings() && self::has_gtm_custom_loader_from_api()) {
-			return rtrim( home_url( self::get_same_origin_path() ), '/' );
+			return rtrim( self::get_same_origin_url(), '/' );
 		}
 
 		$url = self::get_raw_gtm_container_url();

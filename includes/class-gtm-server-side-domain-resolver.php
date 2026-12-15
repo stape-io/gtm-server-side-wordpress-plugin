@@ -47,6 +47,21 @@ class GTM_Server_Side_Domain_Resolver {
 	}
 
 	/**
+	 * The host a page builds its Same Origin URL and its `_sbp` cookie domain
+	 * from: on a filled row the visitor's own host, normalised with `www.`
+	 * kept as the visitor typed it; everywhere else home_url()'s host, as
+	 * before multiple domains (DEV-14568, point 1).
+	 *
+	 * @return string
+	 */
+	public static function current_domain() {
+		if ( '' === self::matched_host() ) {
+			return (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		}
+		return self::host_header();
+	}
+
+	/**
 	 * The name a generated (disguised) value of `$option` is cached under
 	 * for this request's setup: the option itself for the default setup, the
 	 * option plus a short hash of the host for a row.
