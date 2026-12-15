@@ -172,6 +172,26 @@ class PageCachesTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->purged() );
 	}
 
+	public function test_a_site_that_never_turns_multiple_domains_on_purges_nothing_when_its_first_save_adds_the_toggle(): void {
+		delete_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE );
+		GTM_Server_Side_Domain_Loaders::watch_saves();
+
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->purged() );
+	}
+
+	public function test_rows_saved_while_multiple_domains_stay_off_purge_nothing(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
+		GTM_Server_Side_Domain_Loaders::watch_saves();
+
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->purged() );
+	}
+
 	public function test_the_cloudflare_zone_is_never_purged(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );

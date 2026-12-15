@@ -68,7 +68,8 @@ class GTM_Server_Side_Domain_Loaders {
 
 	/**
 	 * Brings the rows' loaders up to date with a save that changed the
-	 * toggle or the rows, then purges the page caches, as the shutdown
+	 * toggle or the rows, then purges the page caches unless multiple
+	 * domains were off before the save and still are, as the shutdown
 	 * action.
 	 *
 	 * @return void
@@ -81,8 +82,22 @@ class GTM_Server_Side_Domain_Loaders {
 		self::$before_save = array();
 
 		self::fetch_changed( $before );
-		GTM_Server_Side_Helpers::finish_response();
-		GTM_Server_Side_Page_Caches::purge( array_keys( GTM_Server_Side_Domain_Rows::listed() ) );
+		if ( self::is_on() || self::was_on( $before ) ) {
+			GTM_Server_Side_Helpers::finish_response();
+			GTM_Server_Side_Page_Caches::purge( array_keys( GTM_Server_Side_Domain_Rows::listed() ) );
+		}
+	}
+
+	/**
+	 * Whether multiple domains were on before the save.
+	 *
+	 * @param array<string, mixed> $before The value each changed option had before the save.
+	 * @return bool
+	 */
+	private static function was_on( array $before ) {
+		return array_key_exists( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $before )
+			? GTM_SERVER_SIDE_FIELD_VALUE_YES === $before[ GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ]
+			: self::is_on();
 	}
 
 	/**
@@ -106,8 +121,7 @@ class GTM_Server_Side_Domain_Loaders {
 			return;
 		}
 
-		$turned_on = array_key_exists( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $before )
-			&& GTM_SERVER_SIDE_FIELD_VALUE_YES !== $before[ GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ];
+		$turned_on = ! self::was_on( $before );
 		$old_rows  = array_key_exists( GTM_SERVER_SIDE_FIELD_DOMAINS, $before ) ? $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] : $rows;
 		$old_rows  = is_array( $old_rows ) ? $old_rows : array();
 		$hosts     = array();
