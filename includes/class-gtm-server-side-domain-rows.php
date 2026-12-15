@@ -107,14 +107,14 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
-	 * Whether `$host` is a listed domain, with or without `www.`.
+	 * Whether `$host` is a listed domain, matched as the resolver matches a
+	 * visitor's host.
 	 *
 	 * @param string $host A normalised host.
 	 * @return bool
 	 */
 	public static function is_listed( $host ) {
-		$spellings = array( $host, 'www.' . $host, self::without_www( $host ) );
-		return (bool) array_intersect_key( self::listed(), array_flip( $spellings ) );
+		return null !== GTM_Server_Side_Domain_Resolver::matching_host( $host, self::listed() );
 	}
 
 	/**
