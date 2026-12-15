@@ -276,9 +276,16 @@ type OutgoingHttp = {
 type SameOriginProxy = {
 	/**
 	 * GETs a path on this site, expecting the proxy to answer it with a 200.
-	 * With `host`, on that host of a matrix site, on the store's port.
+	 * With `host`, on that host of a matrix site, on the store's port. With
+	 * `origin`, as a page on that origin asks for it, cross-origin.
 	 */
-	get: ( path: string, options?: { host?: MatrixHost } ) => Promise< APIResponse >;
+	get: ( path: string, options?: { host?: MatrixHost; origin?: string } ) => Promise< APIResponse >;
+	/**
+	 * What a script on the page open now reads from a GET of `path`, on
+	 * `host` of a matrix site or on the main domain: the body, or undefined
+	 * when the browser keeps the answer from it.
+	 */
+	readFromPage: ( path: string, options?: { host?: MatrixHost } ) => Promise< string | undefined >;
 };
 
 /**
@@ -729,19 +736,33 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 		}
 	},
 	sameOriginProxy: async ( { page, baseURL }, use ) => {
+		const onHost = ( path: string, host?: MatrixHost ): string => {
+			const url = new URL( path, baseURL );
+			if ( host ) {
+				url.hostname = host;
+			}
+			return url.toString();
+		};
 		await use( {
-			get: async ( path, { host } = {} ) => {
-				const url = new URL( path, baseURL );
-				if ( host ) {
-					url.hostname = host;
-				}
-				const response = await page.request.get( host ? url.toString() : path, { maxRedirects: 0 } );
+			get: async ( path, { host, origin } = {} ) => {
+				const response = await page.request.get( onHost( path, host ), {
+					maxRedirects: 0,
+					headers: origin ? { origin } : {},
+				} );
 				expect(
 					response.status(),
 					`${ path } did not reach the proxy's upstream. Is same-origin set up, and did the test supply sameOriginApiKey? ${ RECREATE_ENVIRONMENT }`
 				).toBe( 200 );
 				return response;
 			},
+			readFromPage: async ( path, { host } = {} ) =>
+				page.evaluate( async ( url ) => {
+					try {
+						return await ( await fetch( url ) ).text();
+					} catch {
+						return undefined;
+					}
+				}, onHost( path, host ) ),
 		} );
 	},
 	phpErrors: async ( { page, baseURL, requestUtils }, use ) => {
