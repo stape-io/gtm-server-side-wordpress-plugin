@@ -122,13 +122,15 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Admin has no visitor's domain: it works on the main domain.
+	 * Admin on a listed domain keeps the Same Origin URL on the main domain:
+	 * the connection test on the Same Origin card and DEFAULT's loader request
+	 * are built from it.
 	 */
-	public function test_admin_works_on_the_main_domain(): void {
+	public function test_admin_on_a_listed_domain_keeps_the_same_origin_url_on_the_main_domain(): void {
 		set_current_screen( 'dashboard' );
 
 		try {
-			$this->assertSame( 'localhost', $this->current_domain_on( 'fr.localhost' ) );
+			$this->visit( 'fr.localhost:8889' );
 			$this->assertSame( 'http://localhost:8889/gtm', GTM_Server_Side_Helpers::get_same_origin_url() );
 		} finally {
 			set_current_screen( 'front' );
@@ -136,12 +138,11 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The Same Origin URL is on the current domain, with the site's scheme,
-	 * port and Proxy path.
+	 * A page loads GTM from the Proxy path on the current domain, with the
+	 * site's scheme and port.
 	 */
-	public function test_the_same_origin_url_is_on_the_current_domain(): void {
+	public function test_a_page_loads_gtm_from_the_proxy_path_on_the_current_domain(): void {
 		$this->visit( 'fr.localhost:8889' );
-		$this->assertSame( 'http://fr.localhost:8889/gtm', GTM_Server_Side_Helpers::get_same_origin_url() );
 		$this->assertSame( 'http://fr.localhost:8889/gtm', GTM_Server_Side_Helpers::get_gtm_container_url() );
 
 		$this->visit( 'www.fr.localhost:8889' );
@@ -161,10 +162,19 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 			GTM_SERVER_SIDE_FIELD_DOMAINS,
 			array( 'shop.fr' => self::FR_ROW )
 		);
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
+			array(
+				'shop.fr' => array(
+					'js'    => '<script>fr loader</script>',
+					'error' => '',
+				),
+			)
+		);
 
 		$this->visit( 'shop.fr' );
 
-		$this->assertSame( 'https://shop.fr/store/gtm', GTM_Server_Side_Helpers::get_same_origin_url() );
+		$this->assertSame( 'https://shop.fr/store/gtm', GTM_Server_Side_Helpers::get_gtm_container_url() );
 		$this->assertSame( '/store/gtm', GTM_Server_Side_Helpers::get_same_origin_base_path() );
 	}
 
@@ -188,7 +198,7 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 
 		$this->visit( 'fr.localhost:8889' );
 
-		$this->assertSame( 'http://localhost:8889/gtm', GTM_Server_Side_Helpers::get_same_origin_url() );
+		$this->assertSame( 'http://localhost:8889/gtm', GTM_Server_Side_Helpers::get_gtm_container_url() );
 		$this->assertStringContainsString( 'default loader', $this->head() );
 		$this->assertSame( 'localhost', $this->forwarded_headers()['x-stape-host'] );
 	}
