@@ -26,7 +26,7 @@ class GTM_Server_Side_Domain_Loaders {
 
 	/**
 	 * Watches a save of the General tab, so that the request's shutdown
-	 * fetches the loaders of the rows it changed.
+	 * fetches the loaders of the rows it changed and purges the page caches.
 	 *
 	 * @return void
 	 */
@@ -37,7 +37,7 @@ class GTM_Server_Side_Domain_Loaders {
 			add_action( 'add_option_' . $option, array( self::class, 'remember_added' ) );
 		}
 		// After the default setup's refresh, which keeps today's timing.
-		add_action( 'shutdown', array( self::class, 'fetch_after_save' ), 20 );
+		add_action( 'shutdown', array( self::class, 'after_save' ), 20 );
 	}
 
 	/**
@@ -67,21 +67,34 @@ class GTM_Server_Side_Domain_Loaders {
 	}
 
 	/**
-	 * Removes the loader of every row that no longer needs one, and fetches,
-	 * in one batch, the loader of every row the save changed in a way its
-	 * loader depends on, as the shutdown action. While multiple domains are
-	 * off, rows are not fetched; turning them on fetches every row that needs
-	 * a loader.
+	 * Brings the rows' loaders up to date with a save that changed the
+	 * toggle or the rows, then purges the page caches, as the shutdown
+	 * action.
 	 *
 	 * @return void
 	 */
-	public static function fetch_after_save() {
+	public static function after_save() {
 		if ( ! self::$before_save ) {
 			return;
 		}
 		$before            = self::$before_save;
 		self::$before_save = array();
 
+		self::fetch_changed( $before );
+		GTM_Server_Side_Helpers::finish_response();
+		GTM_Server_Side_Page_Caches::purge( array_keys( GTM_Server_Side_Domain_Rows::listed() ) );
+	}
+
+	/**
+	 * Removes the loader of every row that no longer needs one, and fetches,
+	 * in one batch, the loader of every row the save changed in a way its
+	 * loader depends on. While multiple domains are off, rows are not
+	 * fetched; turning them on fetches every row that needs a loader.
+	 *
+	 * @param array<string, mixed> $before The value each changed option had before the save.
+	 * @return void
+	 */
+	private static function fetch_changed( array $before ) {
 		$rows    = self::rows();
 		$loaders = self::stored();
 		$needed  = array_intersect_key( $loaders, array_filter( $rows, array( self::class, 'needs_loader' ) ) );

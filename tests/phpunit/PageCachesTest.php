@@ -1,0 +1,183 @@
+<?php
+/**
+ * Page caches after a multi-domain save: which cache plugins are purged, and
+ * when.
+ *
+ * @package GTM_Server_Side
+ */
+
+require_once __DIR__ . '/fixtures/page-cache-plugins.php';
+
+/**
+ * A save of the General tab in, purge calls to the cache plugins out. WP
+ * Super Cache, WP Rocket and W3 Total Cache are the stand-ins of
+ * fixtures/page-cache-plugins.php; LiteSpeed Cache and the Cloudflare
+ * plugin's zone purge are listened to on their actions.
+ */
+class PageCachesTest extends WP_UnitTestCase {
+
+	/**
+	 * Multiple domains on with an empty de row, and no purge so far.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-DEFAULT' );
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'de.localhost' => $this->row( '' ) ) );
+
+		$GLOBALS['gtm_server_side_test_purges'] = array();
+		add_action(
+			'litespeed_purge_all',
+			static function () {
+				gtm_server_side_test_record_purge( 'litespeed' );
+			}
+		);
+		// The actions the Cloudflare plugin purges its whole zone on (cloudflare.loader.php).
+		foreach ( array( 'autoptimize_action_cachepurged', 'switch_theme', 'customize_save_after' ) as $action ) {
+			add_action(
+				$action,
+				static function () {
+					gtm_server_side_test_record_purge( 'cloudflare' );
+				}
+			);
+		}
+		add_filter( 'pre_http_request', array( $this, 'answer_stape_api' ), 10, 3 );
+		// A test's shutdown must not close PHPUnit's output buffer.
+		remove_action( 'shutdown', 'wp_ob_end_flush_all', 1 );
+		GTM_Server_Side_Domain_Loaders::watch_saves();
+	}
+
+	/**
+	 * Answers every Stape API request with a loader.
+	 *
+	 * @param false|array|WP_Error $preempt What answers the request so far.
+	 * @param array                $args    The request's arguments.
+	 * @param string               $url     The request's URL.
+	 * @return false|array|WP_Error
+	 */
+	public function answer_stape_api( $preempt, $args, $url ) {
+		if ( 'api.app.stape.io' !== wp_parse_url( $url, PHP_URL_HOST ) ) {
+			return $preempt;
+		}
+		return array(
+			'headers'  => array(),
+			'body'     => wp_json_encode( array( 'body' => array( 'jsCode' => 'row loader' ) ) ),
+			'response' => array(
+				'code'    => 200,
+				'message' => '',
+			),
+			'cookies'  => array(),
+		);
+	}
+
+	/**
+	 * A row with `$id` as its Web GTM ID and Stape container ID, or an empty
+	 * row for an empty `$id`.
+	 *
+	 * @param string $id The row's Web GTM ID.
+	 * @return array<string, string>
+	 */
+	private function row( $id ) {
+		return array(
+			'source'            => 'polylang',
+			'web_container_id'  => $id,
+			'web_container_url' => '' === $id ? '' : 'https://sgtm.fr.example',
+			'web_identifier'    => '' === $id ? '' : 'stape' . strtolower( $id ),
+			'cookie_keeper'     => '',
+		);
+	}
+
+	/**
+	 * The cache plugins purged so far, in order.
+	 *
+	 * @return string[]
+	 */
+	private function purged() {
+		return array_column( $GLOBALS['gtm_server_side_test_purges'], 'cache' );
+	}
+
+	/**
+	 * The purge call of `$cache`.
+	 *
+	 * @param string $cache The cache plugin.
+	 * @return array{cache: string, args: array, loaders: array}
+	 */
+	private function purge_of( $cache ) {
+		$purges = array_values( wp_list_filter( $GLOBALS['gtm_server_side_test_purges'], array( 'cache' => $cache ) ) );
+		$this->assertCount( 1, $purges, $cache . ' is purged once' );
+		return $purges[0];
+	}
+
+	public function test_a_save_that_changes_a_domain_row_purges_every_page_cache_once(): void {
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'de.localhost' => $this->row( '' ),
+				'fr.localhost' => $this->row( 'GTM-FR' ),
+			)
+		);
+		do_action( 'shutdown' );
+
+		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+	}
+
+	public function test_the_purge_runs_after_the_changed_rows_loaders_are_fetched(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		do_action( 'shutdown' );
+
+		foreach ( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ) as $cache ) {
+			$this->assertSame( 'row loader', $this->purge_of( $cache )['loaders']['fr.localhost']['js'] ?? null, $cache );
+		}
+	}
+
+	public function test_wp_rocket_purges_every_listed_host_as_well_as_the_main_domain(): void {
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'de.localhost' => $this->row( '' ),
+				'fr.localhost' => $this->row( 'GTM-FR' ),
+			)
+		);
+		do_action( 'shutdown' );
+
+		$home = home_url( '/' );
+		$port = wp_parse_url( $home, PHP_URL_PORT ) ? ':' . wp_parse_url( $home, PHP_URL_PORT ) : '';
+		$this->assertEqualsCanonicalizing(
+			array( $home, "http://de.localhost$port/", "http://fr.localhost$port/" ),
+			$this->purge_of( 'wp-rocket' )['args']
+		);
+		$this->assertFalse( has_filter( 'rocket_clean_domain_urls' ), 'the listed hosts are added only to this purge' );
+	}
+
+	public function test_turning_multiple_domains_on_or_off_purges_the_page_caches(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
+		do_action( 'shutdown' );
+		$this->assertCount( 4, $this->purged(), 'off' );
+
+		$GLOBALS['gtm_server_side_test_purges'] = array();
+		GTM_Server_Side_Domain_Loaders::watch_saves();
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, 'yes' );
+		do_action( 'shutdown' );
+		$this->assertCount( 4, $this->purged(), 'on' );
+	}
+
+	public function test_a_save_that_changes_only_default_fields_purges_nothing(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-OTHER' );
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_URL, 'https://sgtm.other.example' );
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'de.localhost' => $this->row( '' ) ) );
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, 'yes' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->purged() );
+	}
+
+	public function test_the_cloudflare_zone_is_never_purged(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
+		do_action( 'shutdown' );
+
+		$this->assertNotContains( 'cloudflare', $this->purged() );
+		$this->assertNotEmpty( $this->purged() );
+	}
+}
