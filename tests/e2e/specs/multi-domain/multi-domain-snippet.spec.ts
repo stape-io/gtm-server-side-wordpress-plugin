@@ -155,11 +155,35 @@ test( 'A filled row with its own Stape container ID loads from its own Server GT
 
 	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.fr } );
 
-	// Until the row's custom loader is fetched (DEV-14655), the row prints the
-	// identifier snippet; the default setup's ID shows nowhere.
+	// With no custom loader fetched for the row, it prints the identifier
+	// snippet; the default setup's ID shows nowhere.
 	const source = await storefrontPage.source();
 	expect( source ).toMatch( /j\.src="https:\/\/sgtm\.example\.test\/fr\/[A-Za-z0-9]{1,5}frstape1\.js\?"/ );
 	expect( source ).not.toContain( 'abcdefgh' );
+} );
+
+test( 'A filled row with a fetched custom loader prints that loader on its domain, while the main domain and an empty row print the default loader @T00000000', MULTI_DOMAIN, async ( {
+	writeStoredOptions,
+	storefrontPage,
+} ) => {
+	await writeStoredOptions( {
+		...DEFAULT_SETUP_WITH_STAPE_ID,
+		gtm_server_side_gtm_custom_loader_from_api: '<script>window.gtmE2eLoader="default";</script>',
+		[ TOGGLE ]: 'yes',
+		[ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: { ...FR_ROW, web_identifier: 'frstape1' }, [ MATRIX_HOSTS.de ]: EMPTY_ROW },
+		gtm_server_side_domain_loaders: { [ MATRIX_HOSTS.fr ]: { js: '<script>window.gtmE2eLoader="fr";</script>', error: '' } },
+	} );
+
+	for ( const [ host, loader, other ] of [
+		[ MATRIX_HOSTS.fr, 'fr', 'default' ],
+		[ undefined, 'default', 'fr' ],
+		[ MATRIX_HOSTS.de, 'default', 'fr' ],
+	] as const ) {
+		await storefrontPage.goto( '/', { host } );
+		const source = await storefrontPage.source();
+		expect( source, host ?? 'main domain' ).toContain( `window.gtmE2eLoader="${ loader }"` );
+		expect( source, host ?? 'main domain' ).not.toContain( `window.gtmE2eLoader="${ other }"` );
+	}
 } );
 
 test( 'Placement "Disable" prints no GTM snippet on a listed domain with its own setup @T00000000', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
