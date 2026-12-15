@@ -320,6 +320,14 @@ export class AdminSettingsPage {
 		return () => this.page.unroute( isTest );
 	}
 
+	/** Makes `host` answer the Proxy path's test with 204 No Content, as a server that drops the body would. */
+	async answerSameOriginTestsWithNoContent( host: string ): Promise< void > {
+		await this.page.route(
+			( url ) => url.hostname === host && url.searchParams.has( 'test-uid' ),
+			( route ) => route.fulfill( { status: 204, headers: { 'Access-Control-Allow-Origin': '*' } } )
+		);
+	}
+
 	/** The Delete buttons of the domains table, one per domain that left its source plugin. */
 	get domainDeleteButtons(): Locator {
 		return this.domainsTable.getByRole( 'button', { name: /^Delete\b/ } );

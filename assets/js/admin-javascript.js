@@ -846,7 +846,7 @@ const pluginGtmServerSide = {
 						dataType: 'text',
 						timeout:  15000,
 						success:  function( response ) {
-							show( response.trim() === uid );
+							show( String( response ).trim() === uid );
 						},
 						error:    function( request, status ) {
 							// A test that a newer one replaced has nothing to show.

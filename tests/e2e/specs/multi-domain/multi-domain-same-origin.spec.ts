@@ -38,10 +38,9 @@ const SAME_ORIGIN = {
 	},
 } as const;
 
-// The settings page reads only the toggle and the Proxy path for its test,
-// which the proxy answers itself.
 const FR_FILLED = { [ MATRIX_HOSTS.fr ]: { ...EMPTY_ROW, web_container_id: 'GTM-FRSAME1' } };
-const MAIN_DOMAIN = 'localhost';
+/** Every domain of a matrix site's domains table: DEFAULT, de (empty in FR_FILLED) and fr. */
+const TABLE_HOSTS = [ 'localhost', MATRIX_HOSTS.de, MATRIX_HOSTS.fr ];
 
 /** What the proxy answered to the loader request of the page goto() opened. */
 const LOADER_REQUEST = '/metrics/';
@@ -121,7 +120,7 @@ test( 'With Same Origin on, every row of the domains table, DEFAULT and an empty
 	await adminSettingsPage.goto( 'general' );
 
 	await expect( adminSettingsPage.domainColumns ).toHaveText( [ 'Domain', 'Web GTM ID', 'Same Origin' ] );
-	for ( const host of [ MAIN_DOMAIN, MATRIX_HOSTS.de, MATRIX_HOSTS.fr ] ) {
+	for ( const host of TABLE_HOSTS ) {
 		await expect( adminSettingsPage.domainSameOriginTest( host ), `on ${ host }` ).toHaveText( 'Connected' );
 	}
 } );
@@ -130,14 +129,16 @@ test( 'A domain whose Proxy path does not answer fails in its own row only, and 
 	adminSettingsPage,
 	loginAsAdmin,
 	writeStoredOptions,
+	writeStoredArrayOption,
 } ) => {
 	const unreachable = 'unreachable.example.test';
-	await writeStoredOptions( { [ TOGGLE ]: 'yes', [ DOMAINS ]: { ...FR_FILLED, [ unreachable ]: EMPTY_ROW } } );
+	await writeStoredOptions( { [ TOGGLE ]: 'yes' } );
+	await writeStoredArrayOption( DOMAINS, { ...FR_FILLED, [ unreachable ]: EMPTY_ROW } );
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 
 	await expect( adminSettingsPage.domainSameOriginTest( unreachable ) ).toHaveText( 'Connection failed' );
-	for ( const host of [ MAIN_DOMAIN, MATRIX_HOSTS.de, MATRIX_HOSTS.fr ] ) {
+	for ( const host of TABLE_HOSTS ) {
 		await expect( adminSettingsPage.domainSameOriginTest( host ), `on ${ host }` ).toHaveText( 'Connected' );
 	}
 
@@ -145,20 +146,29 @@ test( 'A domain whose Proxy path does not answer fails in its own row only, and 
 	await expect( adminSettingsPage.testConnectionMessage ).toHaveText( 'Connection successful!' );
 } );
 
+test( 'A domain that answers the test with an empty response fails in its row @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, writeStoredOptions } ) => {
+	await writeStoredOptions( { [ TOGGLE ]: 'yes', [ DOMAINS ]: FR_FILLED } );
+	await loginAsAdmin();
+	await adminSettingsPage.answerSameOriginTestsWithNoContent( MATRIX_HOSTS.fr );
+	await adminSettingsPage.goto( 'general' );
+
+	await expect( adminSettingsPage.domainSameOriginTest( MATRIX_HOSTS.fr ) ).toHaveText( 'Connection failed' );
+	await expect( adminSettingsPage.domainSameOriginTest( MATRIX_HOSTS.de ) ).toHaveText( 'Connected' );
+} );
+
 test( 'The Test connection button runs every row\'s Same Origin test again @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, writeStoredOptions } ) => {
-	const hosts = [ MAIN_DOMAIN, MATRIX_HOSTS.de, MATRIX_HOSTS.fr ];
 	await writeStoredOptions( { [ TOGGLE ]: 'yes', [ DOMAINS ]: FR_FILLED } );
 	await loginAsAdmin();
 	const unblock = await adminSettingsPage.blockSameOriginTests();
 	await adminSettingsPage.goto( 'general' );
-	for ( const host of hosts ) {
+	for ( const host of TABLE_HOSTS ) {
 		await expect( adminSettingsPage.domainSameOriginTest( host ), `on ${ host }` ).toHaveText( 'Connection failed' );
 	}
 
 	await unblock();
 	await adminSettingsPage.testConnectionButton.click();
 
-	for ( const host of hosts ) {
+	for ( const host of TABLE_HOSTS ) {
 		await expect( adminSettingsPage.domainSameOriginTest( host ), `on ${ host }` ).toHaveText( 'Connected' );
 	}
 } );
@@ -179,7 +189,7 @@ test( 'Before Use multiple domains is saved, the Same Origin column asks to save
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setMultipleDomains( true );
 
-	for ( const host of [ MAIN_DOMAIN, MATRIX_HOSTS.de, MATRIX_HOSTS.fr ] ) {
+	for ( const host of TABLE_HOSTS ) {
 		await expect( adminSettingsPage.domainSameOriginTest( host ), `on ${ host }` ).toHaveText( 'Save settings to test' );
 	}
 } );
