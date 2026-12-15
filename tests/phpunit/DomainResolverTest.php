@@ -360,6 +360,7 @@ class DomainResolverTest extends WP_UnitTestCase {
 		$de_id = GTM_Server_Side_Helpers::get_gtm_container_id();
 		$this->setup_for( 'fr.localhost' );
 		GTM_Server_Side_Helpers::get_gtm_container_id();
+		GTM_Server_Side_Helpers::get_gtm_container_identifier();
 
 		update_option(
 			GTM_SERVER_SIDE_FIELD_DOMAINS,
@@ -368,6 +369,9 @@ class DomainResolverTest extends WP_UnitTestCase {
 				'de.localhost' => array( 'web_container_id' => 'GTM-DE' ) + self::FR_ROW,
 			)
 		);
+
+		$this->assertFalse( get_transient( 'gtm_server_side_web_container_id__a3194832d3b1__generated' ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_identifier__a3194832d3b1__generated' ) );
 
 		$this->setup_for( 'fr.localhost' );
 		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-FR2' ) ), GTM_Server_Side_Helpers::get_gtm_container_id() ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
@@ -389,6 +393,20 @@ class DomainResolverTest extends WP_UnitTestCase {
 		$this->assertStringEndsWith( 'defaultstape', $identifier );
 		$this->assertSame( $id, get_transient( 'gtm_server_side_web_container_id__generated' ) );
 		$this->assertSame( $identifier, get_transient( 'gtm_server_side_web_identifier__generated' ) );
+	}
+
+	/**
+	 * Disguised values the default setup cached before the update are the
+	 * ones it prints after it, with the toggle on and filled rows listed.
+	 */
+	public function test_the_default_setup_prints_the_disguised_values_it_cached_before_the_update(): void {
+		set_transient( 'gtm_server_side_web_container_id__generated', 'kQ=aWQ9R1RNLURFRkFVTFQ%3D&sort=asc' );
+		set_transient( 'gtm_server_side_web_identifier__generated', 'x7Kdefaultstape' );
+
+		$this->setup_for( 'localhost' );
+
+		$this->assertSame( 'kQ=aWQ9R1RNLURFRkFVTFQ%3D&sort=asc', GTM_Server_Side_Helpers::get_gtm_container_id() );
+		$this->assertSame( 'x7Kdefaultstape', GTM_Server_Side_Helpers::get_gtm_container_identifier() );
 	}
 
 	/**
@@ -423,6 +441,7 @@ class DomainResolverTest extends WP_UnitTestCase {
 		$this->setup_for( 'de.localhost' );
 		$de_identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
 		$this->setup_for( 'fr.localhost' );
+		GTM_Server_Side_Helpers::get_gtm_container_id();
 		GTM_Server_Side_Helpers::get_gtm_container_identifier();
 
 		update_option(
@@ -432,6 +451,9 @@ class DomainResolverTest extends WP_UnitTestCase {
 				'de.localhost' => $de_row,
 			)
 		);
+
+		$this->assertFalse( get_transient( 'gtm_server_side_web_container_id__a3194832d3b1__generated' ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_identifier__a3194832d3b1__generated' ) );
 
 		$this->setup_for( 'fr.localhost' );
 		$this->assertStringEndsWith( 'frstape2', GTM_Server_Side_Helpers::get_gtm_container_identifier() );
