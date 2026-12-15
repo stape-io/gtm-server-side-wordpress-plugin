@@ -1,0 +1,94 @@
+import { expect, test } from '../../fixtures';
+import { emptyDomainRow, MATRIX_HOSTS, MULTI_DOMAIN, type MatrixHost } from '../../fixtures/multi-domain';
+
+/**
+ * Same Origin on a matrix site: the proxy answers on /metrics on every host
+ * (bin/wp-env-configure.sh). The ":test" Container API key sends it to
+ * https://proxy.e2e.stape.test, which tests/e2e/mu-plugins/stub-same-origin-upstream.php
+ * answers with the URL it was sent, and the `x-stape-host` it got back as
+ * `x-e2e-stape-host`.
+ *
+ * Each row's stored loader stands in for Stape's: like the real one, it
+ * requests the Proxy path on the page's own origin.
+ */
+
+const TOGGLE = 'gtm_server_side_multi_domain_enable';
+const DOMAINS = 'gtm_server_side_domains';
+const LOADERS = 'gtm_server_side_domain_loaders';
+
+const EMPTY_ROW = emptyDomainRow() as Record< string, string >;
+
+/** A loader that requests `<page origin>/metrics/<name>.load?id=<id>`, as Stape's does. */
+function loader( name: string, id: string ): string {
+	return `<script>(function(){var s=document.createElement('script');s.src='/metrics/${ name }.load?id=${ id }';document.head.appendChild(s);})();</script>`;
+}
+
+const SAME_ORIGIN = {
+	gtm_server_side_web_container_id: 'GTM-DEFAULT',
+	gtm_server_side_same_origin_api_key: 'e2e:proxy:key:test',
+	gtm_server_side_gtm_custom_loader_from_api: loader( 'defaultloader', 'GTM-DEFAULT' ),
+	[ TOGGLE ]: 'yes',
+	[ DOMAINS ]: {
+		[ MATRIX_HOSTS.fr ]: { ...EMPTY_ROW, web_container_id: 'GTM-FRSAME1' },
+		[ MATRIX_HOSTS.de ]: { ...EMPTY_ROW, web_container_id: 'GTM-DESAME1' },
+	},
+	[ LOADERS ]: {
+		[ MATRIX_HOSTS.fr ]: { js: loader( 'frloader', 'GTM-FRSAME1' ), error: '' },
+		[ MATRIX_HOSTS.de ]: { js: loader( 'deloader', 'GTM-DESAME1' ), error: '' },
+	},
+} as const;
+
+/** What the proxy answered to the loader request of the page goto() opened. */
+const LOADER_REQUEST = '/metrics/';
+
+test( 'Two listed domains with their own Web GTM IDs load GTM through the proxy on their own host, which forwards that host as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	writeStoredOptions,
+	storefrontPage,
+} ) => {
+	await writeStoredOptions( SAME_ORIGIN );
+
+	for ( const [ host, name, id ] of [
+		[ MATRIX_HOSTS.fr, 'frloader', 'GTM-FRSAME1' ],
+		[ MATRIX_HOSTS.de, 'deloader', 'GTM-DESAME1' ],
+		[ MATRIX_HOSTS.wwwFr, 'frloader', 'GTM-FRSAME1' ],
+	] as [ MatrixHost, string, string ][] ) {
+		await storefrontPage.goto( '/', { host } );
+		const response = await storefrontPage.responseTo( LOADER_REQUEST );
+
+		expect( new URL( response.url ).hostname, `on ${ host }` ).toBe( host );
+		expect( new URL( response.url ).pathname ).toBe( `/metrics/${ name }.load` );
+		expect( response.status ).toBe( 200 );
+		expect( response.body ).toBe( `https://proxy.e2e.stape.test/${ name }.js?id=${ id }` );
+		expect( response.headers[ 'x-e2e-stape-host' ] ).toBe( host );
+	}
+} );
+
+test( 'With Same Origin on, the main domain and a host no row lists keep the default loader and the main domain as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	writeStoredOptions,
+	storefrontPage,
+} ) => {
+	await writeStoredOptions( SAME_ORIGIN );
+
+	for ( const host of [ undefined, MATRIX_HOSTS.other ] ) {
+		await storefrontPage.goto( '/', { host } );
+		const response = await storefrontPage.responseTo( LOADER_REQUEST );
+
+		expect( response.body, `on ${ host ?? 'localhost' }` ).toBe( 'https://proxy.e2e.stape.test/defaultloader.js?id=GTM-DEFAULT' );
+		expect( response.headers[ 'x-e2e-stape-host' ] ).toBe( 'localhost' );
+	}
+} );
+
+test( 'With the toggle off, every host keeps the default loader and the main domain as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	writeStoredOptions,
+	storefrontPage,
+} ) => {
+	await writeStoredOptions( { ...SAME_ORIGIN, [ TOGGLE ]: '' } );
+
+	for ( const host of [ MATRIX_HOSTS.fr, MATRIX_HOSTS.de ] ) {
+		await storefrontPage.goto( '/', { host } );
+		const response = await storefrontPage.responseTo( LOADER_REQUEST );
+
+		expect( response.body, `on ${ host }` ).toBe( 'https://proxy.e2e.stape.test/defaultloader.js?id=GTM-DEFAULT' );
+		expect( response.headers[ 'x-e2e-stape-host' ] ).toBe( 'localhost' );
+	}
+} );
