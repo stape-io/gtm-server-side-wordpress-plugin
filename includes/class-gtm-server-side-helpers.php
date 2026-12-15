@@ -767,7 +767,7 @@ class GTM_Server_Side_Helpers {
 			'value'    => '',
 			'expires'  => 0,
 			'path'     => '/',
-			'domain'   => '.' . wp_parse_url( home_url(), PHP_URL_HOST ),
+			'domain'   => '.' . GTM_Server_Side_Domain_Resolver::current_domain(),
 			'secure'   => true,
 			'httponly' => false,
 			'samesite' => 'lax',

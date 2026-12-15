@@ -23,6 +23,14 @@ class GTM_Server_Side_Domain_Resolver {
 	private static $matched_host;
 
 	/**
+	 * The visitor's own host, normalised with `www.` kept, once a filled row
+	 * matched it.
+	 *
+	 * @var string
+	 */
+	private static $request_host = '';
+
+	/**
 	 * The setup of the matched row, once read.
 	 *
 	 * @var array<string, string>|null
@@ -44,6 +52,20 @@ class GTM_Server_Side_Domain_Resolver {
 			self::$row_setup = self::row_setup( $host, self::rows()[ $host ] );
 		}
 		return self::$row_setup;
+	}
+
+	/**
+	 * The current domain, which the request's cookies are set for: the
+	 * visitor's own host on a filled row, with `www.` kept if the visitor
+	 * used it; home_url()'s host wherever the default setup applies.
+	 *
+	 * @return string
+	 */
+	public static function current_domain() {
+		if ( '' === self::matched_host() ) {
+			return (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		}
+		return self::$request_host;
 	}
 
 	/**
@@ -105,6 +127,7 @@ class GTM_Server_Side_Domain_Resolver {
 	 */
 	public static function reset() {
 		self::$matched_host = null;
+		self::$request_host = '';
 		self::$row_setup    = null;
 	}
 
@@ -141,6 +164,7 @@ class GTM_Server_Side_Domain_Resolver {
 		if ( null === $match || ! GTM_Server_Side_Domain_Rows::is_filled( $rows[ $match ] ) ) {
 			return '';
 		}
+		self::$request_host = $host;
 		return $match;
 	}
 

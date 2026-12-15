@@ -1,0 +1,209 @@
+<?php
+/**
+ * Cookie Keeper per domain: the current domain a request's cookies are set
+ * for, and whether its `_sbp` cookie applies.
+ *
+ * @package GTM_Server_Side
+ */
+
+/**
+ * Request host plus stored options in, cookie domain and Cookie Keeper out.
+ */
+class CookieKeeperTest extends WP_UnitTestCase {
+
+	/**
+	 * A filled row with Cookie Keeper on.
+	 */
+	const ROW = array(
+		'source'            => 'polylang',
+		'web_container_id'  => 'GTM-FR',
+		'web_container_url' => 'https://sgtm.fr.example',
+		'web_identifier'    => 'frstape',
+		'cookie_keeper'     => 'yes',
+	);
+
+	/**
+	 * Turns multiple domains on with a filled fr row (Cookie Keeper on), a
+	 * filled de row (Cookie Keeper off) and an empty es row; the default
+	 * setup has Cookie Keeper on.
+	 */
+	public function set_up(): void {
+		parent::set_up();
+
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_URL, 'https://sgtm.default.example' );
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER, 'defaultstape' );
+		update_option( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, 'yes' );
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'fr.localhost' => self::ROW,
+				'de.localhost' => array( 'cookie_keeper' => '' ) + self::ROW,
+				'es.localhost' => array(
+					'source'            => 'polylang',
+					'web_container_id'  => '',
+					'web_container_url' => '',
+					'web_identifier'    => '',
+					'cookie_keeper'     => '',
+				),
+			)
+		);
+	}
+
+	/**
+	 * Restores the host and forgets the resolved setup.
+	 */
+	public function tear_down(): void {
+		unset( $_SERVER['HTTP_HOST'] );
+		GTM_Server_Side_Domain_Resolver::reset();
+
+		parent::tear_down();
+	}
+
+	/**
+	 * Makes the next lookups answer for a request on `$host`.
+	 *
+	 * @param string $host The request's Host header.
+	 * @return void
+	 */
+	private function visit( $host ) {
+		$_SERVER['HTTP_HOST'] = $host;
+		GTM_Server_Side_Domain_Resolver::reset();
+	}
+
+	/**
+	 * The main domain's host, as WordPress builds it today.
+	 *
+	 * @return string
+	 */
+	private function home_host() {
+		return (string) wp_parse_url( home_url(), PHP_URL_HOST );
+	}
+
+	/**
+	 * On a filled row the current domain is the visitor's own host.
+	 */
+	public function test_a_filled_row_makes_the_visitors_host_the_current_domain(): void {
+		$this->visit( 'FR.localhost:8889' );
+
+		$this->assertSame( 'fr.localhost', GTM_Server_Side_Domain_Resolver::current_domain() );
+	}
+
+	/**
+	 * A visitor on the www spelling of a listed domain keeps `www.`.
+	 */
+	public function test_the_current_domain_keeps_the_www_the_visitor_used(): void {
+		$this->visit( 'www.fr.localhost' );
+
+		$this->assertSame( 'www.fr.localhost', GTM_Server_Side_Domain_Resolver::current_domain() );
+	}
+
+	/**
+	 * Wherever the default setup applies, the current domain is home_url()'s
+	 * host, as before multiple domains.
+	 *
+	 * @dataProvider default_setup_hosts
+	 *
+	 * @param string $host   The request's Host header.
+	 * @param bool   $toggle Whether multiple domains is on.
+	 */
+	public function test_the_default_setup_keeps_home_urls_host( $host, $toggle ): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $toggle ? 'yes' : '' );
+		$this->visit( $host );
+
+		$this->assertSame( $this->home_host(), GTM_Server_Side_Domain_Resolver::current_domain() );
+	}
+
+	/**
+	 * Requests that get the default setup.
+	 *
+	 * @return array<string, array{string, bool}>
+	 */
+	public function default_setup_hosts() {
+		return array(
+			'toggle off'     => array( 'fr.localhost', false ),
+			'unlisted host'  => array( 'other.localhost', true ),
+			'empty row'      => array( 'es.localhost', true ),
+			'main domain'    => array( 'localhost', true ),
+			'no host header' => array( '', true ),
+		);
+	}
+
+	/**
+	 * Admin requests work on the default setup, so on home_url()'s host.
+	 */
+	public function test_admin_keeps_home_urls_host(): void {
+		set_current_screen( 'dashboard' );
+
+		try {
+			$this->visit( 'fr.localhost' );
+			$this->assertSame( $this->home_host(), GTM_Server_Side_Domain_Resolver::current_domain() );
+		} finally {
+			set_current_screen( 'front' );
+		}
+	}
+
+	/**
+	 * The register and login flag cookies are deleted on the current domain.
+	 */
+	public function test_the_flag_cookies_are_deleted_on_the_current_domain(): void {
+		$this->visit( 'fr.localhost' );
+
+		ob_start();
+		GTM_Server_Side_Helpers::javascript_delete_cookie( GTM_Server_Side_Event_Login::CHECK_NAME );
+		$script = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'domain=.fr.localhost;', $script );
+	}
+
+	/**
+	 * The default setup deletes the flag cookies on home_url()'s host, as
+	 * before.
+	 */
+	public function test_the_default_setup_deletes_the_flag_cookies_on_home_urls_host(): void {
+		$this->visit( 'other.localhost' );
+
+		ob_start();
+		GTM_Server_Side_Helpers::javascript_delete_cookie( GTM_Server_Side_Event_Login::CHECK_NAME );
+		$script = (string) ob_get_clean();
+
+		$this->assertStringContainsString( 'domain=.' . $this->home_host() . ';', $script );
+	}
+
+	/**
+	 * Cookie Keeper follows the visitor's row, not the default setup.
+	 */
+	public function test_cookie_keeper_follows_the_rows_own_setting(): void {
+		$this->visit( 'fr.localhost' );
+		$this->assertTrue( GTM_Server_Side_Helpers::is_enable_cookie_keeper() );
+
+		$this->visit( 'de.localhost' );
+		$this->assertFalse( GTM_Server_Side_Helpers::is_enable_cookie_keeper() );
+	}
+
+	/**
+	 * DEFAULT keeps its own Cookie Keeper setting.
+	 */
+	public function test_the_default_setup_keeps_its_cookie_keeper(): void {
+		$this->visit( 'localhost' );
+		$this->assertTrue( GTM_Server_Side_Helpers::is_enable_cookie_keeper() );
+
+		update_option( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER, '' );
+		$this->visit( 'localhost' );
+		$this->assertFalse( GTM_Server_Side_Helpers::is_enable_cookie_keeper() );
+	}
+
+	/**
+	 * Same Origin turns Cookie Keeper off on every domain.
+	 */
+	public function test_same_origin_turns_cookie_keeper_off_on_every_domain(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/gtm' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'a0:a1:a2' );
+
+		foreach ( array( 'fr.localhost', 'localhost' ) as $host ) {
+			$this->visit( $host );
+			$this->assertFalse( GTM_Server_Side_Helpers::is_enable_cookie_keeper(), $host );
+		}
+	}
+}
