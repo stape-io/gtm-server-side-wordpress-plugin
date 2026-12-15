@@ -1,7 +1,7 @@
 <?php
 /**
- * The Same Origin test echo, called cross-origin by the settings page's test
- * of each listed domain.
+ * The echo of the Same Origin connection test, read cross-origin by the
+ * settings page's test of each listed domain.
  *
  * @package GTM_Server_Side
  */
