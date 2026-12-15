@@ -3,8 +3,6 @@ import { domainRowFields as row, MATRIX_HOSTS, MULTI_DOMAIN_EXCLUSIVE } from '..
 
 const TOGGLE = 'gtm_server_side_multi_domain_enable';
 
-// mu-plugins/page-cache-stand-in.php: WP Super Cache, WP Rocket, LiteSpeed
-// Cache and W3 Total Cache, which record each purge, one line each.
 const STAND_IN = 'gtm_server_side_e2e_page_cache_stand_in';
 const PURGES = 'gtm_server_side_e2e_page_cache_purges';
 

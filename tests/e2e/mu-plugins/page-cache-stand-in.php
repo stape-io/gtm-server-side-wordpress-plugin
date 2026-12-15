@@ -6,20 +6,13 @@
  * Requires PHP:      7.4
  * Author:            Stape
  *
- * Each purge adds one line to the record option: the cache plugin's name, and
- * for WP Rocket the URLs it purges, its home URL plus what
- * `rocket_clean_domain_urls` adds. Both options are the plugin's own prefix,
- * so the site state of an exclusive test puts them back.
- *
  * @package GTM_Server_Side_E2E_Page_Cache_Stand_In
  */
 
 defined( 'ABSPATH' ) || exit;
 
-/** Turns the stand-in on with "yes". */
 const GTM_SERVER_SIDE_E2E_PAGE_CACHE_SWITCH = 'gtm_server_side_e2e_page_cache_stand_in';
 
-/** The purges recorded so far, one line each. */
 const GTM_SERVER_SIDE_E2E_PAGE_CACHE_PURGES = 'gtm_server_side_e2e_page_cache_purges';
 
 /** Adds one purge to the record. */
