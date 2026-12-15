@@ -4,6 +4,7 @@ import { GTM_BLOCK, SGTM_URL } from '../../data-layer/gtm-snippet';
 
 const TOGGLE = 'gtm_server_side_multi_domain_enable';
 const DOMAINS = 'gtm_server_side_domains';
+const LOADERS = 'gtm_server_side_domain_loaders';
 
 const DEFAULT_SETUP = {
 	gtm_server_side_web_container_id: 'GTM-DEFAULT',
@@ -171,7 +172,7 @@ test( 'A filled row with a fetched custom loader prints that loader on its domai
 		gtm_server_side_gtm_custom_loader_from_api: '<script>window.gtmE2eLoader="default";</script>',
 		[ TOGGLE ]: 'yes',
 		[ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: { ...FR_ROW, web_identifier: 'frstape1' }, [ MATRIX_HOSTS.de ]: EMPTY_ROW },
-		gtm_server_side_domain_loaders: { [ MATRIX_HOSTS.fr ]: { js: '<script>window.gtmE2eLoader="fr";</script>', error: '' } },
+		[ LOADERS ]: { [ MATRIX_HOSTS.fr ]: { js: '<script>window.gtmE2eLoader="fr";</script>', error: '' } },
 	} );
 
 	for ( const [ host, loader, other ] of [
