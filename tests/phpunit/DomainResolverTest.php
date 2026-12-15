@@ -376,6 +376,40 @@ class DomainResolverTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Two filled rows each print disguised values made from their own IDs,
+	 * kept under transients named after the first 12 hex characters of the
+	 * row host's md5 (DEV-14566 point 7).
+	 */
+	public function test_each_filled_row_keeps_its_own_disguised_values_under_its_hosts_transients(): void {
+		$this->store_rows(
+			array(
+				'de.localhost' => array(
+					'web_container_id' => 'GTM-DE',
+					'web_identifier'   => 'destape',
+				) + self::FR_ROW,
+			)
+		);
+
+		$this->setup_for( 'fr.localhost' );
+		$fr_id         = GTM_Server_Side_Helpers::get_gtm_container_id();
+		$fr_identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+		$this->setup_for( 'de.localhost' );
+		$de_id         = GTM_Server_Side_Helpers::get_gtm_container_id();
+		$de_identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-FR' ) ), $fr_id ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$this->assertStringEndsWith( 'frstape', $fr_identifier );
+		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-DE' ) ), $de_id ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$this->assertStringEndsWith( 'destape', $de_identifier );
+		$this->assertSame( $fr_id, get_transient( 'gtm_server_side_web_container_id__a3194832d3b1__generated' ) );
+		$this->assertSame( $fr_identifier, get_transient( 'gtm_server_side_web_identifier__a3194832d3b1__generated' ) );
+		$this->assertSame( $de_id, get_transient( 'gtm_server_side_web_container_id__6a8c6d869b66__generated' ) );
+		$this->assertSame( $de_identifier, get_transient( 'gtm_server_side_web_identifier__6a8c6d869b66__generated' ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_container_id__generated' ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_identifier__generated' ) );
+	}
+
+	/**
 	 * A row with only a Web GTM ID loads Google's standard gtm.js, with nothing
 	 * from the default setup.
 	 */
