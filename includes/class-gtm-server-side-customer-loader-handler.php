@@ -22,21 +22,42 @@ class GTM_Server_Side_Customer_Loader_Handler {
 	 * @return bool Whether a loader was stored.
 	 */
 	public function refresh() {
-		$result = $this->send_data();
+		$entry = $this->loader_entry( $this->send_data() );
 
+		if ( '' === $entry['js'] ) {
+			delete_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API );
+			update_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_ERROR, $entry['error'], false );
+			return false;
+		}
+
+		update_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API, $entry['js'] );
+		delete_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_ERROR );
+		return true;
+	}
+
+	/**
+	 * The loader a fetch returned, or the reason it failed with an empty
+	 * loader.
+	 *
+	 * @param array|WP_Error $result What send_data() or send_batch() returned for one loader.
+	 * @return array{js: string, error: string}
+	 */
+	public function loader_entry( $result ) {
 		if ( ! is_wp_error( $result ) && empty( $result['body']['jsCode'] ) ) {
 			$result = new WP_Error( 'stape_api_no_loader', 'Stape API returned no loader.' );
 		}
 
 		if ( is_wp_error( $result ) ) {
-			delete_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API );
-			update_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_ERROR, $this->get_error_reason( $result ), false );
-			return false;
+			return array(
+				'js'    => '',
+				'error' => $this->get_error_reason( $result ),
+			);
 		}
 
-		update_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API, (string) $result['body']['jsCode'] );
-		delete_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_ERROR );
-		return true;
+		return array(
+			'js'    => (string) $result['body']['jsCode'],
+			'error' => '',
+		);
 	}
 
 	/**
@@ -83,6 +104,163 @@ class GTM_Server_Side_Customer_Loader_Handler {
 	}
 
 	/**
+	 * Fetch several loaders in parallel: one batch to the global API, then
+	 * one batch to the EU API for the loaders it answered with a 404.
+	 *
+	 * @param array<string, array|WP_Error> $contexts Request contexts by key, as get_row_request_context() builds them.
+	 * @return array<string, array|WP_Error> What send_data() would return for each key.
+	 */
+	public function send_batch( array $contexts ) {
+		$results = array();
+		$pending = array();
+		foreach ( $contexts as $key => $context ) {
+			if ( is_wp_error( $context ) ) {
+				$results[ $key ] = $context;
+			} else {
+				$pending[ $key ] = $context;
+			}
+		}
+
+		$responses = $this->post_batch( 'https://api.app.stape.io/api/v2/container/%s/custom-loader', $pending );
+
+		$not_found = array();
+		foreach ( $responses as $key => $response ) {
+			if ( ! is_wp_error( $response ) && 404 === (int) wp_remote_retrieve_response_code( $response ) ) {
+				$not_found[ $key ] = $pending[ $key ];
+			}
+		}
+		if ( $not_found ) {
+			$responses = array_replace( $responses, $this->post_batch( 'https://api.app.eu.stape.io/api/v2/container/%s/custom-loader', $not_found ) );
+		}
+
+		foreach ( $responses as $key => $response ) {
+			$results[ $key ] = is_wp_error( $response ) ? $response : $this->parse_response( $response, $pending[ $key ]['data'] );
+		}
+
+		return $results;
+	}
+
+	/**
+	 * POST every request context to its loader URL at once, the way
+	 * wp_remote_post() sends one: its filters and actions run for each
+	 * request, so a `pre_http_request` filter can still answer one.
+	 *
+	 * @param string                       $url_format The loader URL, with %s for the Stape container ID.
+	 * @param array<string, array>         $contexts   Request contexts by key.
+	 * @return array<string, array|WP_Error> The response of each key, as wp_remote_post() returns it.
+	 */
+	private function post_batch( $url_format, array $contexts ) {
+		$responses = array();
+		$requests  = array();
+		$sent      = array();
+		foreach ( $contexts as $key => $context ) {
+			$url  = sprintf( $url_format, rawurlencode( $context['identifier'] ) );
+			$args = apply_filters(
+				'http_request_args',
+				array(
+					'method'          => 'POST',
+					'timeout'         => 20,
+					'redirection'     => 5,
+					'httpversion'     => '1.0',
+					'user-agent'      => apply_filters( 'http_headers_useragent', 'WordPress/' . get_bloginfo( 'version' ) . '; ' . get_bloginfo( 'url' ), $url ),
+					'blocking'        => true,
+					'headers'         => array(
+						'accept'       => '*/*',
+						'content-type' => 'application/json',
+					),
+					'cookies'         => array(),
+					'body'            => wp_json_encode( $context['data'] ),
+					'sslverify'       => true,
+					'sslcertificates' => ABSPATH . WPINC . '/certificates/ca-bundle.crt',
+					'stream'          => false,
+					'filename'        => null,
+				),
+				$url
+			);
+
+			$pre = apply_filters( 'pre_http_request', false, $args, $url );
+			if ( false !== $pre ) {
+				$responses[ $key ] = $pre;
+				continue;
+			}
+
+			$sent[ $key ]     = array( $url, $args );
+			$requests[ $key ] = array(
+				'url'     => $url,
+				'headers' => $args['headers'],
+				'data'    => $args['body'],
+				'type'    => $args['method'],
+				'options' => $this->requests_options( $url, $args ),
+			);
+		}
+
+		if ( ! $requests ) {
+			return $responses;
+		}
+
+		$requests_class = class_exists( '\WpOrg\Requests\Requests' ) ? '\WpOrg\Requests\Requests' : 'Requests';
+		mbstring_binary_safe_encoding();
+		try {
+			$results = $requests_class::request_multiple( $requests );
+		} catch ( Exception $e ) {
+			$results = array_fill_keys( array_keys( $requests ), $e );
+		}
+		reset_mbstring_encoding();
+
+		foreach ( $sent as $key => list( $url, $args ) ) {
+			$result = $results[ $key ] ?? null;
+			if ( is_object( $result ) && ! $result instanceof Exception ) {
+				$http_response             = new WP_HTTP_Requests_Response( $result );
+				$response                  = $http_response->to_array();
+				$response['http_response'] = $http_response;
+			} else {
+				$response = new WP_Error( 'http_request_failed', $result instanceof Exception ? $result->getMessage() : 'No response.' );
+			}
+
+			do_action( 'http_api_debug', $response, 'response', $requests_class, $args, $url );
+			$responses[ $key ] = is_wp_error( $response ) ? $response : apply_filters( 'http_response', $response, $args, $url );
+		}
+
+		return $responses;
+	}
+
+	/**
+	 * The Requests options of one request, set the way WP_Http::request()
+	 * sets them.
+	 *
+	 * @param string $url  URL.
+	 * @param array  $args Request arguments, after `http_request_args`.
+	 * @return array
+	 */
+	private function requests_options( $url, $args ) {
+		$options = array(
+			'timeout'     => $args['timeout'],
+			'useragent'   => $args['user-agent'],
+			'blocking'    => true,
+			'hooks'       => new WP_HTTP_Requests_Hooks( $url, $args ),
+			'redirects'   => $args['redirection'],
+			'data_format' => 'body',
+			'verify'      => apply_filters( 'https_ssl_verify', $args['sslverify'] ? $args['sslcertificates'] : false, $url ),
+		);
+		if ( ! $args['sslverify'] ) {
+			$options['verifyname'] = false;
+		}
+
+		$proxy = new WP_HTTP_Proxy();
+		if ( $proxy->is_enabled() && $proxy->send_through_proxy( $url ) ) {
+			$proxy_class        = class_exists( '\WpOrg\Requests\Proxy\Http' ) ? '\WpOrg\Requests\Proxy\Http' : 'Requests_Proxy_HTTP';
+			$options['proxy']   = new $proxy_class( $proxy->host() . ':' . $proxy->port() );
+			if ( $proxy->use_authentication() ) {
+				$options['proxy']->use_authentication = true;
+				$options['proxy']->user               = $proxy->username();
+				$options['proxy']->pass               = $proxy->password();
+			}
+		}
+
+		return $options;
+	}
+
+	/**
 	 * Execute custom loader request.
 	 *
 	 * @param string $url  Endpoint URL.
@@ -123,17 +301,49 @@ class GTM_Server_Side_Customer_Loader_Handler {
 	 * @return array|WP_Error
 	 */
 	private function get_default_request_context() {
-		$gtm_container_identifier = GTM_Server_Side_Helpers::get_raw_gtm_container_identifier();
+		return $this->get_direct_request_context(
+			GTM_Server_Side_Helpers::get_raw_gtm_container_identifier(),
+			GTM_Server_Side_Helpers::get_raw_gtm_container_id(),
+			GTM_Server_Side_Helpers::get_raw_gtm_container_url(),
+			GTM_Server_Side_Helpers::is_enable_cookie_keeper()
+		);
+	}
+
+	/**
+	 * Build the custom-loader request context of a domain row, which loads
+	 * from its own Server GTM container URL.
+	 *
+	 * @param array<string, string> $row A stored domain row.
+	 * @return array|WP_Error
+	 */
+	public function get_row_request_context( $row ) {
+		return $this->get_direct_request_context(
+			(string) ( $row['web_identifier'] ?? '' ),
+			(string) ( $row['web_container_id'] ?? '' ),
+			(string) ( $row['web_container_url'] ?? '' ),
+			GTM_SERVER_SIDE_FIELD_VALUE_YES === ( $row['cookie_keeper'] ?? '' )
+		);
+	}
+
+	/**
+	 * Build the custom-loader request context of a setup that loads from its
+	 * Server GTM container URL.
+	 *
+	 * @param string $gtm_container_identifier Stape container ID.
+	 * @param string $gtm_container_id         Web GTM ID.
+	 * @param string $gtm_container_url        Server GTM container URL.
+	 * @param bool   $cookie_keeper            Whether Cookie Keeper applies.
+	 * @return array|WP_Error
+	 */
+	private function get_direct_request_context( $gtm_container_identifier, $gtm_container_id, $gtm_container_url, $cookie_keeper ) {
 		if ( empty( $gtm_container_identifier ) ) {
 			return new WP_Error( 'missing_container_identifier', 'GTM Container Identifier is missing.' );
 		}
 
-		$gtm_container_id = GTM_Server_Side_Helpers::get_raw_gtm_container_id();
 		if ( empty( $gtm_container_id ) ) {
 			return new WP_Error( 'missing_container_id', 'GTM Container ID is missing.' );
 		}
 
-		$gtm_container_url = GTM_Server_Side_Helpers::get_raw_gtm_container_url();
 		if ( empty( $gtm_container_url ) ) {
 			return new WP_Error( 'missing_container_url', 'GTM Container URL is missing.' );
 		}
@@ -155,7 +365,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 			$data['sameOriginPath'] = $parsed_url['path'];
 		}
 
-		if ( GTM_Server_Side_Helpers::is_enable_cookie_keeper() ) {
+		if ( $cookie_keeper ) {
 			$data['userIdentifierType']  = 'cookie';
 			$data['userIdentifierValue'] = GTM_SERVER_SIDE_COOKIE_KEEPER_NAME;
 		}
