@@ -36,7 +36,8 @@ class GTM_Server_Side_Domain_Loaders {
 			add_action( 'update_option_' . $option, array( self::class, 'remember_before_save' ), 10, 3 );
 			add_action( 'add_option_' . $option, array( self::class, 'remember_added' ) );
 		}
-		add_action( 'shutdown', array( self::class, 'fetch_after_save' ) );
+		// After the default setup's refresh, which keeps today's timing.
+		add_action( 'shutdown', array( self::class, 'fetch_after_save' ), 20 );
 	}
 
 	/**
@@ -85,7 +86,7 @@ class GTM_Server_Side_Domain_Loaders {
 		$loaders = self::stored();
 		$needed  = array_intersect_key( $loaders, array_filter( $rows, array( self::class, 'needs_loader' ) ) );
 		if ( $needed !== $loaders ) {
-			update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, $needed );
+			update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, $needed, true );
 		}
 
 		if ( ! self::is_on() ) {
@@ -127,11 +128,16 @@ class GTM_Server_Side_Domain_Loaders {
 			$contexts[ $host ] = $handler->get_row_request_context( $rows[ $host ] );
 		}
 
+		$results = $handler->send_batch( $contexts );
+		// Read again: the batch can take a while, and the rows may have changed.
+		$rows    = self::rows();
 		$loaders = self::stored();
-		foreach ( $handler->send_batch( $contexts ) as $host => $result ) {
-			$loaders[ $host ] = $handler->loader_entry( $result );
+		foreach ( $results as $host => $result ) {
+			if ( isset( $rows[ $host ] ) && self::needs_loader( $rows[ $host ] ) ) {
+				$loaders[ $host ] = $handler->loader_entry( $result );
+			}
 		}
-		update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, $loaders );
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, $loaders, true );
 	}
 
 	/**

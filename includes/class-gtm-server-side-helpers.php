@@ -116,8 +116,8 @@ class GTM_Server_Side_Helpers {
 
 	/**
 	 * Send the response to the browser now, where PHP-FPM allows it, so that
-	 * work left for shutdown, such as fetching loaders, doesn't keep the
-	 * admin waiting.
+	 * work left for shutdown, such as fetching the domain rows' loaders,
+	 * doesn't keep the admin waiting.
 	 *
 	 * @return void
 	 */
