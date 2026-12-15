@@ -329,4 +329,26 @@ class DomainListTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'GTM-FRONT', $page, 'The page printed no GTM snippet, so it proves nothing.' );
 		$this->assertSame( array(), $reads );
 	}
+
+	public function test_a_url_on_a_listed_domain_takes_the_scheme_and_port_its_source_gives(): void {
+		$this->wpml_with_domains(
+			array(
+				'fr' => 'http://example.fr:8889',
+				'de' => 'https://Example.de/',
+			)
+		);
+
+		$this->assertSame( 'http://example.fr:8889/shop/gtm', GTM_Server_Side_Domain_Rows::url_on( 'example.fr', 'https://example.com/shop/gtm' ) );
+		$this->assertSame( 'https://example.de/shop/gtm', GTM_Server_Side_Domain_Rows::url_on( 'example.de', 'http://example.com:8080/shop/gtm' ) );
+	}
+
+	public function test_a_url_on_a_listed_domain_keeps_the_sites_scheme_and_port_when_its_source_gives_none(): void {
+		$this->wpml_with_domains( array( 'fr' => 'example.fr' ) );
+
+		$this->assertSame( 'http://example.fr:8889/gtm', GTM_Server_Side_Domain_Rows::url_on( 'example.fr', 'http://example.com:8889/gtm' ) );
+	}
+
+	public function test_a_url_on_a_domain_that_left_its_source_keeps_the_sites_scheme_and_port(): void {
+		$this->assertSame( 'https://example.fr/gtm', GTM_Server_Side_Domain_Rows::url_on( 'example.fr', 'https://example.com/gtm' ) );
+	}
 }
