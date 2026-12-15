@@ -223,3 +223,26 @@ test( 'The domains of a source plugin that is not active show as having left it 
 	);
 	await expect( adminSettingsPage.domainsFoundPill ).toHaveText( `2 domains found in ${ multiDomainSourceLabel() }` );
 } );
+
+test( 'A domain whose custom loader fails shows why in its own row under Stape container ID, and no other row does @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin } ) => {
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+	await adminSettingsPage.setSameOriginProxy( false );
+	await adminSettingsPage.setMultipleDomains( true );
+	await adminSettingsPage.domainField( MATRIX_HOSTS.fr, 'Web GTM ID' ).fill( 'GTM-FR12345' );
+	await adminSettingsPage.domainField( MATRIX_HOSTS.fr, 'Server GTM container URL' ).fill( 'https://sgtm.example.test' );
+	await adminSettingsPage.domainField( MATRIX_HOSTS.fr, 'Stape container ID' ).fill( 'frstape' );
+	await adminSettingsPage.domainField( MATRIX_HOSTS.de, 'Web GTM ID' ).fill( 'GTM-DE12345' );
+	await adminSettingsPage.save();
+
+	// The save fetches the loader as its request ends, which the redirect can
+	// beat; mu-plugins/block-stape-api.php fails every fetch.
+	await expect( async () => {
+		await adminSettingsPage.goto( 'general' );
+		await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.fr ) ).toHaveText(
+			'The custom loader could not be fetched from Stape. The plugin retries every 3 hours. Reason: Blocked by the e2e Stape API block',
+			{ timeout: 1_000 }
+		);
+	} ).toPass();
+	await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.de ) ).toHaveCount( 0 );
+} );

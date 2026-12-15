@@ -286,6 +286,14 @@ export class AdminSettingsPage {
 		return this.domainRow( host ).locator( 'label.error:visible' );
 	}
 
+	/** Why a listed domain's custom loader could not be fetched, shown under its Stape container ID. */
+	domainLoaderError( host: string ): Locator {
+		return this.domainRow( host )
+			.getByRole( 'cell' )
+			.filter( { has: this.page.getByRole( 'textbox', { name: `Stape container ID for ${ host }` } ) } )
+			.getByText( /The custom loader could not be fetched from Stape\./ );
+	}
+
 	/** The Delete buttons of the domains table, one per domain that left its source plugin. */
 	get domainDeleteButtons(): Locator {
 		return this.domainsTable.getByRole( 'button', { name: /^Delete\b/ } );
