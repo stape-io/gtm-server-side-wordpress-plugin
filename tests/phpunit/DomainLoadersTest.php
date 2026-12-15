@@ -361,7 +361,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	 *
 	 * @return string[]
 	 */
-	private function fetched_ids() {
+	private function fetched_ids(): array {
 		return array_column( array_column( $this->api_calls, 'body' ), 'webGtmId' );
 	}
 
@@ -497,6 +497,19 @@ class DomainLoadersTest extends WP_UnitTestCase {
 
 		$this->assertSame( array( 'GTM-DEFAULT' ), $this->fetched_ids() );
 		$this->assertSame( 'https://api.app.stape.io/api/v2/container/sgtmid/custom-loader', $this->api_calls[0]['url'] );
+	}
+
+	public function test_a_same_origin_setting_edited_while_same_origin_stays_off_fetches_no_row(): void {
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, '' );
+		do_action( 'shutdown' );
+		$this->api_calls = array();
+
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/elsewhere' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'eu:another:secret' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->api_calls );
 	}
 
 	public function test_while_multiple_domains_are_off_a_same_origin_change_fetches_no_row(): void {

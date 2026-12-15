@@ -334,7 +334,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 	 */
 	public function get_row_request_context( $row, $host ) {
 		if ( GTM_Server_Side_Helpers::has_same_origin_settings() ) {
-			return $this->get_proxy_request_context( (string) ( $row['web_container_id'] ?? '' ), (string) $host );
+			return $this->get_proxy_request_context( (string) ( $row['web_container_id'] ?? '' ), $host );
 		}
 
 		return $this->get_direct_request_context(

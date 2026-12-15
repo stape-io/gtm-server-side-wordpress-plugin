@@ -230,7 +230,7 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Absolute URL to the same-origin proxy path on the current domain.
+	 * The Same Origin URL: the Proxy path on the current domain.
 	 *
 	 * Built from home_url() so it keeps WordPress's scheme, port and
 	 * (sub-directory) path, on the resolver's current domain. Used directly

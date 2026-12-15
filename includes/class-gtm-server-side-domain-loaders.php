@@ -103,18 +103,18 @@ class GTM_Server_Side_Domain_Loaders {
 			return;
 		}
 
-		$refetch_all = ( array_key_exists( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $before )
-				&& GTM_SERVER_SIDE_FIELD_VALUE_YES !== $before[ GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ] )
-			|| array_intersect_key( $before, array_flip( self::SAME_ORIGIN_OPTIONS ) );
-
-		$old_rows  = array_key_exists( GTM_SERVER_SIDE_FIELD_DOMAINS, $before ) ? $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] : $rows;
-		$old_rows  = is_array( $old_rows ) ? $old_rows : array();
-		$hosts     = array();
+		$turned_on           = array_key_exists( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $before )
+			&& GTM_SERVER_SIDE_FIELD_VALUE_YES !== $before[ GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ];
+		$same_origin_changed = array() !== array_intersect_key( $before, array_flip( self::SAME_ORIGIN_OPTIONS ) )
+			&& ( self::had_same_origin( $before ) || GTM_Server_Side_Helpers::has_same_origin_settings() );
+		$old_rows            = array_key_exists( GTM_SERVER_SIDE_FIELD_DOMAINS, $before ) ? $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] : $rows;
+		$old_rows            = is_array( $old_rows ) ? $old_rows : array();
+		$hosts               = array();
 		foreach ( $rows as $host => $row ) {
 			if ( ! self::needs_loader( $row ) ) {
 				continue;
 			}
-			if ( $refetch_all || self::loader_inputs( $old_rows[ $host ] ?? array() ) !== self::loader_inputs( $row ) ) {
+			if ( $turned_on || $same_origin_changed || self::loader_inputs( $old_rows[ $host ] ?? array() ) !== self::loader_inputs( $row ) ) {
 				$hosts[] = $host;
 			}
 		}
@@ -194,6 +194,22 @@ class GTM_Server_Side_Domain_Loaders {
 	public static function needs_loader( $row ) {
 		return GTM_Server_Side_Domain_Rows::is_filled( $row )
 			&& ( GTM_Server_Side_Helpers::has_same_origin_settings() || '' !== (string) ( $row['web_identifier'] ?? '' ) );
+	}
+
+	/**
+	 * Whether Same Origin was on before the save, as
+	 * GTM_Server_Side_Helpers::has_same_origin_settings() reads it.
+	 *
+	 * @param array<string, mixed> $before The values the save changed, before it.
+	 * @return bool
+	 */
+	private static function had_same_origin( $before ) {
+		$value = static function ( $option ) use ( $before ) {
+			return (string) ( array_key_exists( $option, $before ) ? $before[ $option ] : get_option( $option, '' ) );
+		};
+		return GTM_SERVER_SIDE_FIELD_VALUE_YES === $value( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE )
+			&& '' !== $value( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH )
+			&& '' !== $value( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY );
 	}
 
 	/**
