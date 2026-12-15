@@ -27,7 +27,7 @@ class GTM_Server_Side_Customer_Loader_Cron {
 	 * @return void
 	 */
 	protected function init() {
-		if ( GTM_Server_Side_Helpers::has_gtm_custom_loader_from_api() ) {
+		if ( ! $this->has_missing_loader() ) {
 			return;
 		}
 
@@ -77,13 +77,36 @@ class GTM_Server_Side_Customer_Loader_Cron {
 	 * @return void
 	 */
 	public function run() {
-		if ( GTM_Server_Side_Helpers::has_gtm_custom_loader_from_api() ) {
-			$this->deactivation();
-			return;
+		if ( ! $this->has_default_loader() ) {
+			GTM_Server_Side_Customer_Loader_Handler::instance()->refresh();
 		}
 
-		if ( GTM_Server_Side_Customer_Loader_Handler::instance()->refresh() ) {
+		$missing_rows = GTM_Server_Side_Domain_Loaders::missing();
+		if ( $missing_rows ) {
+			GTM_Server_Side_Domain_Loaders::fetch( $missing_rows );
+		}
+
+		if ( ! $this->has_missing_loader() ) {
 			$this->deactivation();
 		}
+	}
+
+	/**
+	 * Whether the default setup or a domain row that needs a loader has none.
+	 *
+	 * @return bool
+	 */
+	private function has_missing_loader() {
+		return ! $this->has_default_loader() || array() !== GTM_Server_Side_Domain_Loaders::missing();
+	}
+
+	/**
+	 * Whether the default setup has its loader. The default setup, not the
+	 * request's: this also runs on a page of a listed domain.
+	 *
+	 * @return bool
+	 */
+	private function has_default_loader() {
+		return '' !== GTM_Server_Side_Domain_Resolver::default_setup()['custom_loader'];
 	}
 }

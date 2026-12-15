@@ -59,6 +59,7 @@ class GTM_Server_Side_Domain_Rows {
 			)
 		);
 		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_DOMAINS, array( self::class, 'forget_deleted_rows' ), 10, 2 );
+		GTM_Server_Side_Domain_Loaders::watch_saves();
 	}
 
 	/**

@@ -54,6 +54,7 @@ class GTM_Server_Side_Customer_Loader_Options_Watcher {
 			return;
 		}
 
+		GTM_Server_Side_Helpers::finish_response();
 		GTM_Server_Side_Customer_Loader_Handler::instance()->refresh();
 	}
 
