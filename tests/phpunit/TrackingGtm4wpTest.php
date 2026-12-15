@@ -36,7 +36,8 @@ class TrackingGtm4wpTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Seeds the default setup, a filled fr row and GTM4WP's own ID.
+	 * Seeds the default setup and listed domains with a filled, an empty and a
+	 * Web-GTM-ID-only row, Cookie Keeper on, and GTM4WP's own ID; visits fr.
 	 */
 	public function set_up(): void {
 		parent::set_up();
@@ -54,21 +55,21 @@ class TrackingGtm4wpTest extends WP_UnitTestCase {
 		update_option(
 			GTM_SERVER_SIDE_FIELD_DOMAINS,
 			array(
-				'fr.localhost' => array(
+				'fr.localhost'  => array(
 					'source'            => 'polylang',
 					'web_container_id'  => 'GTM-FR',
 					'web_container_url' => 'https://sgtm.fr.example',
 					'web_identifier'    => 'frstape',
 					'cookie_keeper'     => 'yes',
 				),
-				'de.localhost'    => array(
+				'de.localhost'  => array(
 					'source'            => 'polylang',
 					'web_container_id'  => '',
 					'web_container_url' => '',
 					'web_identifier'    => '',
 					'cookie_keeper'     => '',
 				),
-				'gid.localhost'   => array(
+				'gid.localhost' => array(
 					'source'            => 'polylang',
 					'web_container_id'  => 'GTM-GID',
 					'web_container_url' => '',
