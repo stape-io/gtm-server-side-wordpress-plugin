@@ -107,6 +107,17 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
+	 * Whether `$host` is a listed domain, with or without `www.`.
+	 *
+	 * @param string $host A normalised host.
+	 * @return bool
+	 */
+	public static function is_listed( $host ) {
+		$spellings = array( $host, 'www.' . $host, self::without_www( $host ) );
+		return (bool) array_intersect_key( self::listed(), array_flip( $spellings ) );
+	}
+
+	/**
 	 * Whether `$host` has a stored row that no source lists any more: the
 	 * domain was removed there, or its source plugin left its
 	 * domain-per-language mode or was deactivated. Only such a row can be
