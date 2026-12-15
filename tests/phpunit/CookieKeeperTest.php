@@ -130,17 +130,32 @@ class CookieKeeperTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Admin requests work on the default setup, so on home_url()'s host.
+	 * An admin or admin-ajax request on a listed domain (a login over
+	 * admin-ajax) sets its cookies for that domain, where the next page
+	 * deletes them, though it works on the default setup.
 	 */
-	public function test_admin_keeps_home_urls_host(): void {
+	public function test_admin_on_a_listed_domain_keeps_the_visitors_host(): void {
 		set_current_screen( 'dashboard' );
 
 		try {
 			$this->visit( 'fr.localhost' );
+			$this->assertSame( 'fr.localhost', GTM_Server_Side_Domain_Resolver::current_domain() );
+
+			$this->visit( 'other.localhost' );
 			$this->assertSame( $this->home_host(), GTM_Server_Side_Domain_Resolver::current_domain() );
 		} finally {
 			set_current_screen( 'front' );
 		}
+	}
+
+	/**
+	 * Cron has no visitor, so its cookies keep home_url()'s host.
+	 */
+	public function test_cron_keeps_home_urls_host(): void {
+		add_filter( 'wp_doing_cron', '__return_true' );
+		$this->visit( 'fr.localhost' );
+
+		$this->assertSame( $this->home_host(), GTM_Server_Side_Domain_Resolver::current_domain() );
 	}
 
 	/**
