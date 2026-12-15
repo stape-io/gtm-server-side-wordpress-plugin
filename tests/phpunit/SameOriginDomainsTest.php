@@ -235,4 +235,25 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 		$method->setAccessible( true );
 		return $method->invoke( GTM_Server_Side_Same_Origin_Proxy::instance() );
 	}
+
+	/**
+	 * A multilingual plugin may filter home_url() to a language, so wp-admin opened
+	 * on a listed domain must still name and test the main one as DEFAULT.
+	 */
+	public function test_the_default_row_tests_the_main_domain_when_a_plugin_rewrites_home_url(): void {
+		add_filter(
+			'home_url',
+			static function ( $url ) {
+				return str_replace( '//localhost', '//fr.localhost', $url );
+			}
+		);
+
+		ob_start();
+		GTM_Server_Side_Admin_Settings_General::render_multi_domain_card();
+		$card = ob_get_clean();
+
+		$this->assertStringContainsString( 'data-url="http://localhost:8889/gtm"', $card );
+		$this->assertStringContainsString( 'data-url="http://fr.localhost:8889/gtm"', $card );
+		$this->assertStringContainsString( '<span class="gtm-md-domain">localhost</span>', $card );
+	}
 }

@@ -485,6 +485,8 @@ class GTM_Server_Side_Admin_Settings_General {
 		// Another domain's answer is readable from here only while the toggle is stored.
 		$can_test        = GTM_Server_Side_Helpers::is_same_origin_path_active() && GTM_SERVER_SIDE_FIELD_VALUE_YES === GTM_Server_Side_Helpers::get_option( $toggle_id );
 		$same_origin_url = $can_test ? GTM_Server_Side_Helpers::get_same_origin_url() : '';
+		// Stored, not home_url(), which a multilingual plugin may filter to the language of the page.
+		$main_domain     = GTM_Server_Side_Domain_Rows::normalise_host( (string) get_option( 'home' ) );
 		?>
 		<div class="gtm-so-card gtm-md-card">
 			<table class="form-table gtm-so-card-table" role="presentation">
@@ -527,7 +529,6 @@ class GTM_Server_Side_Admin_Settings_General {
 						</tr>
 					</thead>
 					<tbody>
-						<?php $main_domain = (string) wp_parse_url( home_url(), PHP_URL_HOST ); ?>
 						<tr class="gtm-md-row-default">
 							<th scope="row">
 								<span class="gtm-md-domain"><?php echo esc_html( $main_domain ); ?></span>
@@ -538,7 +539,7 @@ class GTM_Server_Side_Admin_Settings_General {
 							<td class="gtm-md-col-direct js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_URL ); ?>" data-placeholder="https://sgtm.example.fr"></td>
 							<td class="gtm-md-col-direct js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER ); ?>" data-placeholder="<?php esc_attr_e( 'Stape container ID', 'gtm-server-side' ); ?>"></td>
 							<td class="gtm-md-col-direct js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER ); ?>"></td>
-							<?php self::render_same_origin_cell( $main_domain, $same_origin_url ); ?>
+							<?php self::render_same_origin_cell( $main_domain, '' === $same_origin_url ? '' : GTM_Server_Side_Domain_Rows::url_on( $main_domain, $same_origin_url ) ); ?>
 						</tr>
 						<?php foreach ( $rows as $host => $row ) : ?>
 							<?php self::render_domain_row( $host, $row, '' === $same_origin_url ? '' : GTM_Server_Side_Domain_Rows::url_on( $host, $same_origin_url ) ); ?>
