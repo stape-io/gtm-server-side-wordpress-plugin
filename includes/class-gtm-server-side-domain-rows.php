@@ -140,11 +140,12 @@ class GTM_Server_Side_Domain_Rows {
 	 * @return string
 	 */
 	public static function url_on( $host, $url ) {
-		$site   = wp_parse_url( $url );
-		$stored = array_column( self::source_entries(), 'stored', 'host' )[ $host ] ?? '';
-		$origin = false !== strpos( $stored, '://' ) ? wp_parse_url( $stored ) : $site;
+		$site      = wp_parse_url( $url );
+		$listed_as = array_column( self::source_entries(), 'listed_as', 'host' )[ $host ] ?? '';
+		$listed    = wp_parse_url( false === strpos( $listed_as, '://' ) ? '//' . $listed_as : $listed_as );
+		$origin    = isset( $listed['scheme'] ) || isset( $listed['port'] ) ? $listed : $site;
 
-		return $origin['scheme'] . '://' . $host
+		return ( $origin['scheme'] ?? $site['scheme'] ) . '://' . $host
 			. ( isset( $origin['port'] ) ? ':' . $origin['port'] : '' )
 			. ( $site['path'] ?? '' );
 	}
@@ -292,10 +293,10 @@ class GTM_Server_Side_Domain_Rows {
 
 	/**
 	 * The domains the source plugin lists now, without the main domain: each
-	 * one's host, its source, and the domain as the source stores it, which
-	 * may be a URL with a scheme and port.
+	 * one's host, its source, and what the source lists it as, which may be a
+	 * URL with a scheme and port.
 	 *
-	 * @return array<int, array{host: string, source: string, stored: string}>
+	 * @return array<int, array{host: string, source: string, listed_as: string}>
 	 */
 	private static function source_entries() {
 		$by_source = array(
@@ -305,10 +306,11 @@ class GTM_Server_Side_Domain_Rows {
 		);
 		$entries   = array();
 		foreach ( $by_source as $source => $domains ) {
-			foreach ( $domains as $stored ) {
-				$host = self::normalise_host( $stored );
+			foreach ( $domains as $listed_as ) {
+				$listed_as = trim( $listed_as );
+				$host      = self::normalise_host( $listed_as );
 				if ( '' !== $host && ! self::is_main_domain( $host ) && ! isset( $entries[ $host ] ) ) {
-					$entries[ $host ] = compact( 'host', 'source', 'stored' );
+					$entries[ $host ] = compact( 'host', 'source', 'listed_as' );
 				}
 			}
 		}
