@@ -486,6 +486,19 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'fr.localhost' ), array_keys( $this->loaders() ) );
 	}
 
+	public function test_the_first_save_of_the_same_origin_settings_refetches_default_too(): void {
+		foreach ( GTM_Server_Side_Domain_Loaders::SAME_ORIGIN_OPTIONS as $option ) {
+			delete_option( $option );
+		}
+		$watcher = ( new ReflectionClass( GTM_Server_Side_Customer_Loader_Options_Watcher::class ) )->newInstanceWithoutConstructor();
+		$watcher->init();
+
+		$this->turn_same_origin_on();
+
+		$this->assertSame( array( 'GTM-DEFAULT' ), $this->fetched_ids() );
+		$this->assertSame( 'https://api.app.stape.io/api/v2/container/sgtmid/custom-loader', $this->api_calls[0]['url'] );
+	}
+
 	public function test_while_multiple_domains_are_off_a_same_origin_change_fetches_no_row(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
 		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
