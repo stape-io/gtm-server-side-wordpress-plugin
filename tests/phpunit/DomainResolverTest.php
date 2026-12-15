@@ -376,6 +376,44 @@ class DomainResolverTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The default setup keeps its disguised values under today's transient
+	 * names, with the toggle on and filled rows listed.
+	 */
+	public function test_the_default_setup_keeps_its_disguised_values_under_todays_transients(): void {
+		$this->setup_for( 'localhost' );
+
+		$id         = GTM_Server_Side_Helpers::get_gtm_container_id();
+		$identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-DEFAULT' ) ), $id ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$this->assertStringEndsWith( 'defaultstape', $identifier );
+		$this->assertSame( $id, get_transient( 'gtm_server_side_web_container_id__generated' ) );
+		$this->assertSame( $identifier, get_transient( 'gtm_server_side_web_identifier__generated' ) );
+	}
+
+	/**
+	 * Saving the default setup's Web GTM ID in the admin clears the default
+	 * setup's disguised values as before, and leaves every row's alone.
+	 */
+	public function test_saving_the_default_web_gtm_id_clears_only_the_default_setups_disguised_values(): void {
+		GTM_Server_Side_Admin_Settings::instance()->init();
+		$this->setup_for( 'localhost' );
+		GTM_Server_Side_Helpers::get_gtm_container_id();
+		GTM_Server_Side_Helpers::get_gtm_container_identifier();
+		$this->setup_for( 'fr.localhost' );
+		$fr_id         = GTM_Server_Side_Helpers::get_gtm_container_id();
+		$fr_identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-DEFAULT2' );
+
+		$this->assertFalse( get_transient( 'gtm_server_side_web_container_id__generated' ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_identifier__generated' ) );
+		$this->setup_for( 'fr.localhost' );
+		$this->assertSame( $fr_id, GTM_Server_Side_Helpers::get_gtm_container_id() );
+		$this->assertSame( $fr_identifier, GTM_Server_Side_Helpers::get_gtm_container_identifier() );
+	}
+
+	/**
 	 * Saving a row with a new Stape container ID generates its disguised
 	 * values again, and leaves the other row's alone.
 	 */
