@@ -48,7 +48,7 @@ test( 'Turning on Use multiple domains lists the default domain first, then the 
 	await expect( adminSettingsPage.defaultDomainRowFields ).toHaveCount( 4 );
 } );
 
-test( 'With the same-origin proxy on, the domains table shows only Domain and Web GTM ID @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
+test( 'With the same-origin proxy on, the domains table shows only Domain, Web GTM ID and Same Origin @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -56,7 +56,7 @@ test( 'With the same-origin proxy on, the domains table shows only Domain and We
 
 	await adminSettingsPage.setSameOriginProxy( true );
 
-	await expect( adminSettingsPage.domainColumns ).toHaveText( [ 'Domain', 'Web GTM ID' ] );
+	await expect( adminSettingsPage.domainColumns ).toHaveText( [ 'Domain', 'Web GTM ID', 'Same Origin' ] );
 	await expect( adminSettingsPage.domainRowHeaders ).toHaveText( [ /\bDEFAULT\b/, new RegExp( MATRIX_HOSTS.de ), new RegExp( MATRIX_HOSTS.fr ) ] );
 	await expect( adminSettingsPage.defaultDomainRowFields ).toHaveCount( 4 );
 } );

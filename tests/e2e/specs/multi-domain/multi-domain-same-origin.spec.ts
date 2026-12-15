@@ -38,6 +38,11 @@ const SAME_ORIGIN = {
 	},
 } as const;
 
+// The settings page reads only the toggle and the Proxy path for its test,
+// which the proxy answers itself.
+const FR_FILLED = { [ MATRIX_HOSTS.fr ]: { ...EMPTY_ROW, web_container_id: 'GTM-FRSAME1' } };
+const MAIN_DOMAIN = 'localhost';
+
 /** What the proxy answered to the loader request of the page goto() opened. */
 const LOADER_REQUEST = '/metrics/';
 
@@ -103,5 +108,78 @@ test( 'With the toggle off, every host keeps the default loader and the main dom
 
 		expect( response.body, `on ${ host }` ).toBe( 'https://proxy.e2e.stape.test/defaultloader.js?id=GTM-DEFAULT' );
 		expect( response.headers[ 'x-e2e-stape-host' ] ).toBe( 'localhost' );
+	}
+} );
+
+test( 'With Same Origin on, every row of the domains table, DEFAULT and an empty one included, passes its own Same Origin test @T00000000', MULTI_DOMAIN, async ( {
+	adminSettingsPage,
+	loginAsAdmin,
+	writeStoredOptions,
+} ) => {
+	await writeStoredOptions( { [ TOGGLE ]: 'yes', [ DOMAINS ]: FR_FILLED } );
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+
+	await expect( adminSettingsPage.domainColumns ).toHaveText( [ 'Domain', 'Web GTM ID', 'Same Origin' ] );
+	for ( const host of [ MAIN_DOMAIN, MATRIX_HOSTS.de, MATRIX_HOSTS.fr ] ) {
+		await expect( adminSettingsPage.domainSameOriginTest( host ), `on ${ host }` ).toHaveText( 'Connected' );
+	}
+} );
+
+test( 'A domain whose Proxy path does not answer fails in its own row only, and the Same Origin card\'s own test still passes @T00000000', MULTI_DOMAIN, async ( {
+	adminSettingsPage,
+	loginAsAdmin,
+	writeStoredOptions,
+} ) => {
+	const unreachable = 'unreachable.example.test';
+	await writeStoredOptions( { [ TOGGLE ]: 'yes', [ DOMAINS ]: { ...FR_FILLED, [ unreachable ]: EMPTY_ROW } } );
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+
+	await expect( adminSettingsPage.domainSameOriginTest( unreachable ) ).toHaveText( 'Connection failed' );
+	for ( const host of [ MAIN_DOMAIN, MATRIX_HOSTS.de, MATRIX_HOSTS.fr ] ) {
+		await expect( adminSettingsPage.domainSameOriginTest( host ), `on ${ host }` ).toHaveText( 'Connected' );
+	}
+
+	await adminSettingsPage.testConnectionButton.click();
+	await expect( adminSettingsPage.testConnectionMessage ).toHaveText( 'Connection successful!' );
+} );
+
+test( 'The Test connection button runs every row\'s Same Origin test again @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, writeStoredOptions } ) => {
+	const hosts = [ MAIN_DOMAIN, MATRIX_HOSTS.de, MATRIX_HOSTS.fr ];
+	await writeStoredOptions( { [ TOGGLE ]: 'yes', [ DOMAINS ]: FR_FILLED } );
+	await loginAsAdmin();
+	const unblock = await adminSettingsPage.blockSameOriginTests();
+	await adminSettingsPage.goto( 'general' );
+	for ( const host of hosts ) {
+		await expect( adminSettingsPage.domainSameOriginTest( host ), `on ${ host }` ).toHaveText( 'Connection failed' );
+	}
+
+	await unblock();
+	await adminSettingsPage.testConnectionButton.click();
+
+	for ( const host of hosts ) {
+		await expect( adminSettingsPage.domainSameOriginTest( host ), `on ${ host }` ).toHaveText( 'Connected' );
+	}
+} );
+
+test( 'With Same Origin off, the domains table has no Same Origin column @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, writeStoredOptions } ) => {
+	await writeStoredOptions( { gtm_server_side_same_origin_enable: '', [ TOGGLE ]: 'yes', [ DOMAINS ]: FR_FILLED } );
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+
+	await expect( adminSettingsPage.domainColumns ).toHaveText( [ 'Domain', 'Web GTM ID', 'Server GTM container URL', 'Stape container ID', 'Cookie Keeper' ] );
+	await expect( adminSettingsPage.domainSameOriginTest( MATRIX_HOSTS.fr ) ).toBeHidden();
+} );
+
+// The proxy lets the settings page read another domain's answer only once the
+// toggle is stored, so a test before the save would fail on every domain.
+test( 'Before Use multiple domains is saved, the Same Origin column asks to save instead of testing @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+	await adminSettingsPage.setMultipleDomains( true );
+
+	for ( const host of [ MAIN_DOMAIN, MATRIX_HOSTS.de, MATRIX_HOSTS.fr ] ) {
+		await expect( adminSettingsPage.domainSameOriginTest( host ), `on ${ host }` ).toHaveText( 'Save settings to test' );
 	}
 } );
