@@ -50,7 +50,6 @@ test( 'Two listed domains with their own Web GTM IDs load GTM through the proxy 
 	for ( const [ host, name, id ] of [
 		[ MATRIX_HOSTS.fr, 'frloader', 'GTM-FRSAME1' ],
 		[ MATRIX_HOSTS.de, 'deloader', 'GTM-DESAME1' ],
-		[ MATRIX_HOSTS.wwwFr, 'frloader', 'GTM-FRSAME1' ],
 	] as [ MatrixHost, string, string ][] ) {
 		await storefrontPage.goto( '/', { host } );
 		const response = await storefrontPage.responseTo( LOADER_REQUEST );
@@ -61,6 +60,20 @@ test( 'Two listed domains with their own Web GTM IDs load GTM through the proxy 
 		expect( response.body ).toBe( `https://proxy.e2e.stape.test/${ name }.js?id=${ id }` );
 		expect( response.headers[ 'x-e2e-stape-host' ] ).toBe( host );
 	}
+} );
+
+// Polylang sends a page on www.fr.localhost to fr.localhost itself, so the
+// www. spelling is checked on the proxy, which answers before it.
+test( 'The proxy on the www. spelling of a listed domain forwards that spelling as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	writeStoredOptions,
+	sameOriginProxy,
+} ) => {
+	await writeStoredOptions( SAME_ORIGIN );
+
+	const response = await sameOriginProxy.get( '/metrics/frloader.load?id=GTM-FRSAME1', { host: MATRIX_HOSTS.wwwFr } );
+
+	expect( await response.text() ).toBe( 'https://proxy.e2e.stape.test/frloader.js?id=GTM-FRSAME1' );
+	expect( response.headers()[ 'x-e2e-stape-host' ] ).toBe( MATRIX_HOSTS.wwwFr );
 } );
 
 test( 'With Same Origin on, the main domain and a host no row lists keep the default loader and the main domain as x-stape-host @T00000000', MULTI_DOMAIN, async ( {

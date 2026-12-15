@@ -274,8 +274,11 @@ type OutgoingHttp = {
 };
 
 type SameOriginProxy = {
-	/** GETs a path on this site, expecting the proxy to answer it with a 200. */
-	get: ( path: string ) => Promise< APIResponse >;
+	/**
+	 * GETs a path on this site, expecting the proxy to answer it with a 200.
+	 * With `host`, on that host of a matrix site, on the store's port.
+	 */
+	get: ( path: string, options?: { host?: MatrixHost } ) => Promise< APIResponse >;
 };
 
 /**
@@ -725,10 +728,14 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 			await clearLoaderCache( page.request, scope );
 		}
 	},
-	sameOriginProxy: async ( { page }, use ) => {
+	sameOriginProxy: async ( { page, baseURL }, use ) => {
 		await use( {
-			get: async ( path ) => {
-				const response = await page.request.get( path, { maxRedirects: 0 } );
+			get: async ( path, { host } = {} ) => {
+				const url = new URL( path, baseURL );
+				if ( host ) {
+					url.hostname = host;
+				}
+				const response = await page.request.get( host ? url.toString() : path, { maxRedirects: 0 } );
 				expect(
 					response.status(),
 					`${ path } did not reach the proxy's upstream. Is same-origin set up, and did the test supply sameOriginApiKey? ${ RECREATE_ENVIRONMENT }`
