@@ -25,6 +25,16 @@ class GTM_Server_Side_Domain_Loaders {
 	private static $before_save = array();
 
 	/**
+	 * The site-wide Same Origin settings every row's loader in Same Origin
+	 * mode is built from.
+	 */
+	const SAME_ORIGIN_OPTIONS = array(
+		GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE,
+		GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH,
+		GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY,
+	);
+
+	/**
 	 * Watches a save of the General tab, so that the request's shutdown
 	 * fetches the loaders of the rows it changed.
 	 *
@@ -32,7 +42,7 @@ class GTM_Server_Side_Domain_Loaders {
 	 */
 	public static function watch_saves() {
 		self::$before_save = array();
-		foreach ( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ) as $option ) {
+		foreach ( array_merge( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ), self::SAME_ORIGIN_OPTIONS ) as $option ) {
 			add_action( 'update_option_' . $option, array( self::class, 'remember_before_save' ), 10, 3 );
 			add_action( 'add_option_' . $option, array( self::class, 'remember_added' ) );
 		}
@@ -70,8 +80,8 @@ class GTM_Server_Side_Domain_Loaders {
 	 * Removes the loader of every row that no longer needs one, and fetches,
 	 * in one batch, the loader of every row the save changed in a way its
 	 * loader depends on, as the shutdown action. While multiple domains are
-	 * off, rows are not fetched; turning them on fetches every row that needs
-	 * a loader.
+	 * off, rows are not fetched; turning them on, or changing a Same Origin
+	 * setting, fetches every row that needs a loader.
 	 *
 	 * @return void
 	 */
@@ -93,8 +103,10 @@ class GTM_Server_Side_Domain_Loaders {
 			return;
 		}
 
-		$turned_on = array_key_exists( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $before )
-			&& GTM_SERVER_SIDE_FIELD_VALUE_YES !== $before[ GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ];
+		$refetch_all = ( array_key_exists( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $before )
+				&& GTM_SERVER_SIDE_FIELD_VALUE_YES !== $before[ GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ] )
+			|| array_intersect_key( $before, array_flip( self::SAME_ORIGIN_OPTIONS ) );
+
 		$old_rows  = array_key_exists( GTM_SERVER_SIDE_FIELD_DOMAINS, $before ) ? $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] : $rows;
 		$old_rows  = is_array( $old_rows ) ? $old_rows : array();
 		$hosts     = array();
@@ -102,7 +114,7 @@ class GTM_Server_Side_Domain_Loaders {
 			if ( ! self::needs_loader( $row ) ) {
 				continue;
 			}
-			if ( $turned_on || self::loader_inputs( $old_rows[ $host ] ?? array() ) !== self::loader_inputs( $row ) ) {
+			if ( $refetch_all || self::loader_inputs( $old_rows[ $host ] ?? array() ) !== self::loader_inputs( $row ) ) {
 				$hosts[] = $host;
 			}
 		}
@@ -125,7 +137,7 @@ class GTM_Server_Side_Domain_Loaders {
 		$rows     = self::rows();
 		$contexts = array();
 		foreach ( $hosts as $host ) {
-			$contexts[ $host ] = $handler->get_row_request_context( $rows[ $host ] );
+			$contexts[ $host ] = $handler->get_row_request_context( $rows[ $host ], $host );
 		}
 
 		$results = $handler->send_batch( $contexts );
@@ -172,16 +184,16 @@ class GTM_Server_Side_Domain_Loaders {
 	}
 
 	/**
-	 * Whether a row needs its own custom loader: a filled row with a Stape
-	 * container ID, while Same Origin is off.
+	 * Whether a row needs its own custom loader: in Same Origin mode every
+	 * filled row, which loads through the Container API key; otherwise a
+	 * filled row with a Stape container ID.
 	 *
 	 * @param array<string, string> $row A stored row.
 	 * @return bool
 	 */
 	public static function needs_loader( $row ) {
 		return GTM_Server_Side_Domain_Rows::is_filled( $row )
-			&& '' !== (string) ( $row['web_identifier'] ?? '' )
-			&& ! GTM_Server_Side_Helpers::has_same_origin_settings();
+			&& ( GTM_Server_Side_Helpers::has_same_origin_settings() || '' !== (string) ( $row['web_identifier'] ?? '' ) );
 	}
 
 	/**
