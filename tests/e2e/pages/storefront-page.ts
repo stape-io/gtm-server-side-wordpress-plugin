@@ -61,9 +61,14 @@ export class StorefrontPage {
 			.filter( ( value ) => value.startsWith( `${ name }=` ) );
 	}
 
-	/** The browser's cookie `name` for the store, as DevTools → Application → Cookies shows it. */
-	async cookie( name: string ): Promise< Cookie | undefined > {
-		return ( await this.page.context().cookies( this.baseURL ) ).find( ( cookie ) => cookie.name === name );
+	/**
+	 * The browser's cookie `name` for the store, as DevTools → Application →
+	 * Cookies shows it. With `host`, the cookie the browser sends to that host
+	 * of a matrix site instead.
+	 */
+	async cookie( name: string, { host }: { host?: MatrixHost } = {} ): Promise< Cookie | undefined > {
+		const url = host ? this.onHost( host, '/' ) : this.baseURL;
+		return ( await this.page.context().cookies( url ) ).find( ( cookie ) => cookie.name === name );
 	}
 
 	/** Gives the browser cookie `name` the value `value` for the store, as editing it in DevTools → Application → Cookies does. */
