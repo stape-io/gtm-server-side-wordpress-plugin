@@ -27,7 +27,7 @@ test( 'A page in wp-admin on the main domain reads the connection test of every 
 	writeStoredOptions,
 	loginAsAdmin,
 	adminSettingsPage,
-	sameOriginProxy,
+	storefrontPage,
 } ) => {
 	await writeStoredOptions( SAME_ORIGIN );
 	await loginAsAdmin();
@@ -35,24 +35,23 @@ test( 'A page in wp-admin on the main domain reads the connection test of every 
 
 	// de has no stored row: only its source plugin lists it.
 	for ( const host of [ undefined, MATRIX_HOSTS.fr, MATRIX_HOSTS.wwwFr, MATRIX_HOSTS.de ] ) {
-		expect( await sameOriginProxy.readFromPage( ECHO, { host } ), `on ${ host ?? 'localhost' }` ).toBe( 'e2euid1' );
+		expect( await storefrontPage.fetchText( ECHO, { host } ), `on ${ host ?? 'localhost' }` ).toBe( 'e2euid1' );
 	}
 } );
 
 test( 'A page on a listed domain reads the connection test of the other domains, a page on an unlisted one does not @T00000000', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
-	sameOriginProxy,
 } ) => {
 	await writeStoredOptions( SAME_ORIGIN );
 
 	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.fr } );
-	expect( await sameOriginProxy.readFromPage( ECHO ) ).toBe( 'e2euid1' );
-	expect( await sameOriginProxy.readFromPage( ECHO, { host: MATRIX_HOSTS.de } ) ).toBe( 'e2euid1' );
+	expect( await storefrontPage.fetchText( ECHO ) ).toBe( 'e2euid1' );
+	expect( await storefrontPage.fetchText( ECHO, { host: MATRIX_HOSTS.de } ) ).toBe( 'e2euid1' );
 
 	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.other } );
-	expect( await sameOriginProxy.readFromPage( ECHO ) ).toBeUndefined();
-	expect( await sameOriginProxy.readFromPage( ECHO, { host: MATRIX_HOSTS.fr } ) ).toBeUndefined();
+	expect( await storefrontPage.fetchText( ECHO ) ).toBeUndefined();
+	expect( await storefrontPage.fetchText( ECHO, { host: MATRIX_HOSTS.fr } ) ).toBeUndefined();
 } );
 
 test( 'The connection test names the one origin it allows, and never allows credentials @T00000000', MULTI_DOMAIN, async ( {
