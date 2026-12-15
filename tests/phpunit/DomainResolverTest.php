@@ -376,6 +376,48 @@ class DomainResolverTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Saving a row with a new Stape container ID generates its disguised
+	 * values again, and leaves the other row's alone.
+	 */
+	public function test_a_rows_disguised_values_follow_its_saved_stape_container_id(): void {
+		$de_row = array( 'web_container_id' => 'GTM-DE' ) + self::FR_ROW;
+		$this->store_rows( array( 'de.localhost' => $de_row ) );
+		$this->setup_for( 'de.localhost' );
+		$de_identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+		$this->setup_for( 'fr.localhost' );
+		GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'fr.localhost' => array( 'web_identifier' => 'frstape2' ) + self::FR_ROW,
+				'de.localhost' => $de_row,
+			)
+		);
+
+		$this->setup_for( 'fr.localhost' );
+		$this->assertStringEndsWith( 'frstape2', GTM_Server_Side_Helpers::get_gtm_container_identifier() );
+		$this->setup_for( 'de.localhost' );
+		$this->assertSame( $de_identifier, GTM_Server_Side_Helpers::get_gtm_container_identifier() );
+	}
+
+	/**
+	 * Saving a row that keeps its Web GTM ID and Stape container ID keeps its
+	 * disguised values, even when its other fields change.
+	 */
+	public function test_a_save_that_keeps_a_rows_ids_keeps_its_disguised_values(): void {
+		$this->setup_for( 'fr.localhost' );
+		$fr_id         = GTM_Server_Side_Helpers::get_gtm_container_id();
+		$fr_identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => array( 'web_container_url' => 'https://sgtm2.fr.example' ) + self::FR_ROW ) );
+
+		$this->setup_for( 'fr.localhost' );
+		$this->assertSame( $fr_id, GTM_Server_Side_Helpers::get_gtm_container_id() );
+		$this->assertSame( $fr_identifier, GTM_Server_Side_Helpers::get_gtm_container_identifier() );
+	}
+
+	/**
 	 * Two filled rows each print disguised values made from their own IDs,
 	 * kept under transients named after the first 12 hex characters of the
 	 * row host's md5 (DEV-14566 point 7).
