@@ -15,6 +15,12 @@ defined( 'ABSPATH' ) || exit;
 class GTM_Server_Side_Customer_Loader_Handler {
 	use GTM_Server_Side_Singleton;
 
+	/** The custom-loader endpoint, with %s for the Stape container ID. */
+	const GLOBAL_API_URL = 'https://api.app.stape.io/api/v2/container/%s/custom-loader';
+
+	/** The EU endpoint, asked when the global one answers 404. */
+	const EU_API_URL = 'https://api.app.eu.stape.io/api/v2/container/%s/custom-loader';
+
 	/**
 	 * Fetch the loader from the API and store it, or store the reason it
 	 * could not be fetched for the settings page.
@@ -72,7 +78,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 		}
 
 		$global_url = sprintf(
-			'https://api.app.stape.io/api/v2/container/%s/custom-loader',
+			self::GLOBAL_API_URL,
 			rawurlencode( $request_context['identifier'] )
 		);
 
@@ -89,7 +95,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 		 */
 		if ( 404 === $status_code ) {
 			$eu_url = sprintf(
-				'https://api.app.eu.stape.io/api/v2/container/%s/custom-loader',
+				self::EU_API_URL,
 				rawurlencode( $request_context['identifier'] )
 			);
 
@@ -121,7 +127,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 			}
 		}
 
-		$responses = $this->post_batch( 'https://api.app.stape.io/api/v2/container/%s/custom-loader', $pending );
+		$responses = $this->post_batch( self::GLOBAL_API_URL, $pending );
 
 		$not_found = array();
 		foreach ( $responses as $key => $response ) {
@@ -130,7 +136,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 			}
 		}
 		if ( $not_found ) {
-			$responses = array_replace( $responses, $this->post_batch( 'https://api.app.eu.stape.io/api/v2/container/%s/custom-loader', $not_found ) );
+			$responses = array_replace( $responses, $this->post_batch( self::EU_API_URL, $not_found ) );
 		}
 
 		foreach ( $responses as $key => $response ) {
@@ -181,6 +187,13 @@ class GTM_Server_Side_Customer_Loader_Handler {
 			$pre = apply_filters( 'pre_http_request', false, $args, $url );
 			if ( false !== $pre ) {
 				$responses[ $key ] = $pre;
+				continue;
+			}
+
+			if ( _wp_http_get_object()->block_request( $url ) ) {
+				/* translators: %s: URL to which the HTTP request was blocked. */
+				$responses[ $key ] = new WP_Error( 'http_request_not_executed', sprintf( __( 'User has blocked requests through HTTP to the URL: %s.' ), $url ) ); // phpcs:ignore WordPress.WP.I18n.MissingArgDomain -- WordPress's own message, as WP_Http::request() gives it.
+				do_action( 'http_api_debug', $responses[ $key ], 'response', 'Requests', $args, $url );
 				continue;
 			}
 
@@ -245,6 +258,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 		if ( ! $args['sslverify'] ) {
 			$options['verifyname'] = false;
 		}
+		$options['hooks']->register( 'requests.before_redirect', array( 'WP_Http', 'browser_redirect_compatibility' ) );
 
 		$proxy = new WP_HTTP_Proxy();
 		if ( $proxy->is_enabled() && $proxy->send_through_proxy( $url ) ) {
