@@ -346,6 +346,110 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Has another process store `$options` while the Stape API answers the
+	 * next request: straight to the database, so that this process keeps its
+	 * cached copies.
+	 *
+	 * @param array<string, array> $options Values by option name.
+	 */
+	private function another_process_stores_during_the_fetch( array $options ): void {
+		add_filter(
+			'pre_http_request',
+			static function ( $answer ) use ( &$options ) {
+				global $wpdb;
+				foreach ( $options as $name => $value ) {
+					$wpdb->update( $wpdb->options, array( 'option_value' => maybe_serialize( $value ) ), array( 'option_name' => $name ) );
+				}
+				$options = array();
+				return $answer;
+			},
+			20
+		);
+	}
+
+	/**
+	 * The loader entries a later request reads from the database.
+	 *
+	 * @return array<string, array{js: string, error: string}>
+	 */
+	private function loaders_of_a_later_request() {
+		wp_cache_flush();
+		return $this->loaders();
+	}
+
+	public function test_a_fetch_keeps_the_loader_another_process_stored_for_another_row_meanwhile(): void {
+		$this->fr_failed_and_de_loaded();
+		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
+		$this->another_process_stores_during_the_fetch(
+			array(
+				GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS => array(
+					'fr.localhost' => array(
+						'js'    => '',
+						'error' => 'Stape API error. HTTP 500.',
+					),
+					'de.localhost' => array(
+						'js'    => 'de loader 2',
+						'error' => '',
+					),
+				),
+			)
+		);
+
+		GTM_Server_Side_Customer_Loader_Cron::instance()->run();
+
+		$this->assertSame( array( 'fr loader', 'de loader 2' ), array_column( $this->loaders_of_a_later_request(), 'js' ) );
+	}
+
+	public function test_a_fetch_drops_the_loader_of_a_row_another_process_changed_meanwhile(): void {
+		$this->fr_failed_and_de_loaded();
+		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
+		$this->another_process_stores_during_the_fetch(
+			array(
+				GTM_SERVER_SIDE_FIELD_DOMAINS        => array(
+					'fr.localhost' => $this->row( 'GTM-FR2' ),
+					'de.localhost' => $this->row( 'GTM-DE', 'https://sgtm.de.example' ),
+				),
+				GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS => array(
+					'fr.localhost' => array(
+						'js'    => 'fr loader 2',
+						'error' => '',
+					),
+					'de.localhost' => array(
+						'js'    => 'de loader',
+						'error' => '',
+					),
+				),
+			)
+		);
+
+		GTM_Server_Side_Customer_Loader_Cron::instance()->run();
+
+		$this->assertSame( array( 'fr loader 2', 'de loader' ), array_column( $this->loaders_of_a_later_request(), 'js' ) );
+	}
+
+	public function test_a_save_that_removes_a_loader_keeps_the_one_another_process_stored_meanwhile(): void {
+		global $wpdb;
+		$this->fr_failed_and_de_loaded();
+		do_action( 'shutdown' );
+
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'fr.localhost' => array( 'web_identifier' => '' ) + $this->row( 'GTM-FR' ),
+				'de.localhost' => $this->row( 'GTM-DE', 'https://sgtm.de.example' ),
+			)
+		);
+		$stored                       = $this->loaders();
+		$stored['de.localhost']['js'] = 'de loader 2';
+		$wpdb->update( $wpdb->options, array( 'option_value' => maybe_serialize( $stored ) ), array( 'option_name' => GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS ) );
+		do_action( 'shutdown' );
+
+		$loaders = $this->loaders_of_a_later_request();
+		$this->assertSame( array( 'de.localhost' ), array_keys( $loaders ) );
+		$this->assertSame( 'de loader 2', $loaders['de.localhost']['js'] );
+	}
+
+	/**
 	 * Starts a slow Stape API stand-in on a free local port. PHP's built-in
 	 * server answers one request at a time, so each fetch gets its own.
 	 *

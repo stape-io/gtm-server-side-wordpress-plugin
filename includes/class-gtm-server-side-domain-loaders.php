@@ -82,6 +82,7 @@ class GTM_Server_Side_Domain_Loaders {
 		$before            = self::$before_save;
 		self::$before_save = array();
 
+		self::forget_cached_options();
 		$rows    = self::rows();
 		$loaders = self::stored();
 		$needed  = array_intersect_key( $loaders, array_filter( $rows, array( self::class, 'needs_loader' ) ) );
@@ -115,7 +116,9 @@ class GTM_Server_Side_Domain_Loaders {
 
 	/**
 	 * Fetches the loaders of `$hosts` in one batch and stores each one, or
-	 * the reason it failed with an empty loader.
+	 * the reason it failed with an empty loader. A row whose request would
+	 * now differ keeps its stored loader: the save that changed it fetches
+	 * its new one.
 	 *
 	 * @param string[] $hosts Hosts of rows that need a loader.
 	 * @return void
@@ -129,11 +132,15 @@ class GTM_Server_Side_Domain_Loaders {
 		}
 
 		$results = $handler->send_batch( $contexts );
-		// Read again: the batch can take a while, and the rows may have changed.
+		// The batch can take a while: another save or the cron may have stored rows and loaders since.
+		self::forget_cached_options();
 		$rows    = self::rows();
 		$loaders = self::stored();
 		foreach ( $results as $host => $result ) {
-			if ( isset( $rows[ $host ] ) && self::needs_loader( $rows[ $host ] ) ) {
+			if ( ! isset( $rows[ $host ] ) || ! self::needs_loader( $rows[ $host ] ) ) {
+				continue;
+			}
+			if ( maybe_serialize( $handler->get_row_request_context( $rows[ $host ] ) ) === maybe_serialize( $contexts[ $host ] ) ) {
 				$loaders[ $host ] = $handler->loader_entry( $result );
 			}
 		}
@@ -196,6 +203,18 @@ class GTM_Server_Side_Domain_Loaders {
 			$inputs[ $field ] = (string) ( $row[ $field ] ?? '' );
 		}
 		return $inputs;
+	}
+
+	/**
+	 * Makes the next get_option() read the database, where another process
+	 * may have stored a newer value than this one's cached copy.
+	 *
+	 * @return void
+	 */
+	private static function forget_cached_options() {
+		foreach ( array( 'alloptions', 'notoptions', GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS ) as $key ) {
+			wp_cache_delete( $key, 'options' );
+		}
 	}
 
 	/**
