@@ -247,7 +247,8 @@ test( 'Cookie Keeper on for fr and off for de sets `_sbp` for .fr.localhost on f
 	expect( frCookie?.domain ).toBe( '.fr.localhost' );
 
 	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.de } );
-	expect( await storefrontPage.language() ).toBe( 'de-DE' );
+	// WordPress's German language pack, where installed, shortens `de-DE` to `de`.
+	expect( await storefrontPage.language() ).toMatch( /^de(-DE)?$/ );
 	expect( await storefrontPage.setCookieHeaders( '_sbp' ) ).toEqual( [] );
 	expect( await storefrontPage.cookie( '_sbp', { host: MATRIX_HOSTS.de } ) ).toBeUndefined();
 
