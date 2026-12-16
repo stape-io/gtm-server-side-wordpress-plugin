@@ -286,11 +286,14 @@ export class AdminSettingsPage {
 		return this.domainRow( host ).locator( 'label.error:visible' );
 	}
 
-	/** Why a listed domain's custom loader could not be fetched, shown under its Stape container ID. */
-	domainLoaderError( host: string ): Locator {
+	/**
+	 * Why a listed domain's custom loader could not be fetched, shown under its
+	 * Stape container ID, or under its Web GTM ID with the same-origin proxy on.
+	 */
+	domainLoaderError( host: string, column: 'Stape container ID' | 'Web GTM ID' = 'Stape container ID' ): Locator {
 		return this.domainRow( host )
 			.getByRole( 'cell' )
-			.filter( { has: this.page.getByRole( 'textbox', { name: `Stape container ID for ${ host }` } ) } )
+			.filter( { has: this.page.getByRole( 'textbox', { name: `${ column } for ${ host }` } ) } )
 			.getByText( /The custom loader could not be fetched from Stape\./ );
 	}
 

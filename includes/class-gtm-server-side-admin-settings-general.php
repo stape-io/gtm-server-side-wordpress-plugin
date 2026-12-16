@@ -558,6 +558,7 @@ class GTM_Server_Side_Admin_Settings_General {
 		$status_own   = __( 'Own setup', 'gtm-server-side' );
 		$status_empty = __( 'Not set up: same as today', 'gtm-server-side' );
 		$has_left     = GTM_Server_Side_Domain_Rows::has_left_source( $host );
+		$same_origin  = GTM_Server_Side_Helpers::is_enable_same_origin();
 		?>
 		<tr class="js-gtm-md-row">
 			<th scope="row">
@@ -597,6 +598,12 @@ class GTM_Server_Side_Admin_Settings_General {
 				<?php foreach ( GTM_Server_Side_Domain_Rows::errors_for( $host ) as $message ) : ?>
 					<p class="error gtm-md-row-error"><?php echo esc_html( $message ); ?></p>
 				<?php endforeach; ?>
+				<?php
+				// Same Origin hides the Stape container ID column, whose cell shows the error otherwise.
+				if ( $same_origin ) {
+					self::render_loader_error( $host );
+				}
+				?>
 			</td>
 			<td class="gtm-md-col-direct">
 				<input
@@ -617,15 +624,11 @@ class GTM_Server_Side_Admin_Settings_General {
 					aria-label="<?php echo esc_attr( sprintf( __( 'Stape container ID for %s', 'gtm-server-side' ), $host ) ); ?>"
 					placeholder="<?php esc_attr_e( 'Stape container ID', 'gtm-server-side' ); ?>"
 					value="<?php echo esc_attr( $row['web_identifier'] ); ?>">
-				<?php $loader_error = GTM_Server_Side_Domain_Loaders::error_for( $host ); ?>
-				<?php if ( '' !== $loader_error ) : ?>
-					<p class="error gtm-md-row-error gtm-md-loader-error">
-						<?php
-						/* translators: %s: error returned when fetching the loader. */
-						echo esc_html( sprintf( __( 'The custom loader could not be fetched from Stape. The plugin retries every 3 hours. Reason: %s', 'gtm-server-side' ), $loader_error ) );
-						?>
-					</p>
-				<?php endif; ?>
+				<?php
+				if ( ! $same_origin ) {
+					self::render_loader_error( $host );
+				}
+				?>
 			</td>
 			<td class="gtm-md-col-direct">
 				<input
@@ -638,6 +641,27 @@ class GTM_Server_Side_Admin_Settings_General {
 					value="yes">
 			</td>
 		</tr>
+		<?php
+	}
+
+	/**
+	 * Render why a row's custom loader could not be fetched, if it could not.
+	 *
+	 * @param string $host The row's host.
+	 * @return void
+	 */
+	private static function render_loader_error( $host ) {
+		$loader_error = GTM_Server_Side_Domain_Loaders::error_for( $host );
+		if ( '' === $loader_error ) {
+			return;
+		}
+		?>
+		<p class="error gtm-md-row-error gtm-md-loader-error">
+			<?php
+			/* translators: %s: error returned when fetching the loader. */
+			echo esc_html( sprintf( __( 'The custom loader could not be fetched from Stape. The plugin retries every 3 hours. Reason: %s', 'gtm-server-side' ), $loader_error ) );
+			?>
+		</p>
 		<?php
 	}
 
