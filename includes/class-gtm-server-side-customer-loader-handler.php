@@ -399,10 +399,14 @@ class GTM_Server_Side_Customer_Loader_Handler {
 	/**
 	 * Build custom-loader request context for same-origin mode.
 	 *
+	 * The domain is the stored main domain's, not home_url()'s: a visit to
+	 * a listed domain can start the cron, and a multilingual plugin may filter
+	 * home_url() to that domain.
+	 *
 	 * @return array|WP_Error
 	 */
 	private function get_same_origin_request_context() {
-		$parsed_url = wp_parse_url( GTM_Server_Side_Helpers::get_same_origin_url() );
+		$parsed_url = wp_parse_url( (string) get_option( 'home' ) );
 		$domain     = '';
 
 		if ( ! empty( $parsed_url['host'] ) ) {

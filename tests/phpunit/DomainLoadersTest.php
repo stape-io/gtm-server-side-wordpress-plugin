@@ -521,6 +521,32 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->api_calls );
 	}
 
+	/**
+	 * A visit to a listed domain can start the cron, where TranslatePress's
+	 * Multiple Domains add-on filters home_url() to that domain.
+	 */
+	public function test_the_cron_on_a_listed_domain_asks_for_the_default_loader_of_the_main_domain(): void {
+		// wp-env pins home to WP_HOME through this filter.
+		remove_filter( 'option_home', '_config_wp_home' );
+		update_option( 'home', 'http://localhost:8889' );
+		$this->turn_same_origin_on();
+		delete_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API );
+		$this->api_calls   = array();
+		$this->api_answers = array( 'GTM-DEFAULT' => 'default loader' );
+		add_filter(
+			'home_url',
+			static function ( $url ) {
+				return str_replace( '://localhost', '://fr.localhost', $url );
+			}
+		);
+
+		GTM_Server_Side_Customer_Loader_Cron::instance()->run();
+
+		$this->assertSame( array( 'GTM-DEFAULT' ), $this->fetched_ids() );
+		$this->assertSame( 'localhost:8889', $this->api_calls[0]['body']['domain'] );
+		$this->assertSame( '/gtm', $this->api_calls[0]['body']['sameOriginPath'] );
+	}
+
 	public function test_in_same_origin_mode_the_cron_retries_a_row_without_a_stape_container_id(): void {
 		$this->turn_same_origin_on();
 		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'it.localhost' => array( 'web_identifier' => '' ) + $this->row( 'GTM-IT' ) ) );
