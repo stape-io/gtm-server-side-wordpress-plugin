@@ -95,18 +95,22 @@ test( 'With Same Origin on, the main domain and a host no row lists keep the def
 	}
 } );
 
-test( 'With the toggle off, every host keeps the default loader and the main domain as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+// As before multiple domains: the main domain, unless the multilingual plugin
+// filters home_url() to the visitor's, as TranslatePress's real add-on does.
+test( 'With the toggle off, every host keeps the default loader and the host of its home_url() as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
 	await writeStoredOptions( { ...SAME_ORIGIN, [ TOGGLE ]: '' } );
 
 	for ( const host of [ MATRIX_HOSTS.fr, MATRIX_HOSTS.de ] ) {
+		await storefrontPage.goto( '/wp-json/?_fields=home', { host } );
+		const { home } = JSON.parse( await storefrontPage.source() ) as { home: string };
 		await storefrontPage.goto( '/', { host } );
 		const response = await storefrontPage.responseTo( LOADER_REQUEST );
 
 		expect( response.body, `on ${ host }` ).toBe( 'https://proxy.e2e.stape.test/defaultloader.js?id=GTM-DEFAULT' );
-		expect( response.headers[ 'x-e2e-stape-host' ] ).toBe( 'localhost' );
+		expect( response.headers[ 'x-e2e-stape-host' ] ).toBe( new URL( home ).hostname );
 	}
 } );
 

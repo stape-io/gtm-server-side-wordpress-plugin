@@ -234,8 +234,7 @@ class GTM_Server_Side_Helpers {
 	 *
 	 * Built from home_url() so it reflects WordPress's canonical host, scheme
 	 * and (sub-directory) path. Used directly as the connection-test target in
-	 * the admin, and decomposed into host + path when registering the custom
-	 * loader with Stape.
+	 * the admin; its path is registered with Stape for the custom loader.
 	 *
 	 * @return string  Empty string when no path is configured.
 	 */
