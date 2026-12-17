@@ -427,6 +427,35 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'fr loader 2', 'de loader' ), array_column( $this->loaders_of_a_later_request(), 'js' ) );
 	}
 
+	public function test_a_failed_fetch_keeps_the_loader_another_process_fetched_for_the_same_row_meanwhile(): void {
+		$this->fr_failed_and_de_loaded();
+		$this->api_answers = array( 'GTM-FR' => 500 );
+		$this->another_process_stores_during_the_fetch(
+			array(
+				GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS => array(
+					'fr.localhost' => array(
+						'js'    => 'fr loader',
+						'error' => '',
+					),
+					'de.localhost' => array(
+						'js'    => 'de loader',
+						'error' => '',
+					),
+				),
+			)
+		);
+
+		GTM_Server_Side_Customer_Loader_Cron::instance()->run();
+
+		$this->assertSame(
+			array(
+				'js'    => 'fr loader',
+				'error' => '',
+			),
+			$this->loaders_of_a_later_request()['fr.localhost']
+		);
+	}
+
 	public function test_a_save_that_removes_a_loader_keeps_the_one_another_process_stored_meanwhile(): void {
 		global $wpdb;
 		$this->fr_failed_and_de_loaded();

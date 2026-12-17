@@ -118,7 +118,8 @@ class GTM_Server_Side_Domain_Loaders {
 	 * Fetches the loaders of `$hosts` in one batch and stores each one, or
 	 * the reason it failed with an empty loader. A row whose request would
 	 * now differ keeps its stored loader: the save that changed it fetches
-	 * its new one.
+	 * its new one. A failure also keeps a loader another process stored
+	 * while this batch ran.
 	 *
 	 * @param string[] $hosts Hosts of rows that need a loader.
 	 * @return void
@@ -131,6 +132,7 @@ class GTM_Server_Side_Domain_Loaders {
 			$contexts[ $host ] = $handler->get_row_request_context( $rows[ $host ] );
 		}
 
+		$before  = self::stored();
 		$results = $handler->send_batch( $contexts );
 		// The batch can take a while: another save or the cron may have stored rows and loaders since.
 		self::forget_cached_options();
@@ -140,9 +142,15 @@ class GTM_Server_Side_Domain_Loaders {
 			if ( ! isset( $rows[ $host ] ) || ! self::needs_loader( $rows[ $host ] ) ) {
 				continue;
 			}
-			if ( maybe_serialize( $handler->get_row_request_context( $rows[ $host ] ) ) === maybe_serialize( $contexts[ $host ] ) ) {
-				$loaders[ $host ] = $handler->loader_entry( $result );
+			if ( maybe_serialize( $handler->get_row_request_context( $rows[ $host ] ) ) !== maybe_serialize( $contexts[ $host ] ) ) {
+				continue;
 			}
+			$entry = $handler->loader_entry( $result );
+			$js    = (string) ( $loaders[ $host ]['js'] ?? '' );
+			if ( '' === $entry['js'] && '' !== $js && ( $before[ $host ]['js'] ?? '' ) !== $js ) {
+				continue;
+			}
+			$loaders[ $host ] = $entry;
 		}
 		update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, $loaders, true );
 	}
