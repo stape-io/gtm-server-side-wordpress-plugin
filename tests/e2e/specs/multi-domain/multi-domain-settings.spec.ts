@@ -5,6 +5,7 @@ test( 'Use multiple domains is off by default @T00000000', MULTI_DOMAIN, async (
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 
+	await expect( adminSettingsPage.multiDomainsTitle ).toHaveText( 'Use multiple domains Beta' );
 	await expect( adminSettingsPage.multiDomainsCheckbox ).not.toBeChecked();
 	await expect( adminSettingsPage.domainsTable ).toBeHidden();
 	await expect( adminSettingsPage.webContainerIdInput ).toBeVisible();
@@ -27,9 +28,9 @@ test( 'Turning on Use multiple domains lists the default domain first, then the 
 		'Cookie Keeper',
 	] );
 	await expect( adminSettingsPage.domainRowHeaders ).toHaveText( [
-		`${ new URL( baseURL! ).hostname } DEFAULT From WordPress settings`,
-		`${ MATRIX_HOSTS.de } From ${ source } Not set up: same as today`,
-		`${ MATRIX_HOSTS.fr } From ${ source } Not set up: same as today`,
+		`${ new URL( baseURL! ).hostname } DEFAULT`,
+		MATRIX_HOSTS.de,
+		MATRIX_HOSTS.fr,
 	] );
 	await expect( adminSettingsPage.defaultDomainRowFields ).toHaveCount( 4 );
 } );
@@ -85,7 +86,6 @@ test( 'A domain\'s Cookie Keeper can be ticked only with its own Server GTM cont
 } );
 
 test( 'Turning Use multiple domains off and on again keeps the domain rows @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin } ) => {
-	const source = multiDomainSourceLabel();
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -99,22 +99,6 @@ test( 'Turning Use multiple domains off and on again keeps the domain rows @T000
 
 	await adminSettingsPage.setMultipleDomains( true );
 	await expect( adminSettingsPage.domainField( MATRIX_HOSTS.fr, 'Web GTM ID' ) ).toHaveValue( 'GTM-FR12345' );
-	await expect( adminSettingsPage.domainRow( MATRIX_HOSTS.fr ).getByRole( 'rowheader' ) ).toHaveText( `${ MATRIX_HOSTS.fr } From ${ source } Own setup` );
-} );
-
-test( 'A domain row reads Own setup once any field is filled, and Not set up when all are empty @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
-	const source = multiDomainSourceLabel();
-	await loginAsAdmin();
-	await adminSettingsPage.goto( 'general' );
-	await adminSettingsPage.setSameOriginProxy( false );
-	await adminSettingsPage.setMultipleDomains( true );
-	const rowHeader = adminSettingsPage.domainRow( MATRIX_HOSTS.de ).getByRole( 'rowheader' );
-
-	await adminSettingsPage.domainField( MATRIX_HOSTS.de, 'Server GTM container URL' ).fill( 'https://sgtm.example.test' );
-	await expect( rowHeader ).toHaveText( `${ MATRIX_HOSTS.de } From ${ source } Own setup` );
-
-	await adminSettingsPage.domainField( MATRIX_HOSTS.de, 'Server GTM container URL' ).clear();
-	await expect( rowHeader ).toHaveText( `${ MATRIX_HOSTS.de } From ${ source } Not set up: same as today` );
 } );
 
 test( 'Empty domain fields show placeholders of the format they expect @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
