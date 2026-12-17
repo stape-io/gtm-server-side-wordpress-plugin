@@ -557,11 +557,26 @@ class GTM_Server_Side_Admin_Settings_General {
 	 * @return void
 	 */
 	private static function render_domain_row( $host, $row ) {
-		$name = GTM_SERVER_SIDE_FIELD_DOMAINS . '[' . $host . ']';
+		$name     = GTM_SERVER_SIDE_FIELD_DOMAINS . '[' . $host . ']';
+		$has_left = GTM_Server_Side_Domain_Rows::has_left_source( $host );
 		?>
 		<tr class="js-gtm-md-row">
 			<th scope="row">
 				<span class="gtm-md-domain"><?php echo esc_html( $host ); ?></span>
+				<?php if ( $has_left ) : ?>
+					<span class="gtm-md-note gtm-md-note-left">
+						<?php
+						/* translators: %s: the multilingual plugin the domain came from, such as WPML. */
+						echo esc_html( sprintf( __( 'No longer in %s', 'gtm-server-side' ), self::source_label( $row['source'] ) ) );
+						?>
+					</span>
+					<button
+						type="button"
+						class="button-link button-link-delete gtm-md-delete js-gtm-md-delete"
+						data-name="<?php echo esc_attr( $name . '[' . GTM_Server_Side_Domain_Rows::DELETE_FIELD . ']' ); ?>"
+						<?php /* translators: %s: domain. */ ?>
+						aria-label="<?php echo esc_attr( sprintf( __( 'Delete %s', 'gtm-server-side' ), $host ) ); ?>"><?php esc_html_e( 'Delete', 'gtm-server-side' ); ?></button>
+				<?php endif; ?>
 			</th>
 			<td>
 				<input
@@ -626,12 +641,20 @@ class GTM_Server_Side_Admin_Settings_General {
 	}
 
 	/**
-	 * The pill next to the toggle: how many domains were found, and where.
+	 * The pill next to the toggle: how many domains the source plugins list
+	 * now, and which. A domain that left its source is not counted.
 	 *
 	 * @param array $rows The listed domains, from GTM_Server_Side_Domain_Rows::listed().
 	 * @return string
 	 */
 	private static function domains_found_text( $rows ) {
+		$rows = array_filter(
+			$rows,
+			function ( $host ) {
+				return ! GTM_Server_Side_Domain_Rows::has_left_source( $host );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
 		if ( ! $rows ) {
 			return __( 'No domains found in WPML, Polylang or TranslatePress', 'gtm-server-side' );
 		}

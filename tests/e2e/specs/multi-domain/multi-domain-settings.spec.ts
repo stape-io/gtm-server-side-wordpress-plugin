@@ -1,5 +1,19 @@
 import { expect, test } from '../../fixtures';
-import { MATRIX_HOSTS, MULTI_DOMAIN, MULTI_DOMAIN_EXCLUSIVE, multiDomainSourceLabel } from '../../fixtures/multi-domain';
+import {
+	emptyDomainRow,
+	MATRIX_HOSTS,
+	MULTI_DOMAIN,
+	MULTI_DOMAIN_EXCLUSIVE,
+	multiDomainSourceLabel,
+	multiDomainSourcePlugin,
+} from '../../fixtures/multi-domain';
+
+const DOMAINS = 'gtm_server_side_domains';
+
+const EMPTY_ROW = emptyDomainRow();
+// Stored for a host the matrix site's plugin doesn't list: how a domain that
+// left that plugin looks to the settings page.
+const LEFT_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-LEFT123' };
 
 test( 'Use multiple domains is off by default @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
 	await loginAsAdmin();
@@ -129,4 +143,72 @@ test( 'The default domain\'s validation message moves with its field into the do
 	await adminSettingsPage.setMultipleDomains( true );
 
 	await expect( adminSettingsPage.validationError( 'gtm_server_side_web_container_id' ) ).toBeVisible();
+} );
+
+test( 'A domain that left its source plugin shows No longer in that plugin with its settings, and only its row has Delete @T00000000', MULTI_DOMAIN, async ( {
+	adminSettingsPage,
+	loginAsAdmin,
+	writeStoredOptions,
+} ) => {
+	const source = multiDomainSourceLabel();
+	await writeStoredOptions( { [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: EMPTY_ROW, [ MATRIX_HOSTS.other ]: LEFT_ROW } } );
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+	await adminSettingsPage.setSameOriginProxy( false );
+	await adminSettingsPage.setMultipleDomains( true );
+
+	await expect( adminSettingsPage.domainRowHeaders ).toHaveText( [
+		/\bDEFAULT\b/,
+		MATRIX_HOSTS.de,
+		MATRIX_HOSTS.fr,
+		`${ MATRIX_HOSTS.other } No longer in ${ source } Delete`,
+	] );
+	await expect( adminSettingsPage.domainField( MATRIX_HOSTS.other, 'Web GTM ID' ) ).toHaveValue( 'GTM-LEFT123' );
+	await expect( adminSettingsPage.domainDeleteButtons ).toHaveCount( 1 );
+	await expect( adminSettingsPage.domainDeleteButton( MATRIX_HOSTS.other ) ).toBeVisible();
+	await expect( adminSettingsPage.domainsFoundPill ).toHaveText( `2 domains found in ${ source }` );
+} );
+
+test( 'Delete removes a domain that left its source plugin, without asking, when the settings are saved @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+	adminSettingsPage,
+	loginAsAdmin,
+	storedArrayOption,
+	writeStoredOptions,
+} ) => {
+	const filledFr = { ...EMPTY_ROW, web_container_id: 'GTM-FR12345' };
+	await writeStoredOptions( { [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: filledFr, [ MATRIX_HOSTS.other ]: LEFT_ROW } } );
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+	await adminSettingsPage.setSameOriginProxy( false );
+	await adminSettingsPage.setMultipleDomains( true );
+
+	await adminSettingsPage.deleteDomain( MATRIX_HOSTS.other );
+	await adminSettingsPage.save();
+
+	expect( await storedArrayOption( DOMAINS ) ).toEqual( { [ MATRIX_HOSTS.de ]: EMPTY_ROW, [ MATRIX_HOSTS.fr ]: filledFr } );
+	await expect( adminSettingsPage.domainRow( MATRIX_HOSTS.other ) ).toHaveCount( 0 );
+	await expect( adminSettingsPage.domainDeleteButtons ).toHaveCount( 0 );
+} );
+
+test( 'When the source plugin is deactivated, all its domains show as having left it @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+	adminSettingsPage,
+	loginAsAdmin,
+	requestUtils,
+	writeStoredOptions,
+} ) => {
+	const source = multiDomainSourceLabel();
+	await writeStoredOptions( { [ DOMAINS ]: { [ MATRIX_HOSTS.de ]: EMPTY_ROW, [ MATRIX_HOSTS.fr ]: LEFT_ROW } } );
+	await requestUtils.deactivatePlugin( multiDomainSourcePlugin() );
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+	await adminSettingsPage.setSameOriginProxy( false );
+	await adminSettingsPage.setMultipleDomains( true );
+
+	await expect( adminSettingsPage.domainRowHeaders ).toHaveText( [
+		/\bDEFAULT\b/,
+		`${ MATRIX_HOSTS.de } No longer in ${ source } Delete`,
+		`${ MATRIX_HOSTS.fr } No longer in ${ source } Delete`,
+	] );
+	await expect( adminSettingsPage.domainField( MATRIX_HOSTS.fr, 'Web GTM ID' ) ).toHaveValue( 'GTM-LEFT123' );
+	await expect( adminSettingsPage.domainsFoundPill ).toHaveText( 'No domains found in WPML, Polylang or TranslatePress' );
 } );

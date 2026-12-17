@@ -370,6 +370,18 @@
 	vertical-align: middle;
 }
 
+.gtm-md-note-left {
+	display: block;
+	font-weight: 400;
+	color: #b32d2e;
+}
+
+.gtm-md-table .gtm-md-delete {
+	display: block;
+	margin-top: 4px;
+	font-weight: 400;
+}
+
 .gtm-md-info {
 	font-size: 16px;
 	color: #787c82;
