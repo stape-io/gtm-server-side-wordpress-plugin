@@ -296,7 +296,7 @@ export class AdminSettingsPage {
 		return this.domainRow( host )
 			.getByRole( 'cell' )
 			.filter( { has: this.page.getByRole( 'textbox', { name: `Stape container ID for ${ host }` } ) } )
-			.getByText( /The custom loader could not be fetched from Stape\./ );
+			.getByText( /Custom loader not fetched/ );
 	}
 
 	/** The Delete buttons of the domains table, one per domain that left its source plugin. */

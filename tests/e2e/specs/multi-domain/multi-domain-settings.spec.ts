@@ -229,7 +229,7 @@ test( 'A domain whose custom loader fails shows why in its own row under Stape c
 	await expect( async () => {
 		await adminSettingsPage.goto( 'general' );
 		await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.fr ) ).toHaveText(
-			'The custom loader could not be fetched from Stape. The plugin retries every 3 hours. Reason: Blocked by the e2e Stape API block',
+			'Custom loader not fetched, retried every 3 hours: Blocked by the e2e Stape API block',
 			{ timeout: 1_000 }
 		);
 	} ).toPass();

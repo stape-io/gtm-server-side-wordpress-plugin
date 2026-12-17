@@ -615,7 +615,7 @@ class GTM_Server_Side_Admin_Settings_General {
 					<p class="error gtm-md-row-error gtm-md-loader-error">
 						<?php
 						/* translators: %s: error returned when fetching the loader. */
-						echo esc_html( sprintf( __( 'The custom loader could not be fetched from Stape. The plugin retries every 3 hours. Reason: %s', 'gtm-server-side' ), $loader_error ) );
+						echo esc_html( sprintf( __( 'Custom loader not fetched, retried every 3 hours: %s', 'gtm-server-side' ), $loader_error ) );
 						?>
 					</p>
 				<?php endif; ?>
