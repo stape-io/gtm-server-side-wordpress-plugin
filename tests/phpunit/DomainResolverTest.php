@@ -89,6 +89,32 @@ class DomainResolverTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A domain that became the main domain gets the default setup at once, as
+	 * the domains table shows it, though its old row is stored until a save.
+	 *
+	 * @dataProvider main_domain_spellings
+	 *
+	 * @param string $host The request's Host header.
+	 */
+	public function test_the_main_domain_ignores_the_row_it_had_before( $host ): void {
+		add_filter( 'pre_option_home', static fn() => 'https://fr.localhost' );
+
+		$this->assertSame( $this->default_setup(), $this->setup_for( $host ) );
+	}
+
+	/**
+	 * The main domain's two spellings.
+	 *
+	 * @return array<string, string[]>
+	 */
+	public static function main_domain_spellings(): array {
+		return array(
+			'bare' => array( 'fr.localhost' ),
+			'www'  => array( 'www.fr.localhost' ),
+		);
+	}
+
+	/**
 	 * A listed domain whose row has every field empty keeps today's tracking.
 	 */
 	public function test_an_empty_row_gives_the_default_setup(): void {

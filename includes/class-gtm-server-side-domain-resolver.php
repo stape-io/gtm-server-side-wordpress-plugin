@@ -134,7 +134,7 @@ class GTM_Server_Side_Domain_Resolver {
 			return '';
 		}
 		$host = self::host_header();
-		if ( '' === $host ) {
+		if ( '' === $host || GTM_Server_Side_Domain_Rows::is_main_domain( $host ) ) {
 			return '';
 		}
 		$rows  = self::rows();
