@@ -1,6 +1,6 @@
 {
   "core": "https://wordpress.org/wordpress-7.1.2.zip",
-  "phpVersion": "8.2",
+  "phpVersion": "8.4",
   "testsEnvironment": false,
   "plugins": [
     "https://downloads.wordpress.org/plugin/woocommerce.11.1.2.zip",
