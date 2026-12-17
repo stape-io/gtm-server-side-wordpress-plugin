@@ -370,13 +370,6 @@
 	vertical-align: middle;
 }
 
-.gtm-md-note,
-.gtm-md-status {
-	display: block;
-	font-weight: 400;
-	color: #50575e;
-}
-
 .gtm-md-info {
 	font-size: 16px;
 	color: #787c82;

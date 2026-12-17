@@ -42,6 +42,12 @@ hold a port. Another worktree's store serves that worktree's code: never drive
 it, stop it from its own checkout. `.wp-env.json` on port 8888 is a person's
 manual store: leave it alone.
 
+The multi-domain recipe runs on a matrix site instead
+(`npm run env:e2e:polylang:start`, see Matrix sites in `tests/e2e/README.md`):
+set `VERIFY_SITE=polylang` for `doctor.sh` and `product.sh`, which then use
+`.wp-env.e2e.polylang.json` and its override, and doctor also checks that
+`fr.localhost` answers in French.
+
 When 8889 is taken, start this checkout's store on another port with a
 git-ignored `.wp-env.e2e.override.json` holding `{ "port": 8859 }`, then run
 journeys with `WP_BASE_URL=http://localhost:8859` (doctor finds the port in

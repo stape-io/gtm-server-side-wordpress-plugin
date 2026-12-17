@@ -89,12 +89,18 @@ class GTM_Server_Side_Domain_Rows {
 	/**
 	 * The rows of the domains table, by host: every stored row, plus every
 	 * domain the source plugin lists that has none yet, as an empty row. The
-	 * main domain is the DEFAULT row and is never among them.
+	 * main domain is the DEFAULT row and is never among them, even if it got a
+	 * row before it became the Site Address.
 	 *
 	 * @return array<string, array<string, string>>
 	 */
 	public static function listed() {
-		$rows = self::stored();
+		$rows = array();
+		foreach ( self::stored() as $host => $row ) {
+			if ( ! self::is_main_domain( (string) $host ) ) {
+				$rows[ $host ] = $row;
+			}
+		}
 		foreach ( self::source_domains() as $host => $source ) {
 			if ( ! isset( $rows[ $host ] ) ) {
 				$rows[ $host ] = self::empty_row( $source );
@@ -128,6 +134,17 @@ class GTM_Server_Side_Domain_Rows {
 	 */
 	public static function host_key( $host ) {
 		return substr( md5( $host ), 0, 12 );
+	}
+
+	/**
+	 * The main domain: the host of the site's stored Site Address. Stored, not
+	 * home_url(): multilingual plugins filter home_url() to the language of the
+	 * request.
+	 *
+	 * @return string A normalised host.
+	 */
+	public static function main_domain() {
+		return self::normalise_host( (string) get_option( 'home' ) );
 	}
 
 	/**
@@ -338,15 +355,13 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
-	 * Whether `$host` is the host of the site's stored Site Address, with or
-	 * without `www.`. Stored, not home_url(): multilingual plugins filter
-	 * home_url() to the language of the request.
+	 * Whether `$host` is the main domain, with or without `www.`.
 	 *
 	 * @param string $host A normalised host.
 	 * @return bool
 	 */
-	private static function is_main_domain( $host ) {
-		return self::without_www( $host ) === self::without_www( self::normalise_host( (string) get_option( 'home' ) ) );
+	public static function is_main_domain( $host ) {
+		return self::without_www( $host ) === self::without_www( self::main_domain() );
 	}
 
 	/**
