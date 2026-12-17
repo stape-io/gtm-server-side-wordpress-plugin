@@ -5,6 +5,7 @@ test( 'Use multiple domains is off by default @T00000000', MULTI_DOMAIN, async (
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 
+	await expect( adminSettingsPage.multiDomainsTitle ).toHaveText( 'Use multiple domains Beta' );
 	await expect( adminSettingsPage.multiDomainsCheckbox ).not.toBeChecked();
 	await expect( adminSettingsPage.domainsTable ).toBeHidden();
 	await expect( adminSettingsPage.webContainerIdInput ).toBeVisible();

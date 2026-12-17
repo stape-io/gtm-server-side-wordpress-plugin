@@ -187,6 +187,11 @@ export class AdminSettingsPage {
 		return this.page.locator( '#gtm_server_side_multi_domain_enable' );
 	}
 
+	/** General tab: the title of the "Use multiple domains" card, with its label. */
+	get multiDomainsTitle(): Locator {
+		return this.page.getByText( /^\s*Use multiple domains\b/ );
+	}
+
 	/** General tab: the domains table "Use multiple domains" shows while it is on. */
 	get domainsTable(): Locator {
 		return this.page.getByRole( 'table', { name: 'Domains' } );
