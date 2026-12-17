@@ -402,6 +402,31 @@ class DomainResolverTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Rows stored again after their option was deleted, as WP-CLI can do,
+	 * generate their disguised values from the new IDs.
+	 */
+	public function test_deleting_the_rows_option_forgets_their_disguised_values(): void {
+		$this->setup_for( 'fr.localhost' );
+		GTM_Server_Side_Helpers::get_gtm_container_id();
+		GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		delete_option( GTM_SERVER_SIDE_FIELD_DOMAINS );
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'fr.localhost' => array(
+					'web_container_id' => 'GTM-FR2',
+					'web_identifier'   => 'frstape2',
+				) + self::FR_ROW,
+			)
+		);
+		$this->setup_for( 'fr.localhost' );
+
+		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-FR2' ) ), GTM_Server_Side_Helpers::get_gtm_container_id() ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$this->assertStringEndsWith( 'frstape2', GTM_Server_Side_Helpers::get_gtm_container_identifier() );
+	}
+
+	/**
 	 * A row with only a Web GTM ID loads Google's standard gtm.js, with nothing
 	 * from the default setup.
 	 */

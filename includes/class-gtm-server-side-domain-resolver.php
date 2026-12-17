@@ -86,6 +86,20 @@ class GTM_Server_Side_Domain_Resolver {
 	}
 
 	/**
+	 * Forgets the generated values of every row when the rows' option is
+	 * deleted, as the delete_option hook, which runs while the rows are still
+	 * stored.
+	 *
+	 * @param string $option The option being deleted.
+	 * @return void
+	 */
+	public static function forget_deleted_generated_values( $option ) {
+		if ( GTM_SERVER_SIDE_FIELD_DOMAINS === $option ) {
+			self::forget_changed_generated_values( self::rows(), array() );
+		}
+	}
+
+	/**
 	 * The name a row's generated value of `$option` is cached under: the
 	 * option plus the first 12 hex characters of the host's md5, which keeps
 	 * a long host under WordPress's limit on transient names (DEV-14651,
