@@ -115,13 +115,14 @@ class GTM_Server_Side_Domain_Rows {
 	 * Whether `$host` has a stored row that no source lists any more: the
 	 * domain was removed there, or its source plugin left its
 	 * domain-per-language mode or was deactivated. Only such a row can be
-	 * deleted, so a domain another source now lists stays.
+	 * deleted, so a domain another source now lists stays. The main domain is
+	 * the DEFAULT row, so it never counts as left.
 	 *
 	 * @param string $host A host, as listed() keys it.
 	 * @return bool
 	 */
 	public static function has_left_source( $host ) {
-		return isset( self::stored()[ $host ] ) && ! isset( self::source_domains()[ $host ] );
+		return isset( self::stored()[ $host ] ) && ! self::is_main_domain( $host ) && ! isset( self::source_domains()[ $host ] );
 	}
 
 	/**
@@ -186,10 +187,9 @@ class GTM_Server_Side_Domain_Rows {
 	 * that passes validation. A refused row keeps what it had and adds a
 	 * settings error. A row posted with `delete` set to `yes` is removed if
 	 * it has left its source, and keeps what it had if not. A host nobody
-	 * lists is dropped, and a form that posts
-	 * no rows keeps the stored ones. A site that has no rows and keeps the
-	 * toggle off stores nothing: false, which update_option() sees as the
-	 * missing option's value.
+	 * lists is dropped, and a form that posts no rows keeps the stored ones.
+	 * A site that has no rows and keeps the toggle off stores nothing: false,
+	 * which update_option() sees as the missing option's value.
 	 *
 	 * @param mixed $posted What the form posted, host => fields.
 	 * @return array<string, array<string, string>>|false
