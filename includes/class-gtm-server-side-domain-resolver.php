@@ -101,16 +101,14 @@ class GTM_Server_Side_Domain_Resolver {
 
 	/**
 	 * The name a row's generated value of `$option` is cached under: the
-	 * option plus the first 12 hex characters of the host's md5, which keeps
-	 * a long host under WordPress's limit on transient names (DEV-14651,
-	 * decision 11).
+	 * option plus the host's key (DEV-14651, decision 11).
 	 *
 	 * @param string $option The option the value is generated from.
 	 * @param string $host   The row's normalised host.
 	 * @return string
 	 */
 	private static function row_cache_key( $option, $host ) {
-		return $option . '__' . substr( md5( $host ), 0, 12 );
+		return $option . '__' . GTM_Server_Side_Domain_Rows::host_key( $host );
 	}
 
 	/**
