@@ -1,0 +1,21 @@
+diff --git a/node_modules/@wordpress/env/lib/runtime/docker/docker-config.js b/node_modules/@wordpress/env/lib/runtime/docker/docker-config.js
+index 8adf071..734d427 100644
+--- a/node_modules/@wordpress/env/lib/runtime/docker/docker-config.js
++++ b/node_modules/@wordpress/env/lib/runtime/docker/docker-config.js
+@@ -127,7 +127,7 @@ function cliDockerFileContents( env, config ) {
+ 		? '-php' + config.env[ env ].phpVersion
+ 		: '';
+ 
+-	return `FROM wordpress:cli${ phpVersion }
++	return `FROM wordpress:cli-3.0.1${ phpVersion }
+ 
+ # Switch to root so we can create users.
+ USER root
+@@ -142,6 +142,7 @@ RUN adduser -h /home/$HOST_USERNAME -G $( getent group $HOST_GID | cut -d: -f1 )
+ 
+ # Install any dependencies we need in the container.
+ ${ installDependencies( 'cli', env, config ) }
++RUN echo 'memory_limit = 512M' >> /usr/local/etc/php/php.ini
+ 
+ # Switch back to the original user now that we're done.
+ USER www-data
