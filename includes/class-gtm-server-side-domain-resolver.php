@@ -86,9 +86,22 @@ class GTM_Server_Side_Domain_Resolver {
 	}
 
 	/**
+	 * Forgets the generated values of every row when the rows' option is
+	 * deleted, as the delete_option hook, which runs while the rows are still
+	 * stored.
+	 *
+	 * @param string $option The option being deleted.
+	 * @return void
+	 */
+	public static function forget_deleted_generated_values( $option ) {
+		if ( GTM_SERVER_SIDE_FIELD_DOMAINS === $option ) {
+			self::forget_changed_generated_values( self::rows(), array() );
+		}
+	}
+
+	/**
 	 * The name a row's generated value of `$option` is cached under: the
-	 * option plus the host's GTM_Server_Side_Domain_Rows::host_key(), the
-	 * name Delete removes it by (DEV-14651, decision 11).
+	 * option plus the host's key (DEV-14651, decision 11).
 	 *
 	 * @param string $option The option the value is generated from.
 	 * @param string $host   The row's normalised host.
@@ -133,7 +146,7 @@ class GTM_Server_Side_Domain_Resolver {
 			return '';
 		}
 		$host = self::host_header();
-		if ( '' === $host ) {
+		if ( '' === $host || GTM_Server_Side_Domain_Rows::is_main_domain( $host ) ) {
 			return '';
 		}
 		$rows  = self::rows();
