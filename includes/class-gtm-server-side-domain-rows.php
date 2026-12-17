@@ -58,31 +58,23 @@ class GTM_Server_Side_Domain_Rows {
 				'sanitize_callback' => array( self::class, 'sanitize' ),
 			)
 		);
-		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_DOMAINS, array( self::class, 'forget_deleted_rows' ), 10, 2 );
+		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_DOMAINS, array( self::class, 'forget_deleted_loaders' ), 10, 2 );
 	}
 
 	/**
-	 * Removes the loader and the disguised values of every row a save
-	 * deleted, as the rows option's update_option action.
+	 * Removes the loader of every row a save deleted, as the rows option's
+	 * update_option action. GTM_Server_Side_Domain_Resolver removes the row's
+	 * generated values on the same action.
 	 *
 	 * @param mixed $old_rows The rows before the save.
 	 * @param mixed $new_rows The rows after it.
 	 * @return void
 	 */
-	public static function forget_deleted_rows( $old_rows, $new_rows ) {
+	public static function forget_deleted_loaders( $old_rows, $new_rows ) {
 		$removed = array_diff_key( is_array( $old_rows ) ? $old_rows : array(), is_array( $new_rows ) ? $new_rows : array() );
-		if ( ! $removed ) {
-			return;
-		}
-
 		$loaders = get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS );
 		if ( is_array( $loaders ) && array_intersect_key( $loaders, $removed ) ) {
 			update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, array_diff_key( $loaders, $removed ) );
-		}
-
-		foreach ( array_keys( $removed ) as $host ) {
-			GTM_Server_Side_Helpers::delete_cache_field( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID . '__' . self::host_key( (string) $host ) );
-			GTM_Server_Side_Helpers::delete_cache_field( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER . '__' . self::host_key( (string) $host ) );
 		}
 	}
 
