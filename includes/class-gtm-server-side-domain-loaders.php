@@ -25,6 +25,16 @@ class GTM_Server_Side_Domain_Loaders {
 	private static $before_save = array();
 
 	/**
+	 * The options of the General tab that set up Same Origin, which leaves
+	 * the rows without a loader.
+	 */
+	const SAME_ORIGIN_OPTIONS = array(
+		GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE,
+		GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH,
+		GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY,
+	);
+
+	/**
 	 * Watches a save of the General tab, so that the request's shutdown
 	 * fetches the loaders of the rows it changed.
 	 *
@@ -32,7 +42,7 @@ class GTM_Server_Side_Domain_Loaders {
 	 */
 	public static function watch_saves() {
 		self::$before_save = array();
-		foreach ( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ) as $option ) {
+		foreach ( array_merge( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ), self::SAME_ORIGIN_OPTIONS ) as $option ) {
 			add_action( 'update_option_' . $option, array( self::class, 'remember_before_save' ), 10, 3 );
 			add_action( 'add_option_' . $option, array( self::class, 'remember_added' ) );
 		}
@@ -71,7 +81,7 @@ class GTM_Server_Side_Domain_Loaders {
 	 * in one batch, the loader of every row the save changed in a way its
 	 * loader depends on, as the shutdown action. While multiple domains are
 	 * off, rows are not fetched; turning them on fetches every row that needs
-	 * a loader.
+	 * a loader, and so does ending Same Origin.
 	 *
 	 * @return void
 	 */
@@ -94,8 +104,9 @@ class GTM_Server_Side_Domain_Loaders {
 			return;
 		}
 
-		$turned_on = array_key_exists( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $before )
+		$fetch_all = array_key_exists( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $before )
 			&& GTM_SERVER_SIDE_FIELD_VALUE_YES !== $before[ GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ];
+		$fetch_all = $fetch_all || self::had_same_origin( $before );
 		$old_rows  = array_key_exists( GTM_SERVER_SIDE_FIELD_DOMAINS, $before ) ? $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] : $rows;
 		$old_rows  = is_array( $old_rows ) ? $old_rows : array();
 		$hosts     = array();
@@ -103,7 +114,7 @@ class GTM_Server_Side_Domain_Loaders {
 			if ( ! self::needs_loader( $row ) ) {
 				continue;
 			}
-			if ( $turned_on || self::loader_inputs( $old_rows[ $host ] ?? array() ) !== self::loader_inputs( $row ) ) {
+			if ( $fetch_all || self::loader_inputs( $old_rows[ $host ] ?? array() ) !== self::loader_inputs( $row ) ) {
 				$hosts[] = $host;
 			}
 		}
@@ -211,6 +222,22 @@ class GTM_Server_Side_Domain_Loaders {
 		return GTM_Server_Side_Domain_Rows::is_filled( $row )
 			&& '' !== (string) ( $row['web_identifier'] ?? '' )
 			&& ! GTM_Server_Side_Helpers::has_same_origin_settings();
+	}
+
+	/**
+	 * Whether Same Origin was set up before the save.
+	 *
+	 * @param array<string, mixed> $before The watched options' values before the save, by option name.
+	 * @return bool
+	 */
+	private static function had_same_origin( array $before ) {
+		$value = static function ( $option ) use ( $before ) {
+			return (string) ( array_key_exists( $option, $before ) ? $before[ $option ] : get_option( $option, '' ) );
+		};
+		return array_intersect_key( $before, array_flip( self::SAME_ORIGIN_OPTIONS ) )
+			&& GTM_SERVER_SIDE_FIELD_VALUE_YES === $value( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE )
+			&& '' !== $value( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH )
+			&& '' !== $value( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY );
 	}
 
 	/**

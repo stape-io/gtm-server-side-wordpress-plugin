@@ -226,6 +226,38 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'de.localhost' ), array_keys( $this->loaders() ) );
 	}
 
+	/**
+	 * Sets up Same Origin, or ends it, as a save of the General tab does.
+	 *
+	 * @param bool $on Whether Same Origin ends up set up.
+	 */
+	private function save_same_origin( $on ): void {
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, $on ? 'yes' : '' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/metrics' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'test-key' );
+		do_action( 'shutdown' );
+	}
+
+	public function test_setting_up_same_origin_removes_the_rows_loaders(): void {
+		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+
+		$this->save_same_origin( true );
+
+		$this->assertSame( array(), $this->loaders() );
+	}
+
+	public function test_ending_same_origin_fetches_every_row_that_needs_a_loader(): void {
+		$this->save_same_origin( true );
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		$this->assertSame( array(), $this->api_calls, 'While Same Origin is set up, rows are not fetched.' );
+
+		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
+		$this->save_same_origin( false );
+
+		$this->assertSame( 'fr loader', $this->loaders()['fr.localhost']['js'] ?? null );
+	}
+
 	public function test_a_failed_loader_stores_its_reason_in_its_own_row_only(): void {
 		$this->api_answers = array(
 			'GTM-FR' => 'fr loader',
