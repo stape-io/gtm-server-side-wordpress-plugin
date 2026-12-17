@@ -111,6 +111,22 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		return get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, array() );
 	}
 
+	/**
+	 * A stored loader entry, fetched for `$row`.
+	 *
+	 * @param string                $js    The loader.
+	 * @param array<string, string> $row   The row it was fetched for.
+	 * @param string                $error Why it failed.
+	 * @return array{js: string, error: string, inputs: array<string, string>}
+	 */
+	private function entry( $js, array $row, $error = '' ) {
+		return array(
+			'js'     => $js,
+			'error'  => $error,
+			'inputs' => array_intersect_key( $row, array_flip( GTM_Server_Side_Domain_Rows::FIELDS ) ),
+		);
+	}
+
 	public function test_a_row_with_a_stape_container_id_gets_its_own_loader_and_default_keeps_its_own(): void {
 		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
 
@@ -119,8 +135,14 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$this->assertSame(
 			array(
 				'fr.localhost' => array(
-					'js'    => 'fr loader',
-					'error' => '',
+					'js'     => 'fr loader',
+					'error'  => '',
+					'inputs' => array(
+						'web_container_id'  => 'GTM-FR',
+						'web_container_url' => 'https://sgtm.fr.example',
+						'web_identifier'    => 'stapegtm-fr',
+						'cookie_keeper'     => '',
+					),
 				),
 			),
 			$this->loaders()
@@ -258,6 +280,29 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$this->assertSame( 'fr loader', $this->loaders()['fr.localhost']['js'] ?? null );
 	}
 
+	/**
+	 * A write lost to a concurrent one can leave a row with the loader of
+	 * its earlier inputs: that loader is not printed, and the cron fetches
+	 * the row again.
+	 */
+	public function test_a_loader_fetched_for_other_row_inputs_is_not_printed_and_is_fetched_again(): void {
+		$row = $this->row( 'GTM-FR' );
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $row ) );
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
+			array(
+				'fr.localhost' => array(
+					'js'     => 'old fr loader',
+					'error'  => '',
+					'inputs' => array( 'web_identifier' => 'oldstape' ) + $row,
+				),
+			)
+		);
+
+		$this->assertSame( '', GTM_Server_Side_Domain_Loaders::loader_for( 'fr.localhost', $row ) );
+		$this->assertSame( array( 'fr.localhost' ), GTM_Server_Side_Domain_Loaders::missing() );
+	}
+
 	public function test_a_failed_loader_stores_its_reason_in_its_own_row_only(): void {
 		$this->api_answers = array(
 			'GTM-FR' => 'fr loader',
@@ -283,14 +328,8 @@ class DomainLoadersTest extends WP_UnitTestCase {
 
 		$this->assertSame(
 			array(
-				'fr.localhost' => array(
-					'js'    => '',
-					'error' => 'Stape API error. HTTP 403.',
-				),
-				'de.localhost' => array(
-					'js'    => 'de loader 2',
-					'error' => '',
-				),
+				'fr.localhost' => $this->entry( '', $this->row( 'GTM-FR2' ), 'Stape API error. HTTP 403.' ),
+				'de.localhost' => $this->entry( 'de loader 2', $this->row( 'GTM-DE2', 'https://sgtm.de.example' ) ),
 			),
 			$this->loaders()
 		);
@@ -343,14 +382,8 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		update_option(
 			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
 			array(
-				'fr.localhost' => array(
-					'js'    => '',
-					'error' => 'Stape API error. HTTP 500.',
-				),
-				'de.localhost' => array(
-					'js'    => 'de loader',
-					'error' => '',
-				),
+				'fr.localhost' => $this->entry( '', $this->row( 'GTM-FR' ), 'Stape API error. HTTP 500.' ),
+				'de.localhost' => $this->entry( 'de loader', $this->row( 'GTM-DE', 'https://sgtm.de.example' ) ),
 			)
 		);
 		GTM_Server_Side_Customer_Loader_Cron::instance()->activation();
@@ -415,14 +448,8 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$this->another_process_stores_during_the_fetch(
 			array(
 				GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS => array(
-					'fr.localhost' => array(
-						'js'    => '',
-						'error' => 'Stape API error. HTTP 500.',
-					),
-					'de.localhost' => array(
-						'js'    => 'de loader 2',
-						'error' => '',
-					),
+					'fr.localhost' => $this->entry( '', $this->row( 'GTM-FR' ), 'Stape API error. HTTP 500.' ),
+					'de.localhost' => $this->entry( 'de loader 2', $this->row( 'GTM-DE', 'https://sgtm.de.example' ) ),
 				),
 			)
 		);
@@ -442,14 +469,8 @@ class DomainLoadersTest extends WP_UnitTestCase {
 					'de.localhost' => $this->row( 'GTM-DE', 'https://sgtm.de.example' ),
 				),
 				GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS => array(
-					'fr.localhost' => array(
-						'js'    => 'fr loader 2',
-						'error' => '',
-					),
-					'de.localhost' => array(
-						'js'    => 'de loader',
-						'error' => '',
-					),
+					'fr.localhost' => $this->entry( 'fr loader 2', $this->row( 'GTM-FR2' ) ),
+					'de.localhost' => $this->entry( 'de loader', $this->row( 'GTM-DE', 'https://sgtm.de.example' ) ),
 				),
 			)
 		);
@@ -465,14 +486,8 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$this->another_process_stores_during_the_fetch(
 			array(
 				GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS => array(
-					'fr.localhost' => array(
-						'js'    => 'fr loader',
-						'error' => '',
-					),
-					'de.localhost' => array(
-						'js'    => 'de loader',
-						'error' => '',
-					),
+					'fr.localhost' => $this->entry( 'fr loader', $this->row( 'GTM-FR' ) ),
+					'de.localhost' => $this->entry( 'de loader', $this->row( 'GTM-DE', 'https://sgtm.de.example' ) ),
 				),
 			)
 		);
@@ -480,10 +495,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		GTM_Server_Side_Customer_Loader_Cron::instance()->run();
 
 		$this->assertSame(
-			array(
-				'js'    => 'fr loader',
-				'error' => '',
-			),
+			$this->entry( 'fr loader', $this->row( 'GTM-FR' ) ),
 			$this->loaders_of_a_later_request()['fr.localhost']
 		);
 	}

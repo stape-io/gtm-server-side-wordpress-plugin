@@ -156,7 +156,7 @@ class GTM_Server_Side_Domain_Loaders {
 			if ( maybe_serialize( $handler->get_row_request_context( $rows[ $host ] ) ) !== maybe_serialize( $contexts[ $host ] ) ) {
 				continue;
 			}
-			$entry = $handler->loader_entry( $result );
+			$entry = $handler->loader_entry( $result ) + array( 'inputs' => self::loader_inputs( $rows[ $host ] ) );
 			$js    = (string) ( $loaders[ $host ]['js'] ?? '' );
 			if ( '' === $entry['js'] && '' !== $js && ( $before[ $host ]['js'] ?? '' ) !== $js ) {
 				continue;
@@ -176,10 +176,9 @@ class GTM_Server_Side_Domain_Loaders {
 		if ( ! self::is_on() ) {
 			return array();
 		}
-		$loaders = self::stored();
 		$missing = array();
 		foreach ( self::rows() as $host => $row ) {
-			if ( self::needs_loader( $row ) && '' === (string) ( $loaders[ $host ]['js'] ?? '' ) ) {
+			if ( self::needs_loader( $row ) && '' === self::loader_for( $host, $row ) ) {
 				$missing[] = (string) $host;
 			}
 		}
@@ -187,17 +186,20 @@ class GTM_Server_Side_Domain_Loaders {
 	}
 
 	/**
-	 * The loader `$row` prints on `$host`: empty while the row needs none.
+	 * The loader `$row` prints on `$host`: empty while the row needs none,
+	 * or while its stored loader was fetched for other inputs, which a write
+	 * lost to a concurrent one can leave behind.
 	 *
 	 * @param string                $host A host, as GTM_Server_Side_Domain_Rows::listed() keys it.
 	 * @param array<string, string> $row  Its stored row.
 	 * @return string
 	 */
 	public static function loader_for( $host, $row ) {
-		if ( ! self::needs_loader( $row ) ) {
+		$entry = self::stored()[ $host ] ?? array();
+		if ( ! self::needs_loader( $row ) || ! is_array( $entry['inputs'] ?? null ) || self::loader_inputs( $entry['inputs'] ) !== self::loader_inputs( $row ) ) {
 			return '';
 		}
-		return (string) ( self::stored()[ $host ]['js'] ?? '' );
+		return (string) ( $entry['js'] ?? '' );
 	}
 
 	/**
@@ -288,7 +290,7 @@ class GTM_Server_Side_Domain_Loaders {
 	/**
 	 * The stored loader entries, by host.
 	 *
-	 * @return array<string, array{js: string, error: string}>
+	 * @return array<string, array{js: string, error: string, inputs: array<string, string>}>
 	 */
 	private static function stored() {
 		$loaders = get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, array() );

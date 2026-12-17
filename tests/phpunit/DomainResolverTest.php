@@ -342,8 +342,9 @@ class DomainResolverTest extends WP_UnitTestCase {
 			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
 			array(
 				'fr.localhost' => array(
-					'js'    => '<script>fr loader</script>',
-					'error' => '',
+					'js'     => '<script>fr loader</script>',
+					'error'  => '',
+					'inputs' => self::FR_ROW,
 				),
 			)
 		);
