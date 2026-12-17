@@ -176,6 +176,20 @@ class GTM_Server_Side_Domain_Loaders {
 	}
 
 	/**
+	 * The loader `$row` prints on `$host`: empty while the row needs none.
+	 *
+	 * @param string                $host A host, as GTM_Server_Side_Domain_Rows::listed() keys it.
+	 * @param array<string, string> $row  Its stored row.
+	 * @return string
+	 */
+	public static function loader_for( $host, $row ) {
+		if ( ! self::needs_loader( $row ) ) {
+			return '';
+		}
+		return (string) ( self::stored()[ $host ]['js'] ?? '' );
+	}
+
+	/**
 	 * Why the loader of `$host` could not be fetched, while its row has none.
 	 *
 	 * @param string $host A host, as GTM_Server_Side_Domain_Rows::listed() keys it.

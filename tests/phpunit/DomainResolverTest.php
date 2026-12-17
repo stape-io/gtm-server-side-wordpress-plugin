@@ -357,6 +357,28 @@ class DomainResolverTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Same Origin, set up after a row's loader was fetched, keeps that
+	 * loader off the row: the row no longer needs one.
+	 */
+	public function test_a_rows_stored_loader_is_not_used_once_same_origin_is_set_up(): void {
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
+			array(
+				'fr.localhost' => array(
+					'js'     => '<script>fr loader</script>',
+					'error'  => '',
+					'inputs' => self::FR_ROW,
+				),
+			)
+		);
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/metrics' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'test-key' );
+
+		$this->assertSame( '', $this->setup_for( 'fr.localhost' )['custom_loader'] );
+	}
+
+	/**
 	 * The disguised Web GTM ID and Stape container ID the default setup
 	 * generated never show on a filled row.
 	 */

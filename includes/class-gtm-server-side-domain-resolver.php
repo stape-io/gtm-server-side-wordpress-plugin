@@ -247,13 +247,12 @@ class GTM_Server_Side_Domain_Resolver {
 	 * @return array<string, string>
 	 */
 	private static function row_setup( $host, $row ) {
-		$loaders = get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, array() );
 		return array(
 			'web_container_id'  => (string) ( $row['web_container_id'] ?? '' ),
 			'web_container_url' => (string) ( $row['web_container_url'] ?? '' ),
 			'web_identifier'    => (string) ( $row['web_identifier'] ?? '' ),
 			'cookie_keeper'     => (string) ( $row['cookie_keeper'] ?? '' ),
-			'custom_loader'     => (string) ( $loaders[ $host ]['js'] ?? '' ),
+			'custom_loader'     => GTM_Server_Side_Domain_Loaders::loader_for( $host, $row ),
 		);
 	}
 }
