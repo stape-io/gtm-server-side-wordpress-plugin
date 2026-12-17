@@ -4,6 +4,7 @@
 /.github export-ignore
 /assets/src export-ignore
 /node_modules export-ignore
+/patches export-ignore
 /bin export-ignore
 /tests export-ignore
 
@@ -22,6 +23,9 @@ tsconfig.build.json export-ignore
 /.wp-env.phpunit.json export-ignore
 /composer.json export-ignore
 /phpunit.xml.dist export-ignore
+/.wp-env.e2e.polylang.json export-ignore
+/.wp-env.e2e.translatepress.json export-ignore
+/.wp-env.e2e.wpml.json export-ignore
 playwright.config.ts export-ignore
 vitest.config.ts export-ignore
 eslint.config.mjs export-ignore

@@ -1,4 +1,5 @@
 import type { CDPSession, Cookie, Page, Request, Response } from '@playwright/test';
+import type { MatrixHost } from '../fixtures/multi-domain';
 
 /**
  * Any storefront page, opened by its path, for a case about what every page
@@ -26,11 +27,18 @@ export class StorefrontPage {
 
 	/**
 	 * Opens `path` (`/`, `/?s=…`, a product's permalink) and waits for its
-	 * load event. A 404 page opens like any other.
+	 * load event. A 404 page opens like any other. With `host`, opens it on
+	 * that host of a matrix site, on the store's port, instead of the store's
+	 * own host.
 	 */
-	async goto( path: string ): Promise< void > {
+	async goto( path: string, { host }: { host?: MatrixHost } = {} ): Promise< void > {
 		this.requests = [];
-		this.landing = await this.page.goto( path );
+		this.landing = await this.page.goto( host ? this.onHost( host, path ) : path );
+	}
+
+	/** The page's language as `<html lang>` gives it (`fr-FR`): the locale WordPress served it in. */
+	async language(): Promise< string > {
+		return this.page.evaluate( () => document.documentElement.lang );
 	}
 
 	/** Reloads the page goto() opened, as the browser's reload button does; source() and requestedUrls() are the reload's. */
@@ -131,5 +139,11 @@ export class StorefrontPage {
 	 */
 	requestedUrls( filter: string ): string[] {
 		return this.requests.map( ( request ) => request.url() ).filter( ( url ) => url.includes( filter ) );
+	}
+
+	private onHost( host: MatrixHost, path: string ): string {
+		const url = new URL( path, this.baseURL );
+		url.hostname = host;
+		return url.toString();
 	}
 }

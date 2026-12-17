@@ -13,6 +13,16 @@
 # setting added here that specs rely on belongs there too.
 set -euo pipefail
 
+# wp-env activates this plugin right after WooCommerce, but since WP-CLI 3.0
+# that command can do nothing and still exit 0: it runs admin_init, where
+# WooCommerce's redirect to its setup wizard ends the process. The redirect
+# happens once, so activating again works. This script runs in the plugin's
+# folder, whose name is the plugin's slug.
+plugin="$( basename "$PWD" )"
+echo "==> This plugin is active"
+wp plugin activate "$plugin"
+wp plugin is-active "$plugin"
+
 echo "==> Pretty permalinks (WooCommerce cart/checkout endpoints need them)"
 wp rewrite structure '/%postname%/' --hard
 
