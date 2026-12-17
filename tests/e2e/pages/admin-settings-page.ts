@@ -253,7 +253,7 @@ export class AdminSettingsPage {
 
 	/**
 	 * The domains table's row headers, one per domain in order: the domain's
-	 * name, then its badge, source and status, as the row shows them.
+	 * name, then its badge, as the row shows them.
 	 */
 	get domainRowHeaders(): Locator {
 		return this.domainsTable.getByRole( 'rowheader' );

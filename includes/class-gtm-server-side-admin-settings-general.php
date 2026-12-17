@@ -530,7 +530,6 @@ class GTM_Server_Side_Admin_Settings_General {
 							<th scope="row">
 								<span class="gtm-md-domain"><?php echo esc_html( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ); ?></span>
 								<span class="gtm-md-badge"><?php esc_html_e( 'DEFAULT', 'gtm-server-side' ); ?></span>
-								<span class="gtm-md-note"><?php esc_html_e( 'From WordPress settings', 'gtm-server-side' ); ?></span>
 							</th>
 							<td class="js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID ); ?>" data-placeholder="GTM-XXXXXXX"></td>
 							<td class="gtm-md-col-direct js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_URL ); ?>" data-placeholder="https://sgtm.example.fr"></td>
@@ -557,22 +556,11 @@ class GTM_Server_Side_Admin_Settings_General {
 	 * @return void
 	 */
 	private static function render_domain_row( $host, $row ) {
-		$name         = GTM_SERVER_SIDE_FIELD_DOMAINS . '[' . $host . ']';
-		$status_own   = __( 'Own setup', 'gtm-server-side' );
-		$status_empty = __( 'Not set up: falls back to default', 'gtm-server-side' );
+		$name = GTM_SERVER_SIDE_FIELD_DOMAINS . '[' . $host . ']';
 		?>
 		<tr class="js-gtm-md-row">
 			<th scope="row">
 				<span class="gtm-md-domain"><?php echo esc_html( $host ); ?></span>
-				<span class="gtm-md-note">
-					<?php
-					/* translators: %s: the multilingual plugin the domain comes from, such as WPML. */
-					echo esc_html( sprintf( __( 'From %s', 'gtm-server-side' ), self::source_label( $row['source'] ) ) );
-					?>
-				</span>
-				<span class="gtm-md-status js-gtm-md-status" data-filled="<?php echo esc_attr( $status_own ); ?>" data-empty="<?php echo esc_attr( $status_empty ); ?>">
-					<?php echo esc_html( GTM_Server_Side_Domain_Rows::is_filled( $row ) ? $status_own : $status_empty ); ?>
-				</span>
 			</th>
 			<td>
 				<input
