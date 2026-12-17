@@ -659,12 +659,23 @@ MULTI_DOMAIN_SOURCE=polylang npm run test:e2e:multi-domain
   as its details, which tags it `@multi-domain`. `npm run test:e2e` leaves it
   out, and `npm run test:e2e:multi-domain` runs only those, with one worker.
   The preflight runs first on a matrix site too.
+  One that saves the settings in wp-admin passes `MULTI_DOMAIN_EXCLUSIVE`
+  instead, which carries both `MULTI_DOMAIN`'s tag and `EXCLUSIVE`:
+  `adminSettingsPage` saves only in an exclusive test.
 - **Settings go through the database.** The `storeOptions()` cookie is set
   for `localhost` only, so the browser doesn't send it to `fr.localhost`. A
   multi-domain test writes its settings to the database, and the `siteState`
   fixture saves the site before it and puts it back after, as for an
   exclusive test (`mu-plugins/site-state.php`). The matrix job runs one
   worker, so no other test sees them.
+- **A test of what the General tab saves** for the domains table posts the
+  form straight to the server with `adminSettingsPage.submitGeneralTab()`,
+  which skips the tab's own script, so it checks what the server accepts.
+  `adminSettingsPage` saves only in an exclusive test, so it passes
+  `MULTI_DOMAIN_EXCLUSIVE`, both tags at once. A domain row's fields come from
+  `domainRowFields( host, … )`; the stored rows are read with
+  `storedArrayOption( 'gtm_server_side_domains' )` and the notices with
+  `settingErrors()`.
 - **A host is a `goto()` option**: `storefrontPage.goto( '/', { host:
   MATRIX_HOSTS.fr } )` opens the page on that host of the store's port.
 - **`MULTI_DOMAIN_SOURCE`** names the site's plugin (`polylang`,

@@ -36,6 +36,9 @@ export class AdminSettingsPage {
 		this.requireExclusive();
 		await this.page.evaluate( () => {
 			( window as SamePageMarker ).gtmE2eSamePage = true;
+			// Leaving a field shows its message, which moves the button: a click
+			// that blurred it on the way down would be released elsewhere.
+			( document.activeElement as HTMLElement | null )?.blur();
 		} );
 		await this.saveButton.click();
 		return ! ( await this.page.evaluate( () => ( window as SamePageMarker ).gtmE2eSamePage === true ) );
@@ -64,6 +67,47 @@ export class AdminSettingsPage {
 	 */
 	async isValid( field: Locator ): Promise< boolean > {
 		return field.evaluate( ( element ) => ( window as unknown as { jQuery: JQueryValid } ).jQuery( element ).valid() );
+	}
+
+	/**
+	 * Saves the General tab with `changes` applied to its form, straight to
+	 * the server: a field set to a string is posted with that value (added if
+	 * the form has no such field), one set to null is left out, as an
+	 * unticked checkbox is. The tab's own script is skipped, so this tests
+	 * what the server accepts. Waits for the page the save reloads into, which
+	 * shows its notices (settingsError()).
+	 */
+	async submitGeneralTab( changes: Record< string, string | null > ): Promise< void > {
+		this.requireExclusive();
+		await this.page.evaluate( ( fields ) => {
+			const form = document.querySelector< HTMLFormElement >( 'form[action="options.php"]' );
+			if ( ! form ) {
+				throw new Error( 'No settings form on the page.' );
+			}
+			for ( const [ name, value ] of Object.entries( fields ) ) {
+				form.querySelectorAll( `[name="${ CSS.escape( name ) }"]` ).forEach( ( field ) => field.remove() );
+				if ( value !== null ) {
+					const input = document.createElement( 'input' );
+					input.type = 'hidden';
+					input.name = name;
+					input.value = value;
+					form.append( input );
+				}
+			}
+			HTMLFormElement.prototype.submit.call( form );
+		}, changes );
+		// A second save waits for its own page too: wp-admin drops settings-updated from the URL as each page loads.
+		await this.page.waitForURL( /[?&]settings-updated=true/ );
+	}
+
+	/**
+	 * The error notices WordPress shows after a save for `setting`, as their
+	 * text, in order.
+	 */
+	async settingErrors( setting: string ): Promise< string[] > {
+		// WordPress renders a notice's setting only in its id, `setting-error-<code>`; the codes start with the setting.
+		const notices = this.page.locator( `.notice-error[id^="setting-error-${ setting }"]` );
+		return ( await notices.allTextContents() ).map( ( text ) => text.replace( /\s*Dismiss this notice\.\s*$/, '' ).trim() );
 	}
 
 	private requireExclusive(): void {
@@ -176,6 +220,85 @@ export class AdminSettingsPage {
 			} );
 		}
 		return options;
+	}
+
+	/** General tab: the "Use multiple domains" switch's checkbox, under its switch. */
+	get multiDomainsCheckbox(): Locator {
+		return this.page.getByRole( 'checkbox', { name: 'Use multiple domains', exact: true } );
+	}
+
+	/** General tab: the title of the "Use multiple domains" card, with its label. */
+	get multiDomainsTitle(): Locator {
+		return this.page.getByText( /^\s*Use multiple domains\b/ );
+	}
+
+	/** General tab: the domains table "Use multiple domains" shows while it is on. */
+	get domainsTable(): Locator {
+		return this.page.getByRole( 'table', { name: 'Domains' } );
+	}
+
+	/**
+	 * General tab: the pill next to "Use multiple domains" that counts the
+	 * domains found in the multilingual plugin ("2 domains found in Polylang").
+	 */
+	get domainsFoundPill(): Locator {
+		return this.page.getByText( /\bfound in\b/ );
+	}
+
+	/** The domains table's column headers the admin sees, in order. */
+	get domainColumns(): Locator {
+		return this.domainsTable.getByRole( 'columnheader' );
+	}
+
+	/**
+	 * The domains table's row headers, one per domain in order: the domain's
+	 * name, then its badge, as the row shows them.
+	 */
+	get domainRowHeaders(): Locator {
+		return this.domainsTable.getByRole( 'rowheader' );
+	}
+
+	/**
+	 * The default domain's row's fields: the General tab's Web GTM ID, Server
+	 * GTM container URL, Stape container identifier and Cookie Keeper, which
+	 * move into that row while "Use multiple domains" is on.
+	 */
+	get defaultDomainRowFields(): Locator {
+		// eslint-disable-next-line playwright/no-raw-locators -- no accessible name (see above); the ids are the options the fields save.
+		return this.domainsTable.getByRole( 'row', { name: /\bDEFAULT\b/ } ).locator(
+			'#gtm_server_side_web_container_id, #gtm_server_side_web_container_url, #gtm_server_side_web_identifier, #gtm_server_side_cookie_keeper'
+		);
+	}
+
+	/** One listed domain's row of the domains table, by its host. */
+	domainRow( host: string ): Locator {
+		return this.domainsTable.getByRole( 'row' ).filter( { has: this.page.getByText( host, { exact: true } ) } );
+	}
+
+	/** A text field of a listed domain's row, by its column ("Web GTM ID"). */
+	domainField( host: string, column: 'Web GTM ID' | 'Server GTM container URL' | 'Stape container ID' ): Locator {
+		return this.domainRow( host ).getByRole( 'textbox', { name: `${ column } for ${ host }` } );
+	}
+
+	/** A listed domain's Cookie Keeper checkbox. */
+	domainCookieKeeper( host: string ): Locator {
+		return this.domainRow( host ).getByRole( 'checkbox', { name: `Cookie Keeper for ${ host }` } );
+	}
+
+	/** The validation messages a listed domain's row shows, in its column order. */
+	domainRowErrors( host: string ): Locator {
+		// eslint-disable-next-line playwright/no-raw-locators -- jQuery Validate's message is a label with no role, placed in the row by the admin script.
+		return this.domainRow( host ).locator( 'label.error:visible' );
+	}
+
+	/** General tab: turns "Use multiple domains" on or off; on shows the domains table. */
+	async setMultipleDomains( on: boolean ): Promise< void > {
+		if ( ( await this.multiDomainsCheckbox.isChecked() ) !== on ) {
+			// eslint-disable-next-line playwright/no-raw-locators -- the switch covering the checkbox is its label, which has no text to find it by.
+			await this.page.locator( 'label[for="gtm_server_side_multi_domain_enable"]' ).click();
+		}
+		await expect( this.multiDomainsCheckbox ).toBeChecked( { checked: on } );
+		await expect( this.domainsTable ).toBeVisible( { visible: on } );
 	}
 
 	/**

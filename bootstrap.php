@@ -86,6 +86,10 @@ define( 'GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE', 'gtm_server_side_same_origin
 define( 'GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH', 'gtm_server_side_same_origin_path' );
 define( 'GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY', 'gtm_server_side_same_origin_api_key' );
 
+define( 'GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE', 'gtm_server_side_multi_domain_enable' );
+define( 'GTM_SERVER_SIDE_FIELD_DOMAINS', 'gtm_server_side_domains' );
+define( 'GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS', 'gtm_server_side_domain_loaders' );
+
 // Tab: Data Layer — Advanced parameters.
 define( 'GTM_SERVER_SIDE_FIELD_ADV', 'gtm_server_side_adv' );
 

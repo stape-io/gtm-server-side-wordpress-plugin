@@ -117,6 +117,38 @@ jQuery( document ).ready(
 			'Container API key must be colon-separated, as copied from Stape container settings'
 		);
 
+		jQuery.validator.addMethod(
+			'domainFilledNeedsWebContainerId',
+			function( value, element ) {
+				return '' !== value.trim() || ! pluginGtmServerSide.isDomainRowFilled( jQuery( element ).closest( '.js-gtm-md-row' ) );
+			},
+			'A domain with its own setup needs a Web GTM ID.'
+		);
+		jQuery.validator.addMethod(
+			'domainWebIdentifierNeedsUrl',
+			function( value, element ) {
+				if ( '' === value.trim() ) {
+					return true;
+				}
+				return '' !== jQuery( element ).closest( '.js-gtm-md-row' ).find( '.js-gtm-md-web-container-url' ).val().trim();
+			},
+			'A Stape container ID needs this domain\'s own Server GTM container URL.'
+		);
+		jQuery.validator.addClassRules(
+			{
+				'js-gtm-md-web-container-id': {
+					domainFilledNeedsWebContainerId: true,
+					webContainerId: true,
+				},
+				'js-gtm-md-web-container-url': {
+					webContainerUrl: true,
+				},
+				'js-gtm-md-web-identifier': {
+					domainWebIdentifierNeedsUrl: true,
+				},
+			}
+		);
+
 		// Tab "General".
 		pluginGtmServerSide.changeContainerId();
 		pluginGtmServerSide.validateContainerIdByPlacementPlugin(); // tmp.
@@ -157,6 +189,28 @@ jQuery( document ).ready(
 				function( e ) {
 					e.preventDefault();
 					pluginGtmServerSide.testSameOrigin( false );
+				}
+			);
+		}
+
+		if ( jQuery( '#gtm_server_side_multi_domain_enable' ).length ) {
+			pluginGtmServerSide.initMultiDomain();
+			jQuery( '.js-gtm-md-row' ).each(
+				function() {
+					pluginGtmServerSide.updateDomainRow( jQuery( this ) );
+				}
+			);
+			jQuery( document ).on(
+				'input change',
+				'.js-gtm-md-field',
+				function() {
+					pluginGtmServerSide.updateDomainRow( jQuery( this ).closest( '.js-gtm-md-row' ) );
+				}
+			);
+			jQuery( '#gtm_server_side_multi_domain_enable' ).on(
+				'click',
+				function() {
+					pluginGtmServerSide.initMultiDomain();
 				}
 			);
 		}
@@ -547,13 +601,92 @@ const pluginGtmServerSide = {
 	},
 
 	/**
+	 * Follow a domain row's fields: its Cookie Keeper can be ticked only with
+	 * the row's own Server GTM container URL and Stape container ID.
+	 *
+	 * @param {jQuery} $row The row, `.js-gtm-md-row`.
+	 * @return {void}
+	 */
+	updateDomainRow: function( $row ) {
+		const hasUrl        = '' !== $row.find( '.js-gtm-md-web-container-url' ).val().trim();
+		const hasIdentifier = '' !== $row.find( '.js-gtm-md-web-identifier' ).val().trim();
+		const $cookieKeeper = $row.find( '.js-gtm-md-cookie-keeper' );
+
+		if ( hasUrl && hasIdentifier ) {
+			$cookieKeeper.prop( 'disabled', false );
+		} else {
+			$cookieKeeper.prop( 'checked', false ).prop( 'disabled', true );
+		}
+	},
+
+	/**
+	 * Whether a domain row has its own setup: any of its fields is filled.
+	 *
+	 * @param {jQuery} $row The row, `.js-gtm-md-row`.
+	 * @return {boolean}
+	 */
+	isDomainRowFilled: function( $row ) {
+		let isFilled = false;
+		$row.find( '.js-gtm-md-field' ).each(
+			function() {
+				const $field = jQuery( this );
+				if ( $field.is( ':checkbox' ) ? $field.is( ':checked' ) : '' !== $field.val().trim() ) {
+					isFilled = true;
+				}
+			}
+		);
+		return isFilled;
+	},
+
+	/**
+	 * Move the default setup's four fields into the DEFAULT row of the domains
+	 * table while "Use multiple domains" is on, and back into the form while
+	 * it is off, each with its validation message. The fields keep their
+	 * names, so the form posts them as today.
+	 *
+	 * @return {void}
+	 */
+	initMultiDomain: function() {
+		const isOn = jQuery( '#gtm_server_side_multi_domain_enable' ).is( ':checked' );
+
+		jQuery( '.js-gtm-md-default-slot' ).each(
+			function() {
+				const $slot  = jQuery( this );
+				const field  = $slot.data( 'field' );
+				const $field = jQuery( '#' + field );
+				if ( ! $field.length ) {
+					return;
+				}
+
+				let $origin = jQuery( '.js-gtm-md-origin[data-field="' + field + '"]' );
+				if ( ! $origin.length ) {
+					$origin = jQuery( '<span class="js-gtm-md-origin" hidden></span>' ).attr( 'data-field', field );
+					$field.before( $origin );
+				}
+
+				const $error = jQuery( 'label.error[for="' + field + '"]' );
+				if ( isOn ) {
+					$slot.append( $field );
+					if ( $slot.data( 'placeholder' ) ) {
+						$field.attr( 'placeholder', $slot.data( 'placeholder' ) );
+					}
+				} else {
+					$origin.after( $field );
+					$field.removeAttr( 'placeholder' );
+				}
+				$field.after( $error );
+			}
+		);
+	},
+
+	/**
 	 * Position the Web GTM ID field for the current same-origin state.
 	 *
 	 * @return {void}
 	 */
 	initSameOrigin: function() {
 		const isSameOrigin = jQuery( '#gtm_server_side_same_origin_enable' ).is( ':checked' );
-		const $webIdRow    = jQuery( '#gtm_server_side_web_container_id' ).closest( 'tr' );
+		const $webIdRow    = jQuery( '.js-gtm-server-side-web-container-id-row' );
 
 		if ( $webIdRow.length ) {
 			if ( isSameOrigin ) {

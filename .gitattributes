@@ -6,6 +6,7 @@
 /node_modules export-ignore
 /patches export-ignore
 /bin export-ignore
+/docs export-ignore
 /tests export-ignore
 
 # Files

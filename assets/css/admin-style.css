@@ -313,6 +313,77 @@
 	display: none;
 }
 
+/* ── Use multiple domains card ─────────────────────────────────────────── */
+.gtm-md-pill {
+	padding: 2px 10px;
+	font-size: 12px;
+	color: #2271b1;
+	background: #fff;
+	border: 1px solid #c5d9ed;
+	border-radius: 999px;
+}
+
+.gtm-md-domains {
+	display: none;
+	margin: 0 0 8px;
+}
+
+#gtm-server-side-admin-settings:has( #gtm_server_side_multi_domain_enable:checked ) .gtm-md-domains {
+	display: block;
+}
+
+#gtm-server-side-admin-settings:has( #gtm_server_side_multi_domain_enable:checked ) .js-gtm-server-side-per-domain-field {
+	display: none;
+}
+
+#gtm-server-side-admin-settings:has( #gtm_server_side_same_origin_enable:checked ) .gtm-md-col-direct {
+	display: none;
+}
+
+.gtm-md-table {
+	margin-bottom: 8px;
+}
+
+.gtm-md-table th[scope="row"] {
+	width: 220px;
+}
+
+.gtm-md-table input[type="text"] {
+	width: 100%;
+}
+
+.gtm-md-domain {
+	font-weight: 600;
+}
+
+.gtm-md-badge {
+	display: inline-block;
+	margin-left: 6px;
+	padding: 2px 6px;
+	font-size: 10px;
+	font-weight: 700;
+	line-height: 1;
+	letter-spacing: .04em;
+	color: #fff;
+	background: #2271b1;
+	border-radius: 3px;
+	vertical-align: middle;
+}
+
+.gtm-md-info {
+	font-size: 16px;
+	color: #787c82;
+	vertical-align: middle;
+	cursor: help;
+}
+
+.gtm-md-table label.error,
+.gtm-md-row-error {
+	display: block;
+	margin: 4px 0 0;
+	padding-left: 0;
+}
+
 /* ── Advanced parameters postbox ───────────────────────────────────────── */
 
 #gtm-adv-params {
