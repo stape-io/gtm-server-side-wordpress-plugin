@@ -78,6 +78,17 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
+	 * The main domain: the host of the site's stored Site Address. Stored, not
+	 * home_url(): multilingual plugins filter home_url() to the language of the
+	 * request.
+	 *
+	 * @return string A normalised host.
+	 */
+	public static function main_domain() {
+		return self::normalise_host( (string) get_option( 'home' ) );
+	}
+
+	/**
 	 * Whether a row has any field set, making it its own setup.
 	 *
 	 * @param array<string, string> $row A row of listed().
@@ -252,15 +263,13 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
-	 * Whether `$host` is the host of the site's stored Site Address, with or
-	 * without `www.`. Stored, not home_url(): multilingual plugins filter
-	 * home_url() to the language of the request.
+	 * Whether `$host` is the main domain, with or without `www.`.
 	 *
 	 * @param string $host A normalised host.
 	 * @return bool
 	 */
 	private static function is_main_domain( $host ) {
-		return self::without_www( $host ) === self::without_www( self::normalise_host( (string) get_option( 'home' ) ) );
+		return self::without_www( $host ) === self::without_www( self::main_domain() );
 	}
 
 	/**

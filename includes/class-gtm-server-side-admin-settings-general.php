@@ -529,7 +529,7 @@ class GTM_Server_Side_Admin_Settings_General {
 					<tbody>
 						<tr class="gtm-md-row-default">
 							<th scope="row">
-								<span class="gtm-md-domain"><?php echo esc_html( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ); ?></span>
+								<span class="gtm-md-domain"><?php echo esc_html( GTM_Server_Side_Domain_Rows::main_domain() ); ?></span>
 								<span class="gtm-md-badge"><?php esc_html_e( 'DEFAULT', 'gtm-server-side' ); ?></span>
 							</th>
 							<td class="js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID ); ?>" data-placeholder="GTM-XXXXXXX"></td>

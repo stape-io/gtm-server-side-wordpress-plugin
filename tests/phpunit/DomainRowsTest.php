@@ -47,4 +47,33 @@ class DomainRowsTest extends WP_UnitTestCase {
 		$this->assertSame( $expected, GTM_Server_Side_Domain_Rows::listed() );
 		$this->assertSame( $expected, GTM_Server_Side_Domain_Rows::sanitize( null ) );
 	}
+
+	/**
+	 * The DEFAULT row names the stored Site Address, as the list does when it
+	 * leaves the main domain out, even while a plugin filters home_url() to a
+	 * language's domain.
+	 */
+	public function test_the_default_row_names_the_stored_site_address(): void {
+		// wp-env pins the Site Address in WP_HOME, which WordPress applies on this filter at priority 10.
+		add_filter(
+			'option_home',
+			static function () {
+				return 'https://example.com';
+			},
+			20
+		);
+		add_filter(
+			'home_url',
+			static function () {
+				return 'https://fr.example.com';
+			}
+		);
+
+		ob_start();
+		GTM_Server_Side_Admin_Settings_General::render_multi_domain_card();
+		$card = ob_get_clean();
+
+		$this->assertStringContainsString( '<span class="gtm-md-domain">example.com</span>', $card );
+		$this->assertStringNotContainsString( 'fr.example.com', $card );
+	}
 }
