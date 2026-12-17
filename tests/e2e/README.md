@@ -61,6 +61,19 @@ When it fails, either fix the regression or bump the pins in both configs, and
 in the matrix sites' configs (see Matrix sites), which the nightly run doesn't
 cover.
 
+WP-CLI is pinned too, to 3.0.1. wp-env has no setting for it and always builds
+on the newest `wordpress:cli` image, so `patches/` holds a patch of wp-env with
+the version, which `npm ci` applies (`patch-package`). The same patch gives
+WP-CLI 512M: since 3.0 it keeps PHP's default limit of 128M, which WooCommerce
+nearly fills. The nightly run uses the pinned WP-CLI as well, so a new one is
+only tried by bumping it:
+
+- change the version in `node_modules/@wordpress/env/lib/runtime/docker/docker-config.js`
+  and run `npx patch-package @wordpress/env`. Run it after upgrading
+  `@wordpress/env` too, since the patch is for one version of it;
+- wp-env doesn't rebuild a site for a change in its patch, so run
+  `npm run env:e2e:destroy && npm run env:e2e:start`.
+
 To try the latest releases locally, create `.wp-env.e2e.override.json` with
 the same content that workflow writes, then `npm run env:e2e:start -- --update`.
 
@@ -485,10 +498,8 @@ plugin's requests to Stape, recording what it sends - is a test plugin in
   to `gtm_server_side_e2e_page_cache_purges`, WP Rocket's with the URLs it
   purges. The switch is site-wide, so only a test whose `siteState` puts it
   back turns it on (`MULTI_DOMAIN_EXCLUSIVE`, with `writeStoredOptions()`).
-- **Three test plugins are always on**, since what they guard against needs
-  no test's cookie. `wp-cli-memory.php` gives WP-CLI 256M: WooCommerce
-  alone takes most of the cli container's 128M, and a matrix site's
-  multilingual plugin takes the rest. `block-stape-api.php` answers every request to the Stape
+- **Two test plugins are always on**, since what they guard against needs
+  no test's cookie. `block-stape-api.php` answers every request to the Stape
   API with an error: saving the General tab in wp-admin, and the loader cron,
   which runs with no cookie, would otherwise send the placeholder identifiers
   to it. `site-state.php` only answers its own REST route, for the
