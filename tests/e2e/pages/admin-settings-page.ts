@@ -93,6 +93,7 @@ export class AdminSettingsPage {
 			}
 			HTMLFormElement.prototype.submit.call( form );
 		}, changes );
+		// A second save waits for its own page too: wp-admin drops settings-updated from the URL as each page loads.
 		await this.page.waitForURL( /[?&]settings-updated=true/ );
 	}
 
