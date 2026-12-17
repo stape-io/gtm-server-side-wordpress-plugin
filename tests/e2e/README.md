@@ -491,10 +491,8 @@ plugin's requests to Stape, recording what it sends - is a test plugin in
   nothing leaves the machine. A request sent with no test's cookie (cron, a
   `requestUtils` REST call) isn't recorded: what a case does as the store
   admin goes through the test's own browser, after `loginAsAdmin()`.
-- **Three test plugins are always on**, since what they guard against needs
-  no test's cookie. `wp-cli-memory.php` gives WP-CLI 256M: WooCommerce
-  alone takes most of the cli container's 128M, and a matrix site's
-  multilingual plugin takes the rest. `block-stape-api.php` answers every request to the Stape
+- **Two test plugins are always on**, since what they guard against needs
+  no test's cookie. `block-stape-api.php` answers every request to the Stape
   API with an error: saving the General tab in wp-admin, and the loader cron,
   which runs with no cookie, would otherwise send the placeholder identifiers
   to it. `site-state.php` only answers its own REST route, for the
