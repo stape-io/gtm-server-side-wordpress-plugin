@@ -10,9 +10,6 @@ import { EXCLUSIVE } from './exclusive';
  */
 export const MULTI_DOMAIN = { tag: '@multi-domain' } as const;
 
-/** A multi-domain test that is also exclusive (EXCLUSIVE, ./exclusive.ts). */
-export const MULTI_DOMAIN_EXCLUSIVE = { tag: [ MULTI_DOMAIN.tag, EXCLUSIVE.tag ], lock: EXCLUSIVE.lock };
-
 /**
  * The hosts a matrix site answers on, besides `localhost`, its main domain.
  * Chromium resolves every `*.localhost` name to the loopback address, so none
@@ -48,4 +45,35 @@ export function domainRowFields( host: string, fields: Partial< Record< DomainRo
  */
 export function emptyDomainRow(): Record< 'source' | DomainRowField, string | undefined > {
 	return { source: process.env.MULTI_DOMAIN_SOURCE, web_container_id: '', web_container_url: '', web_identifier: '', cookie_keeper: '' };
+}
+
+/**
+ * The details of a multi-domain test that saves the settings in wp-admin: a
+ * multi-domain test (above) that is also exclusive (EXCLUSIVE, ./exclusive.ts),
+ * since AdminSettingsPage saves only in a test that carries EXCLUSIVE's tag.
+ */
+export const MULTI_DOMAIN_EXCLUSIVE: { tag: string[]; lock: typeof EXCLUSIVE.lock } = {
+	tag: [ MULTI_DOMAIN.tag, EXCLUSIVE.tag ],
+	lock: EXCLUSIVE.lock,
+};
+
+/** What the settings page calls each multilingual plugin a matrix site can run. */
+const SOURCE_LABELS = {
+	polylang: 'Polylang',
+	translatepress: 'TranslatePress',
+	wpml: 'WPML',
+} as const;
+
+/**
+ * The name the settings page gives the matrix site's multilingual plugin
+ * ("Polylang"), from `MULTI_DOMAIN_SOURCE`, which CI sets per matrix entry.
+ */
+export function multiDomainSourceLabel(): string {
+	const source = process.env.MULTI_DOMAIN_SOURCE;
+	if ( ! source || ! ( source in SOURCE_LABELS ) ) {
+		throw new Error(
+			`Set MULTI_DOMAIN_SOURCE to the matrix site's plugin (${ Object.keys( SOURCE_LABELS ).join( ', ' ) }); got "${ source ?? '' }".`
+		);
+	}
+	return SOURCE_LABELS[ source as keyof typeof SOURCE_LABELS ];
 }

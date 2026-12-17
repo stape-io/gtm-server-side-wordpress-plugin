@@ -659,6 +659,9 @@ MULTI_DOMAIN_SOURCE=polylang npm run test:e2e:multi-domain
   as its details, which tags it `@multi-domain`. `npm run test:e2e` leaves it
   out, and `npm run test:e2e:multi-domain` runs only those, with one worker.
   The preflight runs first on a matrix site too.
+  One that saves the settings in wp-admin passes `MULTI_DOMAIN_EXCLUSIVE`
+  instead, which carries both `MULTI_DOMAIN`'s tag and `EXCLUSIVE`:
+  `adminSettingsPage` saves only in an exclusive test.
 - **Settings go through the database.** The `storeOptions()` cookie is set
   for `localhost` only, so the browser doesn't send it to `fr.localhost`. A
   multi-domain test writes its settings to the database, and the `siteState`

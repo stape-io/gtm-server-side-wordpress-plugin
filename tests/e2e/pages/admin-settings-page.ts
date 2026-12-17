@@ -36,6 +36,9 @@ export class AdminSettingsPage {
 		this.requireExclusive();
 		await this.page.evaluate( () => {
 			( window as SamePageMarker ).gtmE2eSamePage = true;
+			// Leaving a field shows its message, which moves the button: a click
+			// that blurred it on the way down would be released elsewhere.
+			( document.activeElement as HTMLElement | null )?.blur();
 		} );
 		await this.saveButton.click();
 		return ! ( await this.page.evaluate( () => ( window as SamePageMarker ).gtmE2eSamePage === true ) );
@@ -217,6 +220,81 @@ export class AdminSettingsPage {
 			} );
 		}
 		return options;
+	}
+
+	/** General tab: the "Use multiple domains" switch's checkbox, under its switch. */
+	get multiDomainsCheckbox(): Locator {
+		// eslint-disable-next-line playwright/no-raw-locators -- no accessible name (see above); the id is the option the field saves.
+		return this.page.locator( '#gtm_server_side_multi_domain_enable' );
+	}
+
+	/** General tab: the domains table "Use multiple domains" shows while it is on. */
+	get domainsTable(): Locator {
+		return this.page.getByRole( 'table', { name: 'Domains' } );
+	}
+
+	/**
+	 * General tab: the pill next to "Use multiple domains" that counts the
+	 * domains found in the multilingual plugin ("2 domains found in Polylang").
+	 */
+	get domainsFoundPill(): Locator {
+		return this.page.getByText( /\bfound in\b/ );
+	}
+
+	/** The domains table's column headers the admin sees, in order. */
+	get domainColumns(): Locator {
+		return this.domainsTable.getByRole( 'columnheader' );
+	}
+
+	/**
+	 * The domains table's row headers, one per domain in order: the domain's
+	 * name, then its badge, source and status, as the row shows them.
+	 */
+	get domainRowHeaders(): Locator {
+		return this.domainsTable.getByRole( 'rowheader' );
+	}
+
+	/**
+	 * The default domain's row's fields: the General tab's Web GTM ID, Server
+	 * GTM container URL, Stape container identifier and Cookie Keeper, which
+	 * move into that row while "Use multiple domains" is on.
+	 */
+	get defaultDomainRowFields(): Locator {
+		// eslint-disable-next-line playwright/no-raw-locators -- no accessible name (see above); the ids are the options the fields save.
+		return this.domainsTable.getByRole( 'row', { name: /\bDEFAULT\b/ } ).locator(
+			'#gtm_server_side_web_container_id, #gtm_server_side_web_container_url, #gtm_server_side_web_identifier, #gtm_server_side_cookie_keeper'
+		);
+	}
+
+	/** One listed domain's row of the domains table, by its host. */
+	domainRow( host: string ): Locator {
+		return this.domainsTable.getByRole( 'row' ).filter( { has: this.page.getByText( host, { exact: true } ) } );
+	}
+
+	/** A text field of a listed domain's row, by its column ("Web GTM ID"). */
+	domainField( host: string, column: 'Web GTM ID' | 'Server GTM container URL' | 'Stape container ID' ): Locator {
+		return this.domainRow( host ).getByRole( 'textbox', { name: `${ column } for ${ host }` } );
+	}
+
+	/** A listed domain's Cookie Keeper checkbox. */
+	domainCookieKeeper( host: string ): Locator {
+		return this.domainRow( host ).getByRole( 'checkbox', { name: `Cookie Keeper for ${ host }` } );
+	}
+
+	/** The validation messages a listed domain's row shows, in its column order. */
+	domainRowErrors( host: string ): Locator {
+		// eslint-disable-next-line playwright/no-raw-locators -- jQuery Validate's message is a label with no role, placed in the row by the admin script.
+		return this.domainRow( host ).locator( 'label.error:visible' );
+	}
+
+	/** General tab: turns "Use multiple domains" on or off; on shows the domains table. */
+	async setMultipleDomains( on: boolean ): Promise< void > {
+		if ( ( await this.multiDomainsCheckbox.isChecked() ) !== on ) {
+			// eslint-disable-next-line playwright/no-raw-locators -- the switch has no text or accessible name; it is the label of the field above.
+			await this.page.locator( 'label[for="gtm_server_side_multi_domain_enable"]' ).click();
+		}
+		await expect( this.multiDomainsCheckbox ).toBeChecked( { checked: on } );
+		await expect( this.domainsTable ).toBeVisible( { visible: on } );
 	}
 
 	/**
