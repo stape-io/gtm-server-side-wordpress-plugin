@@ -224,8 +224,7 @@ export class AdminSettingsPage {
 
 	/** General tab: the "Use multiple domains" switch's checkbox, under its switch. */
 	get multiDomainsCheckbox(): Locator {
-		// eslint-disable-next-line playwright/no-raw-locators -- no accessible name (see above); the id is the option the field saves.
-		return this.page.locator( '#gtm_server_side_multi_domain_enable' );
+		return this.page.getByRole( 'checkbox', { name: 'Use multiple domains', exact: true } );
 	}
 
 	/** General tab: the title of the "Use multiple domains" card, with its label. */
@@ -295,7 +294,7 @@ export class AdminSettingsPage {
 	/** General tab: turns "Use multiple domains" on or off; on shows the domains table. */
 	async setMultipleDomains( on: boolean ): Promise< void > {
 		if ( ( await this.multiDomainsCheckbox.isChecked() ) !== on ) {
-			// eslint-disable-next-line playwright/no-raw-locators -- the switch has no text or accessible name; it is the label of the field above.
+			// eslint-disable-next-line playwright/no-raw-locators -- the switch covering the checkbox is its label, which has no text to find it by.
 			await this.page.locator( 'label[for="gtm_server_side_multi_domain_enable"]' ).click();
 		}
 		await expect( this.multiDomainsCheckbox ).toBeChecked( { checked: on } );

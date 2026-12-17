@@ -498,6 +498,7 @@ class GTM_Server_Side_Admin_Settings_General {
 									class="gtm-so-input"
 									id="<?php echo esc_attr( $toggle_id ); ?>"
 									name="<?php echo esc_attr( $toggle_id ); ?>"
+									aria-label="<?php esc_attr_e( 'Use multiple domains', 'gtm-server-side' ); ?>"
 									<?php checked( GTM_Server_Side_Helpers::get_option( $toggle_id ), GTM_SERVER_SIDE_FIELD_VALUE_YES ); ?>
 									value="yes">
 								<label class="gtm-so-switch" for="<?php echo esc_attr( $toggle_id ); ?>"><span class="gtm-so-slider"></span></label>
