@@ -3,6 +3,7 @@
   "private": true,
   "description": "Build tooling for the plugin's inline browser scripts.",
   "scripts": {
+    "postinstall": "patch-package --error-on-fail",
     "build": "tsc -p tsconfig.build.json && esbuild .build/index.js --bundle --format=iife --target=es5 --minify --legal-comments=none --outfile=assets/js/service-worker-patch.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
@@ -41,6 +42,7 @@
     "esbuild": "^0.25.0",
     "eslint": "^10.12.0",
     "eslint-plugin-playwright": "^2.12.1",
+    "patch-package": "^8.0.1",
     "typescript": "^5.7.0",
     "typescript-eslint": "^8.71.1",
     "vitest": "^3.0.0"

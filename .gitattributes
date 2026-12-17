@@ -4,6 +4,7 @@
 /.github export-ignore
 /assets/src export-ignore
 /node_modules export-ignore
+/patches export-ignore
 /bin export-ignore
 /tests export-ignore
 
