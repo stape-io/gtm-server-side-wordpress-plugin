@@ -11,8 +11,10 @@ the recipe. Each journey runs with `scripts/journey.mjs` (see `../SKILL.md`).
 | Add to cart | [add-to-cart.md](add-to-cart.md) | `add_to_cart` |
 | Cart and checkout | [cart-and-checkout.md](cart-and-checkout.md) | `view_cart`, `remove_from_cart`, `begin_checkout` |
 | Purchase | [purchase.md](purchase.md) | `purchase` |
+| Multiple domains (Polylang matrix site) | [multi-domain.md](multi-domain.md) | the GTM container each domain loads, with `view_item` to `purchase` |
 
 Proven end to end at bf7c712: `atc-product-form` and `atc-link-redirect`.
+Proven on DEV-14654: `md-main` and `md-filled-row`.
 The other recipes are written from the e2e specs and page objects and have
 not been run yet; a first run that needs a different step fixes the file.
 

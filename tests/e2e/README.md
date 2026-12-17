@@ -667,7 +667,13 @@ MULTI_DOMAIN_SOURCE=polylang npm run test:e2e:multi-domain
   multi-domain test writes its settings to the database, and the `siteState`
   fixture saves the site before it and puts it back after, as for an
   exclusive test (`mu-plugins/site-state.php`). The matrix job runs one
-  worker, so no other test sees them.
+  worker, so no other test sees them. A test of what the pages print writes
+  the toggle, the domain rows and the default setup with
+  `writeStoredOptions( { … } )`, the case's `wp option update`: a string as
+  it is, an array serialized, no option hook run.
+- **Logged in on a language domain**: `localhost`'s cookies don't reach
+  `fr.localhost`, so `loginAsAdmin( { host: MATRIX_HOSTS.fr } )` logs the
+  browser in on that host.
 - **A test of what the General tab saves** for the domains table posts the
   form straight to the server with `adminSettingsPage.submitGeneralTab()`,
   which skips the tab's own script, so it checks what the server accepts.
@@ -676,11 +682,6 @@ MULTI_DOMAIN_SOURCE=polylang npm run test:e2e:multi-domain
   `domainRowFields( host, … )`; the stored rows are read with
   `storedArrayOption( 'gtm_server_side_domains' )` and the notices with
   `settingErrors()`.
-- **A stored state the form can't reach** (a domain row whose source plugin
-  no longer lists its host, or names a plugin that isn't active) is written
-  with `writeStoredArrayOption( 'gtm_server_side_domains', rows )`, raw, with
-  no save hook. Exclusive and multi-domain tests only, whose `siteState` puts
-  it back.
 - **A host is a `goto()` option**: `storefrontPage.goto( '/', { host:
   MATRIX_HOSTS.fr } )` opens the page on that host of the store's port.
 - **`MULTI_DOMAIN_SOURCE`** names the site's plugin (`polylang`,

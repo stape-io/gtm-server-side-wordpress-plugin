@@ -17,12 +17,20 @@ class GTM_Server_Side_Domain_Rows {
 	/** The fields of a row that the admin fills in. */
 	const FIELDS = array( 'web_container_id', 'web_container_url', 'web_identifier', 'cookie_keeper' );
 
+	/** The field the General tab posts as `yes` for a row the admin deleted. */
+	const DELETE_FIELD = 'delete';
+
+	const SOURCE_WPML = 'wpml';
+
 	const SOURCE_POLYLANG = 'polylang';
 
 	const SOURCE_TRANSLATEPRESS = 'translatepress';
 
 	/** How TranslatePress's Multiple Domains add-on marks a language's domain as in use. */
 	const TRANSLATEPRESS_DOMAIN_ENABLED = 'yes';
+
+	/** WPML's "A different domain per language" language URL format. */
+	const WPML_NEGOTIATION_DOMAINS = 2;
 
 	/** Polylang's "The language is set from different domains" mode. */
 	const POLYLANG_FORCE_LANG_DOMAINS = 3;
@@ -50,17 +58,41 @@ class GTM_Server_Side_Domain_Rows {
 				'sanitize_callback' => array( self::class, 'sanitize' ),
 			)
 		);
+		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_DOMAINS, array( self::class, 'forget_deleted_loaders' ), 10, 2 );
+	}
+
+	/**
+	 * Removes the loader of every row a save deleted, as the rows option's
+	 * update_option action. GTM_Server_Side_Domain_Resolver removes the row's
+	 * generated values on the same action.
+	 *
+	 * @param mixed $old_rows The rows before the save.
+	 * @param mixed $new_rows The rows after it.
+	 * @return void
+	 */
+	public static function forget_deleted_loaders( $old_rows, $new_rows ) {
+		$removed = array_diff_key( is_array( $old_rows ) ? $old_rows : array(), is_array( $new_rows ) ? $new_rows : array() );
+		$loaders = get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS );
+		if ( is_array( $loaders ) && array_intersect_key( $loaders, $removed ) ) {
+			update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, array_diff_key( $loaders, $removed ) );
+		}
 	}
 
 	/**
 	 * The rows of the domains table, by host: every stored row, plus every
 	 * domain the source plugin lists that has none yet, as an empty row. The
-	 * main domain is the DEFAULT row and is never among them.
+	 * main domain is the DEFAULT row and is never among them, even if it got a
+	 * row before it became the Site Address.
 	 *
 	 * @return array<string, array<string, string>>
 	 */
 	public static function listed() {
-		$rows = self::stored();
+		$rows = array();
+		foreach ( self::stored() as $host => $row ) {
+			if ( ! self::is_main_domain( (string) $host ) ) {
+				$rows[ $host ] = $row;
+			}
+		}
 		foreach ( self::source_domains() as $host => $source ) {
 			if ( ! isset( $rows[ $host ] ) ) {
 				$rows[ $host ] = self::empty_row( $source );
@@ -69,6 +101,43 @@ class GTM_Server_Side_Domain_Rows {
 		ksort( $rows );
 
 		return $rows;
+	}
+
+	/**
+	 * Whether `$host` has a stored row that no source lists any more: the
+	 * domain was removed there, or its source plugin left its
+	 * domain-per-language mode or was deactivated. Only such a row can be
+	 * deleted, so a domain another source now lists stays. The main domain is
+	 * the DEFAULT row, so it never counts as left.
+	 *
+	 * @param string $host A host, as listed() keys it.
+	 * @return bool
+	 */
+	public static function has_left_source( $host ) {
+		return isset( self::stored()[ $host ] ) && ! self::is_main_domain( $host ) && ! isset( self::source_domains()[ $host ] );
+	}
+
+	/**
+	 * The part of a per-domain transient's name that stands for `$host`:
+	 * the first 12 hex characters of its md5, so that a long host keeps the
+	 * name within WordPress's limit.
+	 *
+	 * @param string $host A normalised host.
+	 * @return string
+	 */
+	public static function host_key( $host ) {
+		return substr( md5( $host ), 0, 12 );
+	}
+
+	/**
+	 * The main domain: the host of the site's stored Site Address. Stored, not
+	 * home_url(): multilingual plugins filter home_url() to the language of the
+	 * request.
+	 *
+	 * @return string A normalised host.
+	 */
+	public static function main_domain() {
+		return self::normalise_host( (string) get_option( 'home' ) );
 	}
 
 	/**
@@ -84,23 +153,6 @@ class GTM_Server_Side_Domain_Rows {
 			}
 		}
 		return false;
-	}
-
-	/**
-	 * Whether the stored row of `$host` has left its source: no source plugin
-	 * lists the host any more (removed, plugin in another mode, or not
-	 * active). A host another source now lists has not left. Computed on
-	 * every call, never stored. False for a host with no stored row.
-	 *
-	 * @param string $host A host, as listed() keys it.
-	 * @return bool
-	 */
-	public static function has_left_source( $host ) {
-		$stored = self::stored();
-		if ( ! isset( $stored[ $host ] ) ) {
-			return false;
-		}
-		return ! isset( self::source_domains()[ $host ] );
 	}
 
 	/**
@@ -125,12 +177,11 @@ class GTM_Server_Side_Domain_Rows {
 	 *
 	 * The result is listed(), with the posted fields of each listed host
 	 * that passes validation. A refused row keeps what it had and adds a
-	 * settings error. A row posted with `delete` set to yes is removed when it
-	 * has left its source, and keeps what it had otherwise. A host nobody
-	 * lists is dropped, and a form that posts
-	 * no rows keeps the stored ones. A site that has no rows and keeps the
-	 * toggle off stores nothing: false, which update_option() sees as the
-	 * missing option's value.
+	 * settings error. A row posted with `delete` set to `yes` is removed if
+	 * it has left its source, and keeps what it had if not. A host nobody
+	 * lists is dropped, and a form that posts no rows keeps the stored ones.
+	 * A site that has no rows and keeps the toggle off stores nothing: false,
+	 * which update_option() sees as the missing option's value.
 	 *
 	 * @param mixed $posted What the form posted, host => fields.
 	 * @return array<string, array<string, string>>|false
@@ -143,7 +194,7 @@ class GTM_Server_Side_Domain_Rows {
 			if ( ! isset( $rows[ $host ] ) || ! is_array( $fields ) ) {
 				continue;
 			}
-			if ( GTM_SERVER_SIDE_FIELD_VALUE_YES === ( $fields['delete'] ?? '' ) ) {
+			if ( GTM_SERVER_SIDE_FIELD_VALUE_YES === ( $fields[ self::DELETE_FIELD ] ?? '' ) ) {
 				if ( self::has_left_source( $host ) ) {
 					unset( $rows[ $host ] );
 				}
@@ -215,6 +266,7 @@ class GTM_Server_Side_Domain_Rows {
 	 */
 	private static function source_domains() {
 		$by_source = array(
+			self::SOURCE_WPML           => self::wpml_domains(),
 			self::SOURCE_POLYLANG       => self::polylang_domains(),
 			self::SOURCE_TRANSLATEPRESS => self::translatepress_domains(),
 		);
@@ -227,6 +279,30 @@ class GTM_Server_Side_Domain_Rows {
 			}
 		}
 		return $domains;
+	}
+
+	/**
+	 * WPML's language domains, while it is active and gives each language
+	 * its own domain. Read through WPML's documented `wpml_setting` filter,
+	 * which returns the default while WPML is inactive. WPML keeps the
+	 * domains of languages it no longer has active, so only active ones
+	 * count, hidden ones included: the `wpml_active_languages` filter is the
+	 * language switcher's and leaves hidden languages out.
+	 *
+	 * @return string[] Hosts, normalised.
+	 */
+	private static function wpml_domains() {
+		if ( self::WPML_NEGOTIATION_DOMAINS !== (int) apply_filters( 'wpml_setting', 0, 'language_negotiation_type' ) ) {
+			return array();
+		}
+		$domains   = apply_filters( 'wpml_setting', array(), 'language_domains' );
+		$sitepress = $GLOBALS['sitepress'] ?? null;
+		$active    = is_object( $sitepress ) && method_exists( $sitepress, 'get_active_languages' ) ? $sitepress->get_active_languages() : null;
+		if ( ! is_array( $domains ) || ! is_array( $active ) ) {
+			return array();
+		}
+		$domains = array_intersect_key( $domains, $active );
+		return array_map( array( self::class, 'normalise_host' ), array_map( 'strval', array_values( $domains ) ) );
 	}
 
 	/**
@@ -271,15 +347,13 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
-	 * Whether `$host` is the host of the site's stored Site Address, with or
-	 * without `www.`. Stored, not home_url(): multilingual plugins filter
-	 * home_url() to the language of the request.
+	 * Whether `$host` is the main domain, with or without `www.`.
 	 *
 	 * @param string $host A normalised host.
 	 * @return bool
 	 */
-	private static function is_main_domain( $host ) {
-		return self::without_www( $host ) === self::without_www( self::normalise_host( (string) get_option( 'home' ) ) );
+	public static function is_main_domain( $host ) {
+		return self::without_www( $host ) === self::without_www( self::main_domain() );
 	}
 
 	/**

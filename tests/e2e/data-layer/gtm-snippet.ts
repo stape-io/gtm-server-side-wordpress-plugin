@@ -9,6 +9,9 @@ export const SGTM_URL = 'https://sgtm.example.test';
 /** Where the plugin's GTM block starts. */
 export const GTM_START = '<!-- Google Tag Manager -->';
 
+/** The plugin's whole GTM block, from GTM_START to its end marker. */
+export const GTM_BLOCK = /<!-- Google Tag Manager -->[\s\S]*?<!-- End Google Tag Manager -->/;
+
 /** `id=GTM-TESTID`, base64-encoded and URL-encoded, as the cases give it. */
 export const ENCODED_TESTID = 'aWQ9R1RNLVRFU1RJRA%3D%3D';
 

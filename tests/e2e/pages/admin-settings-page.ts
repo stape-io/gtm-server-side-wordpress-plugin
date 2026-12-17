@@ -96,6 +96,7 @@ export class AdminSettingsPage {
 			}
 			HTMLFormElement.prototype.submit.call( form );
 		}, changes );
+		// A second save waits for its own page too: wp-admin drops settings-updated from the URL as each page loads.
 		await this.page.waitForURL( /[?&]settings-updated=true/ );
 	}
 
@@ -223,8 +224,12 @@ export class AdminSettingsPage {
 
 	/** General tab: the "Use multiple domains" switch's checkbox, under its switch. */
 	get multiDomainsCheckbox(): Locator {
-		// eslint-disable-next-line playwright/no-raw-locators -- no accessible name (see above); the id is the option the field saves.
-		return this.page.locator( '#gtm_server_side_multi_domain_enable' );
+		return this.page.getByRole( 'checkbox', { name: 'Use multiple domains', exact: true } );
+	}
+
+	/** General tab: the title of the "Use multiple domains" card, with its label. */
+	get multiDomainsTitle(): Locator {
+		return this.page.getByText( /^\s*Use multiple domains\b/ );
 	}
 
 	/** General tab: the domains table "Use multiple domains" shows while it is on. */
@@ -247,7 +252,7 @@ export class AdminSettingsPage {
 
 	/**
 	 * The domains table's row headers, one per domain in order: the domain's
-	 * name, then its badge, source and status, as the row shows them.
+	 * name, then its badge, as the row shows them.
 	 */
 	get domainRowHeaders(): Locator {
 		return this.domainsTable.getByRole( 'rowheader' );
@@ -296,7 +301,7 @@ export class AdminSettingsPage {
 		return this.domainRow( host ).getByRole( 'button', { name: `Delete ${ host }` } );
 	}
 
-	/** A listed domain's row header: its host, source, status and, once it left its source, Delete. */
+	/** A listed domain's row header: its host and, once it left its source plugin, "No longer in <plugin>" and Delete. */
 	domainRowHeader( host: string ): Locator {
 		return this.domainRow( host ).getByRole( 'rowheader' );
 	}
@@ -314,7 +319,7 @@ export class AdminSettingsPage {
 	/** General tab: turns "Use multiple domains" on or off; on shows the domains table. */
 	async setMultipleDomains( on: boolean ): Promise< void > {
 		if ( ( await this.multiDomainsCheckbox.isChecked() ) !== on ) {
-			// eslint-disable-next-line playwright/no-raw-locators -- the switch has no text or accessible name; it is the label of the field above.
+			// eslint-disable-next-line playwright/no-raw-locators -- the switch covering the checkbox is its label, which has no text to find it by.
 			await this.page.locator( 'label[for="gtm_server_side_multi_domain_enable"]' ).click();
 		}
 		await expect( this.multiDomainsCheckbox ).toBeChecked( { checked: on } );
