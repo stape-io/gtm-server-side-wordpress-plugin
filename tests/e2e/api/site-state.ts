@@ -61,6 +61,32 @@ export async function deleteStoredOption( requestUtils: RequestUtils, name: Plug
 	}
 }
 
+/** A value writeStoredOptions() can store: a string, or an array of them keyed by strings, nested. */
+export type OptionValue = string | { [ key: string ]: OptionValue };
+
+/**
+ * Stores the plugin's options as `wp option update` would, without running
+ * any option hook: a string as it is, an array serialized. A new option is
+ * autoloaded. Changes what every page reads, so for tests whose siteState
+ * puts it back only.
+ */
+export async function writeStoredOptions( requestUtils: RequestUtils, values: Partial< Record< PluginOptionName, OptionValue > > ): Promise< void > {
+	const { options, cron } = await readSiteState( requestUtils );
+	for ( const [ name, value ] of Object.entries( values ) as [ PluginOptionName, OptionValue ][] ) {
+		options[ name ] = [ typeof value === 'string' ? value : serialize( value ), options[ name ]?.[ 1 ] ?? 'on' ];
+	}
+	await restoreSiteState( requestUtils, { options, cron } );
+}
+
+function serialize( value: OptionValue ): string {
+	if ( typeof value === 'string' ) {
+		// Lengths in PHP's format count bytes.
+		return `s:${ Buffer.byteLength( value, 'utf8' ) }:"${ value }";`;
+	}
+	const entries = Object.entries( value );
+	return `a:${ entries.length }:{${ entries.map( ( [ key, item ] ) => serialize( key ) + serialize( item ) ).join( '' ) }}`;
+}
+
 /** The autoload flag of one of the plugin's options (`on`, `off`, `auto`, `yes`...), or undefined when there is no such row. */
 export async function readStoredOptionAutoload( requestUtils: RequestUtils, name: PluginOptionName ): Promise< string | undefined > {
 	return ( await readSiteState( requestUtils ) ).options[ name ]?.[ 1 ];

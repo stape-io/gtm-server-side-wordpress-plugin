@@ -268,7 +268,7 @@ class GTM_Server_Side_Domain_Rows {
 	 * @param string $host A normalised host.
 	 * @return bool
 	 */
-	private static function is_main_domain( $host ) {
+	public static function is_main_domain( $host ) {
 		return self::without_www( $host ) === self::without_www( self::main_domain() );
 	}
 

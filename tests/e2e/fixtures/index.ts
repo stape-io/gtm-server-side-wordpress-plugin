@@ -64,6 +64,8 @@ import {
 	readStoredOptionAutoload,
 	readStoredOptions,
 	restoreSiteState,
+	writeStoredOptions,
+	type OptionValue,
 	type PluginOptionName,
 	type StoredValue,
 } from '../api/site-state';
@@ -71,7 +73,7 @@ import { createCoupon, deleteCoupon, type CreatedCoupon } from '../api/coupons';
 import { createTaxRate, deleteTaxRate, type CreatedTaxRate, type TaxRateOptions } from '../api/taxes';
 import { STORE_OPTIONS_COOKIE, storeOptionsCookieValue, type StoreOptions } from './store-options';
 import { EXCLUSIVE } from './exclusive';
-import { MULTI_DOMAIN } from './multi-domain';
+import { MULTI_DOMAIN, type MatrixHost } from './multi-domain';
 
 /** Read by mu-plugins/record-php-errors.php; the PHP side names it GTM_SERVER_SIDE_E2E_PHP_ERRORS_COOKIE. */
 const PHP_ERRORS_COOKIE = 'gtm_e2e_php_errors';
@@ -347,9 +349,10 @@ type ShopFixtures = {
 	 * Logs this test's browser in as the admin, with the cookies requestUtils
 	 * already logged in with. The admin's WooCommerce session belongs to the
 	 * user, not the browser, so it is shared with any other browser logged in
-	 * as the admin.
+	 * as the admin. With `host`, the login holds on that host of a matrix
+	 * site instead, since `localhost`'s cookies don't reach it.
 	 */
-	loginAsAdmin: () => Promise< void >;
+	loginAsAdmin: ( options?: { host?: MatrixHost } ) => Promise< void >;
 	/** See Orders. */
 	orders: Orders;
 	/**
@@ -419,6 +422,14 @@ type ShopFixtures = {
 	 * tests only: it changes what every page reads, and siteState puts it back.
 	 */
 	deleteStoredOption: ( name: PluginOptionName ) => Promise< void >;
+	/**
+	 * A case's `wp option update` for the plugin's options, without option
+	 * hooks (see writeStoredOptions()). Multi-domain and exclusive tests only:
+	 * it changes what every page reads, and siteState puts it back. The way a
+	 * multi-domain test sets the toggle and the domain rows, since the
+	 * storeOptions() cookie doesn't reach a matrix site's other hosts.
+	 */
+	writeStoredOptions: ( values: Partial< Record< PluginOptionName, OptionValue > > ) => Promise< void >;
 	/**
 	 * Option: uncaught errors pageErrors lets through, set with `test.use()` for
 	 * a case that lists a known defect's error under "Not covered here". Only
@@ -540,6 +551,15 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 			await deleteStoredOption( requestUtils, name );
 		} );
 	},
+	writeStoredOptions: async ( { requestUtils }, use, testInfo ) => {
+		await use( async ( values ) => {
+			expect(
+				testInfo.tags.some( ( tag ) => tag === EXCLUSIVE.tag || tag === MULTI_DOMAIN.tag ),
+				'writeStoredOptions() in a test without MULTI_DOMAIN or EXCLUSIVE'
+			).toBe( true );
+			await writeStoredOptions( requestUtils, values );
+		} );
+	},
 	dataLayer: async ( { page }, use ) => {
 		await use( new DataLayer( page ) );
 	},
@@ -637,11 +657,12 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 		} );
 	},
 	loginAsAdmin: async ( { page, requestUtils }, use ) => {
-		await use( async () => {
+		await use( async ( { host } = {} ) => {
 			if ( ! requestUtils.storageState?.nonce ) {
 				await requestUtils.setupRest();
 			}
-			await page.context().addCookies( ( await requestUtils.request.storageState() ).cookies );
+			const cookies = ( await requestUtils.request.storageState() ).cookies;
+			await page.context().addCookies( host ? cookies.map( ( cookie ) => ( { ...cookie, domain: host } ) ) : cookies );
 		} );
 	},
 	orders: async ( { requestUtils }, use ) => {

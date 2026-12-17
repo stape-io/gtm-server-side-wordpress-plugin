@@ -27,7 +27,7 @@ class GTM_Server_Side_Customer_Loader_Cron {
 	 * @return void
 	 */
 	protected function init() {
-		if ( GTM_Server_Side_Helpers::has_gtm_custom_loader_from_api() ) {
+		if ( $this->has_default_loader() ) {
 			return;
 		}
 
@@ -77,7 +77,7 @@ class GTM_Server_Side_Customer_Loader_Cron {
 	 * @return void
 	 */
 	public function run() {
-		if ( GTM_Server_Side_Helpers::has_gtm_custom_loader_from_api() ) {
+		if ( $this->has_default_loader() ) {
 			$this->deactivation();
 			return;
 		}
@@ -85,5 +85,15 @@ class GTM_Server_Side_Customer_Loader_Cron {
 		if ( GTM_Server_Side_Customer_Loader_Handler::instance()->refresh() ) {
 			$this->deactivation();
 		}
+	}
+
+	/**
+	 * Whether the default setup has its loader. The default setup, not the
+	 * request's: this also runs on a page of a listed domain.
+	 *
+	 * @return bool
+	 */
+	private function has_default_loader() {
+		return '' !== GTM_Server_Side_Domain_Resolver::default_setup()['custom_loader'];
 	}
 }
