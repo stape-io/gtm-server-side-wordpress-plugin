@@ -55,12 +55,18 @@ class GTM_Server_Side_Domain_Rows {
 	/**
 	 * The rows of the domains table, by host: every stored row, plus every
 	 * domain the source plugin lists that has none yet, as an empty row. The
-	 * main domain is the DEFAULT row and is never among them.
+	 * main domain is the DEFAULT row and is never among them, even if it got a
+	 * row before it became the Site Address.
 	 *
 	 * @return array<string, array<string, string>>
 	 */
 	public static function listed() {
-		$rows = self::stored();
+		$rows = array();
+		foreach ( self::stored() as $host => $row ) {
+			if ( ! self::is_main_domain( (string) $host ) ) {
+				$rows[ $host ] = $row;
+			}
+		}
 		foreach ( self::source_domains() as $host => $source ) {
 			if ( ! isset( $rows[ $host ] ) ) {
 				$rows[ $host ] = self::empty_row( $source );
