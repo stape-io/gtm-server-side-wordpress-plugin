@@ -16,8 +16,9 @@ npm run lint:e2e
 ```
 
 `env:e2e:start` starts WordPress + WooCommerce on http://localhost:8889,
-`test:e2e` runs every spec (plain `playwright test`: pass a file or `--grep`
-after `--`), and `lint:e2e` checks the spec rules a machine can check. The
+`test:e2e` runs every spec but the multi-domain ones (`playwright test
+--grep-invert @multi-domain`: pass a file or `--grep` after `--`; see Matrix
+sites for the others), and `lint:e2e` checks the spec rules a machine can check. The
 block has no comments on purpose: WebStorm runs a line of it without a
 shell, so a `# comment` would reach the command as arguments.
 
@@ -44,17 +45,21 @@ staging or QA site to get around that; the preflight says what is missing.
 |--------------------|-------------------------|----------------|-----------------------------|
 | `.wp-env.json`     | `http://localhost:8888` | `env:*`        | Manual poking               |
 | `.wp-env.e2e.json` | `http://localhost:8889` | `env:e2e:*`    | This suite (locally and CI) |
+| `.wp-env.e2e.<plugin>.json` | `http://localhost:8889` and `*.localhost:8889` | `env:e2e:<plugin>:*` | The multi-domain specs (see Matrix sites) |
 
 They are separate WordPress installs, so settings changed by hand in the dev
-site's wp-admin never leak into test runs. Both are configured on start by
-`bin/wp-env-configure.sh` (admin / password).
+site's wp-admin never leak into test runs. Each is configured on start by
+`bin/wp-env-configure.sh` (admin / password); a matrix site gets its language
+domains on top.
 
 ### Pinned versions
 
 Both configs pin WordPress, WooCommerce and the Twenty Twenty-Five theme, so a
 PR can't go red because one of them shipped a release. CI's scheduled run
 (`.github/workflows/ci.yml`) tests against the latest releases every night.
-When it fails, either fix the regression or bump the pins in both configs.
+When it fails, either fix the regression or bump the pins in both configs, and
+in the matrix sites' configs (see Matrix sites), which the nightly run doesn't
+cover.
 
 WP-CLI is pinned too, to 3.0.1. wp-env has no setting for it and always builds
 on the newest `wordpress:cli` image, so `patches/` holds a patch of wp-env with
@@ -80,6 +85,7 @@ the same content that workflow writes, then `npm run env:e2e:start -- --update`.
 | `fixtures/`                  | The `test` specs import: page objects, `dataLayer`, per-test catalog, `storeOptions()` |
 | `fixtures/store-options.ts`  | The settings `storeOptions()` may override (see Store settings)      |
 | `fixtures/exclusive.ts`      | `EXCLUSIVE`, the details of an exclusive test (see Store settings)   |
+| `fixtures/multi-domain.ts`   | `MULTI_DOMAIN`, the details of a multi-domain test, and the hosts of a matrix site (see Matrix sites) |
 | `pages/`                     | Page objects; the pages with a product grid share `ProductListing`   |
 | `data-layer/data-layer.ts`   | `DataLayer`: event name resolution, matching, `expectPushedOnce()` / `expectPushedTimes()` |
 | `data-layer/expected.ts`     | Builders for expected payloads                                       |
@@ -431,15 +437,17 @@ plugin's requests to Stape, recording what it sends - is a test plugin in
 
 - **One file per plugin**, at the top of the folder: WordPress loads
   must-use plugins only from there, not from subfolders.
-- **Must-use, mapped into the e2e site only.** `.wp-env.e2e.json` maps the
+- **Must-use, mapped into the e2e sites only.** `.wp-env.e2e.json` and the
+  matrix sites' configs map the
   folder to `wp-content/mu-plugins`, so a test plugin loads on every request,
   before any regular plugin, can't be switched off, and isn't affected by the
   nightly run replacing the plugin list. `/tests` is export-ignored, so none
   of it ships.
 - **Inert unless the test asks.** Every spec runs with every test plugin
   loaded, so a test plugin changes nothing on a request that doesn't carry its
-  test's cookie or go to a test host (`*.stape.test`). One that changed the
-  store for everyone would break the specs next to it.
+  test's cookie or go to a test host (`*.stape.test`). The TranslatePress
+  stand-in acts only on a matrix site's language domain instead, a host no
+  other spec opens. One that changed the store for everyone would break the specs next to it.
 - **Local only, when a visitor could trigger it.** Anyone can set a cookie,
   so a plugin that acts on one does so only where `wp_get_environment_type()`
   is `local`, and only for what it lists.
@@ -610,6 +618,67 @@ when it is not the first.
    `wp option delete` of one of the plugin's options is
    `deleteStoredOption( '<option>' )`, which refuses to run in a test without
    `EXCLUSIVE`.
+
+## Matrix sites
+
+The multi-domain specs need a site where a multilingual plugin serves each
+language on its own host. A matrix site is that: the e2e store, configured as
+above, plus one multilingual plugin whose French and German are on
+`fr.localhost:8889` and `de.localhost:8889`, while `localhost:8889`, the main
+domain, stays English. Chromium resolves every `*.localhost` name to the
+loopback address, so no hosts file changes, and WordPress gets the real host
+as `HTTP_HOST`. `www.fr.localhost` and `other.localhost`, which no plugin
+lists, reach the same site (WordPress redirects only `www.localhost`).
+
+| Plugin         | Config                             | Start                               |
+|----------------|------------------------------------|-------------------------------------|
+| Polylang       | `.wp-env.e2e.polylang.json`        | `npm run env:e2e:polylang:start`    |
+| TranslatePress | `.wp-env.e2e.translatepress.json`  | `npm run env:e2e:translatepress:start` |
+| WPML           | `.wp-env.e2e.wpml.json`            | not yet: needs a licence (DEV-15182) |
+
+```sh
+npm run env:e2e:stop
+npm run env:e2e:polylang:start
+MULTI_DOMAIN_SOURCE=polylang npm run test:e2e:multi-domain
+```
+
+- **One site on the port at a time.** Every e2e site listens on 8889, so stop
+  the one running before starting another (`npm run env:e2e:stop`,
+  `npm run env:e2e:<plugin>:stop`). Each keeps its own database.
+- **`bin/wp-env-configure-multi-domain.sh <plugin>`** runs on every start: it
+  runs `bin/wp-env-configure.sh`, activates the plugin and sets its language
+  domains through the plugin's own API (`bin/multi-domain/<plugin>.php`).
+  Polylang runs for real, in its "different domains" mode.
+- **TranslatePress is the free plugin.** A domain per language comes from the
+  paid Multiple Domains add-on, so its list (`trp-multiple-domains` in
+  `trp_settings`, keyed by language code) is written in the shape the add-on
+  stores, and `mu-plugins/translatepress-multiple-domains-stand-in.php` serves
+  a listed host in its language, as the add-on does. Nothing else of the
+  add-on is there: links stay on the main domain. QA checks the real add-on.
+- **A multi-domain test passes `MULTI_DOMAIN`** (`fixtures/multi-domain.ts`)
+  as its details, which tags it `@multi-domain`. `npm run test:e2e` leaves it
+  out, and `npm run test:e2e:multi-domain` runs only those, with one worker.
+  The preflight runs first on a matrix site too.
+- **Settings go through the database.** The `storeOptions()` cookie is set
+  for `localhost` only, so the browser doesn't send it to `fr.localhost`. A
+  multi-domain test writes its settings to the database, and the `siteState`
+  fixture saves the site before it and puts it back after, as for an
+  exclusive test (`mu-plugins/site-state.php`). The matrix job runs one
+  worker, so no other test sees them.
+- **A host is a `goto()` option**: `storefrontPage.goto( '/', { host:
+  MATRIX_HOSTS.fr } )` opens the page on that host of the store's port.
+- **`MULTI_DOMAIN_SOURCE`** names the site's plugin (`polylang`,
+  `translatepress`, `wpml`), for a spec that checks the source label a domain
+  shows. CI sets it; set it yourself to run such a spec locally.
+- **Every asset still loads from `localhost:8889`** on a language domain:
+  wp-env pins the site URL. Chrome refuses the ones that need CORS (fonts,
+  script modules) and logs it as the page's own error, so on a language
+  domain `pageErrors` judges those by their request's URL, as it does failed
+  loads.
+
+CI's `e2e-multi-domain` job runs the matrix, one entry per plugin. The WPML
+entry is listed but off; it needs a licence key, a secret that pull requests
+from forks don't get, and such an entry is skipped for them.
 
 ## Testomat
 
