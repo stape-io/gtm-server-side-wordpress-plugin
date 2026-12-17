@@ -29,8 +29,8 @@ test( 'Turning on Use multiple domains lists the default domain first, then the 
 	] );
 	await expect( adminSettingsPage.domainRowHeaders ).toHaveText( [
 		`${ new URL( baseURL! ).hostname } DEFAULT From WordPress settings`,
-		`${ MATRIX_HOSTS.de } From ${ source } Not set up: same as today`,
-		`${ MATRIX_HOSTS.fr } From ${ source } Not set up: same as today`,
+		`${ MATRIX_HOSTS.de } From ${ source } Not set up: falls back to default`,
+		`${ MATRIX_HOSTS.fr } From ${ source } Not set up: falls back to default`,
 	] );
 	await expect( adminSettingsPage.defaultDomainRowFields ).toHaveCount( 4 );
 } );
@@ -115,7 +115,7 @@ test( 'A domain row reads Own setup once any field is filled, and Not set up whe
 	await expect( rowHeader ).toHaveText( `${ MATRIX_HOSTS.de } From ${ source } Own setup` );
 
 	await adminSettingsPage.domainField( MATRIX_HOSTS.de, 'Server GTM container URL' ).clear();
-	await expect( rowHeader ).toHaveText( `${ MATRIX_HOSTS.de } From ${ source } Not set up: same as today` );
+	await expect( rowHeader ).toHaveText( `${ MATRIX_HOSTS.de } From ${ source } Not set up: falls back to default` );
 } );
 
 test( 'Empty domain fields show placeholders of the format they expect @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {

@@ -555,7 +555,7 @@ class GTM_Server_Side_Admin_Settings_General {
 						<?php endforeach; ?>
 					</tbody>
 				</table>
-				<p class="description"><?php esc_html_e( 'Not set up: nothing changes for this domain, it keeps today\'s tracking.', 'gtm-server-side' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Not set up: this domain falls back to the default setup.', 'gtm-server-side' ); ?></p>
 				<p class="description"><?php esc_html_e( 'Cookie Keeper: extends first-party cookie lifetime for this domain. Requires Stape Cookie Keeper power-up, and the domain\'s own server URL and Stape container ID.', 'gtm-server-side' ); ?></p>
 			</div>
 		</div>
@@ -572,7 +572,7 @@ class GTM_Server_Side_Admin_Settings_General {
 	private static function render_domain_row( $host, $row ) {
 		$name         = GTM_SERVER_SIDE_FIELD_DOMAINS . '[' . $host . ']';
 		$status_own   = __( 'Own setup', 'gtm-server-side' );
-		$status_empty = __( 'Not set up: same as today', 'gtm-server-side' );
+		$status_empty = __( 'Not set up: falls back to default', 'gtm-server-side' );
 		?>
 		<tr class="js-gtm-md-row">
 			<th scope="row">
