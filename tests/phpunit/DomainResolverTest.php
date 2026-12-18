@@ -409,6 +409,7 @@ class DomainResolverTest extends WP_UnitTestCase {
 		$de_id = GTM_Server_Side_Helpers::get_gtm_container_id();
 		$this->setup_for( 'fr.localhost' );
 		GTM_Server_Side_Helpers::get_gtm_container_id();
+		GTM_Server_Side_Helpers::get_gtm_container_identifier();
 
 		update_option(
 			GTM_SERVER_SIDE_FIELD_DOMAINS,
@@ -418,10 +419,149 @@ class DomainResolverTest extends WP_UnitTestCase {
 			)
 		);
 
+		$this->assertFalse( get_transient( 'gtm_server_side_web_container_id__a3194832d3b1__generated' ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_identifier__a3194832d3b1__generated' ) );
+
 		$this->setup_for( 'fr.localhost' );
 		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-FR2' ) ), GTM_Server_Side_Helpers::get_gtm_container_id() ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
 		$this->setup_for( 'de.localhost' );
 		$this->assertSame( $de_id, GTM_Server_Side_Helpers::get_gtm_container_id() );
+	}
+
+	/**
+	 * The default setup keeps its disguised values under today's transient
+	 * names, with the toggle on and filled rows listed.
+	 */
+	public function test_the_default_setup_keeps_its_disguised_values_under_todays_transients(): void {
+		$this->setup_for( 'localhost' );
+
+		$id         = GTM_Server_Side_Helpers::get_gtm_container_id();
+		$identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-DEFAULT' ) ), $id ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$this->assertStringEndsWith( 'defaultstape', $identifier );
+		$this->assertSame( $id, get_transient( 'gtm_server_side_web_container_id__generated' ) );
+		$this->assertSame( $identifier, get_transient( 'gtm_server_side_web_identifier__generated' ) );
+	}
+
+	/**
+	 * Disguised values the default setup cached before the update are the
+	 * ones it prints after it, with the toggle on and filled rows listed.
+	 */
+	public function test_the_default_setup_prints_the_disguised_values_it_cached_before_the_update(): void {
+		set_transient( 'gtm_server_side_web_container_id__generated', 'kQ=aWQ9R1RNLURFRkFVTFQ%3D&sort=asc' );
+		set_transient( 'gtm_server_side_web_identifier__generated', 'x7Kdefaultstape' );
+
+		$this->setup_for( 'localhost' );
+
+		$this->assertSame( 'kQ=aWQ9R1RNLURFRkFVTFQ%3D&sort=asc', GTM_Server_Side_Helpers::get_gtm_container_id() );
+		$this->assertSame( 'x7Kdefaultstape', GTM_Server_Side_Helpers::get_gtm_container_identifier() );
+	}
+
+	/**
+	 * Saving the default setup's Web GTM ID in the admin clears the default
+	 * setup's disguised values as before, and leaves every row's alone.
+	 */
+	public function test_saving_the_default_web_gtm_id_clears_only_the_default_setups_disguised_values(): void {
+		GTM_Server_Side_Admin_Settings::instance()->init();
+		$this->setup_for( 'localhost' );
+		GTM_Server_Side_Helpers::get_gtm_container_id();
+		GTM_Server_Side_Helpers::get_gtm_container_identifier();
+		$this->setup_for( 'fr.localhost' );
+		$fr_id         = GTM_Server_Side_Helpers::get_gtm_container_id();
+		$fr_identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-DEFAULT2' );
+
+		$this->assertFalse( get_transient( 'gtm_server_side_web_container_id__generated' ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_identifier__generated' ) );
+		$this->setup_for( 'fr.localhost' );
+		$this->assertSame( $fr_id, GTM_Server_Side_Helpers::get_gtm_container_id() );
+		$this->assertSame( $fr_identifier, GTM_Server_Side_Helpers::get_gtm_container_identifier() );
+	}
+
+	/**
+	 * Saving a row with a new Stape container ID generates its disguised
+	 * values again, and leaves the other row's and the default setup's alone.
+	 */
+	public function test_a_rows_disguised_values_follow_its_saved_stape_container_id(): void {
+		set_transient( 'gtm_server_side_web_container_id__generated', 'kQ=aWQ9R1RNLURFRkFVTFQ%3D&sort=asc' );
+		set_transient( 'gtm_server_side_web_identifier__generated', 'x7Kdefaultstape' );
+		$de_row = array( 'web_container_id' => 'GTM-DE' ) + self::FR_ROW;
+		$this->store_rows( array( 'de.localhost' => $de_row ) );
+		$this->setup_for( 'de.localhost' );
+		$de_identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+		$this->setup_for( 'fr.localhost' );
+		GTM_Server_Side_Helpers::get_gtm_container_id();
+		GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'fr.localhost' => array( 'web_identifier' => 'frstape2' ) + self::FR_ROW,
+				'de.localhost' => $de_row,
+			)
+		);
+
+		$this->assertFalse( get_transient( 'gtm_server_side_web_container_id__a3194832d3b1__generated' ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_identifier__a3194832d3b1__generated' ) );
+
+		$this->setup_for( 'fr.localhost' );
+		$this->assertStringEndsWith( 'frstape2', GTM_Server_Side_Helpers::get_gtm_container_identifier() );
+		$this->setup_for( 'de.localhost' );
+		$this->assertSame( $de_identifier, GTM_Server_Side_Helpers::get_gtm_container_identifier() );
+		$this->assertSame( 'kQ=aWQ9R1RNLURFRkFVTFQ%3D&sort=asc', get_transient( 'gtm_server_side_web_container_id__generated' ) );
+		$this->assertSame( 'x7Kdefaultstape', get_transient( 'gtm_server_side_web_identifier__generated' ) );
+	}
+
+	/**
+	 * Saving a row that keeps its Web GTM ID and Stape container ID keeps its
+	 * disguised values, even when its other fields change.
+	 */
+	public function test_a_save_that_keeps_a_rows_ids_keeps_its_disguised_values(): void {
+		$this->setup_for( 'fr.localhost' );
+		$fr_id         = GTM_Server_Side_Helpers::get_gtm_container_id();
+		$fr_identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => array( 'web_container_url' => 'https://sgtm2.fr.example' ) + self::FR_ROW ) );
+
+		$this->setup_for( 'fr.localhost' );
+		$this->assertSame( $fr_id, GTM_Server_Side_Helpers::get_gtm_container_id() );
+		$this->assertSame( $fr_identifier, GTM_Server_Side_Helpers::get_gtm_container_identifier() );
+	}
+
+	/**
+	 * Two filled rows each print disguised values made from their own IDs,
+	 * kept under transients named after the first 12 hex characters of the
+	 * row host's md5 (DEV-14566 point 7).
+	 */
+	public function test_each_filled_row_keeps_its_own_disguised_values_under_its_hosts_transients(): void {
+		$this->store_rows(
+			array(
+				'de.localhost' => array(
+					'web_container_id' => 'GTM-DE',
+					'web_identifier'   => 'destape',
+				) + self::FR_ROW,
+			)
+		);
+
+		$this->setup_for( 'fr.localhost' );
+		$fr_id         = GTM_Server_Side_Helpers::get_gtm_container_id();
+		$fr_identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+		$this->setup_for( 'de.localhost' );
+		$de_id         = GTM_Server_Side_Helpers::get_gtm_container_id();
+		$de_identifier = GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-FR' ) ), $fr_id ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$this->assertStringEndsWith( 'frstape', $fr_identifier );
+		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-DE' ) ), $de_id ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$this->assertStringEndsWith( 'destape', $de_identifier );
+		$this->assertSame( $fr_id, get_transient( 'gtm_server_side_web_container_id__a3194832d3b1__generated' ) );
+		$this->assertSame( $fr_identifier, get_transient( 'gtm_server_side_web_identifier__a3194832d3b1__generated' ) );
+		$this->assertSame( $de_id, get_transient( 'gtm_server_side_web_container_id__6a8c6d869b66__generated' ) );
+		$this->assertSame( $de_identifier, get_transient( 'gtm_server_side_web_identifier__6a8c6d869b66__generated' ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_container_id__generated' ) );
+		$this->assertFalse( get_transient( 'gtm_server_side_web_identifier__generated' ) );
 	}
 
 	/**

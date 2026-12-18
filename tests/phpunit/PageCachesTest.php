@@ -302,6 +302,30 @@ class PageCachesTest extends WP_UnitTestCase {
 		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
 	}
 
+	public function test_a_save_that_changes_only_a_rows_stape_container_id_purges_every_page_cache_after_forgetting_its_disguised_values(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		do_action( 'shutdown' );
+		$GLOBALS['gtm_server_side_test_purges'] = array();
+		set_transient( 'gtm_server_side_web_container_id__a3194832d3b1__generated', 'kQ=aWQ9R1RNLUZS&sort=asc' );
+		set_transient( 'gtm_server_side_web_identifier__a3194832d3b1__generated', 'x7Kstapegtm-fr' );
+		$cached_at_purge = array();
+		add_action(
+			'litespeed_purge',
+			static function () use ( &$cached_at_purge ) {
+				$cached_at_purge = array(
+					get_transient( 'gtm_server_side_web_container_id__a3194832d3b1__generated' ),
+					get_transient( 'gtm_server_side_web_identifier__a3194832d3b1__generated' ),
+				);
+			}
+		);
+
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => array( 'web_identifier' => 'stapenewfr' ) + $this->row( 'GTM-FR' ) ) );
+		do_action( 'shutdown' );
+
+		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+		$this->assertSame( array( false, false ), $cached_at_purge );
+	}
+
 	public function test_litespeed_queues_its_purge_and_a_fresh_request_delivers_it(): void {
 		$steps = array();
 		add_action(

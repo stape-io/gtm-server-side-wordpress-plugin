@@ -1,6 +1,6 @@
 import { expect, test } from '../../fixtures';
 import { emptyDomainRow, MATRIX_HOSTS, MULTI_DOMAIN } from '../../fixtures/multi-domain';
-import { GTM_BLOCK, SGTM_URL } from '../../data-layer/gtm-snippet';
+import { DISGUISED_SNIPPET, GTM_BLOCK, SGTM_URL } from '../../data-layer/gtm-snippet';
 
 const TOGGLE = 'gtm_server_side_multi_domain_enable';
 const DOMAINS = 'gtm_server_side_domains';
@@ -162,6 +162,35 @@ test( 'A filled row with its own Stape container ID loads from its own Server GT
 	const source = await storefrontPage.source();
 	expect( source ).toMatch( /j\.src="https:\/\/sgtm\.example\.test\/fr\/[A-Za-z0-9]{1,5}frstape1\.js\?"/ );
 	expect( source ).not.toContain( 'abcdefgh' );
+} );
+
+test( 'Two filled rows with their own Stape container IDs each print their own disguised Web GTM ID and identifier, the same on every visit @T00000000', MULTI_DOMAIN, async ( {
+	writeStoredOptions,
+	storefrontPage,
+} ) => {
+	await writeStoredOptions( {
+		...DEFAULT_SETUP_WITH_STAPE_ID,
+		[ TOGGLE ]: 'yes',
+		[ DOMAINS ]: {
+			[ MATRIX_HOSTS.fr ]: { ...FR_ROW, web_identifier: 'frstape1' },
+			[ MATRIX_HOSTS.de ]: { ...DE_ROW, web_identifier: 'destape1' },
+		},
+	} );
+
+	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.fr } );
+	const [ , frIdentifier, frId ] = ( await storefrontPage.source() ).match( DISGUISED_SNIPPET ) ?? [];
+	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.de } );
+	const [ , deIdentifier, deId ] = ( await storefrontPage.source() ).match( DISGUISED_SNIPPET ) ?? [];
+
+	expect( frIdentifier ).toMatch( /^[A-Za-z0-9]{1,5}frstape1$/ );
+	expect( frId ).toContain( 'aWQ9R1RNLUZSUk9XMQ%3D%3D' );
+	expect( deIdentifier ).toMatch( /^[A-Za-z0-9]{1,5}destape1$/ );
+	expect( deId ).toContain( 'aWQ9R1RNLURFUk9XMQ%3D%3D' );
+
+	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.fr } );
+	expect( ( await storefrontPage.source() ).match( DISGUISED_SNIPPET )?.slice( 1 ) ).toEqual( [ frIdentifier, frId ] );
+	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.de } );
+	expect( ( await storefrontPage.source() ).match( DISGUISED_SNIPPET )?.slice( 1 ) ).toEqual( [ deIdentifier, deId ] );
 } );
 
 test( 'A filled row with a fetched custom loader prints that loader on its domain, while the main domain and an empty row print the default loader @T00000000', MULTI_DOMAIN, async ( {
