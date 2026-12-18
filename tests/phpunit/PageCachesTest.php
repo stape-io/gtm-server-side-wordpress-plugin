@@ -222,6 +222,17 @@ class PageCachesTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->purged(), 'the same loader again' );
 	}
 
+	public function test_a_save_that_changes_only_a_rows_cookie_keeper_purges_every_page_cache(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		do_action( 'shutdown' );
+		$GLOBALS['gtm_server_side_test_purges'] = array();
+
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => array( 'cookie_keeper' => 'yes' ) + $this->row( 'GTM-FR' ) ) );
+		do_action( 'shutdown' );
+
+		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+	}
+
 	public function test_the_cloudflare_zone_is_never_purged(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
