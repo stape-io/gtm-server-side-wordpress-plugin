@@ -156,9 +156,9 @@ class GTM_Server_Side_Domain_Loaders {
 			if ( maybe_serialize( $handler->get_row_request_context( $rows[ $host ] ) ) !== maybe_serialize( $contexts[ $host ] ) ) {
 				continue;
 			}
-			$entry = $handler->loader_entry( $result ) + array( 'inputs' => self::loader_inputs( $rows[ $host ] ) );
-			$js    = (string) ( $loaders[ $host ]['js'] ?? '' );
-			if ( '' === $entry['js'] && '' !== $js && ( $before[ $host ]['js'] ?? '' ) !== $js ) {
+			$entry  = $handler->loader_entry( $result ) + array( 'inputs' => self::loader_inputs( $rows[ $host ] ) );
+			$stored = $loaders[ $host ] ?? array();
+			if ( '' === $entry['js'] && '' !== (string) ( $stored['js'] ?? '' ) && ( $before[ $host ] ?? array() ) !== $stored ) {
 				continue;
 			}
 			$loaders[ $host ] = $entry;

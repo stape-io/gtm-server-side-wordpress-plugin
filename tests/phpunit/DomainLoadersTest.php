@@ -500,6 +500,24 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_a_failed_fetch_keeps_the_loader_another_process_stored_for_new_inputs_with_the_same_request_meanwhile(): void {
+		$http_row  = $this->row( 'GTM-FR', 'http://sgtm.fr.example' );
+		$https_row = $this->row( 'GTM-FR', 'https://sgtm.fr.example' );
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $http_row ) );
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, array( 'fr.localhost' => $this->entry( 'fr loader', $http_row ) ) );
+		$this->api_answers = array( 'GTM-FR' => 500 );
+		$this->another_process_stores_during_the_fetch(
+			array(
+				GTM_SERVER_SIDE_FIELD_DOMAINS        => array( 'fr.localhost' => $https_row ),
+				GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS => array( 'fr.localhost' => $this->entry( 'fr loader', $https_row ) ),
+			)
+		);
+
+		GTM_Server_Side_Domain_Loaders::fetch( array( 'fr.localhost' ) );
+
+		$this->assertSame( $this->entry( 'fr loader', $https_row ), $this->loaders_of_a_later_request()['fr.localhost'] );
+	}
+
 	public function test_a_save_that_removes_a_loader_keeps_the_one_another_process_stored_meanwhile(): void {
 		global $wpdb;
 		$this->fr_failed_and_de_loaded();
