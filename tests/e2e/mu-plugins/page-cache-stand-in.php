@@ -46,9 +46,11 @@ if ( 'local' === wp_get_environment_type() && 'yes' === get_option( GTM_SERVER_S
 	}
 
 	add_action(
-		'litespeed_purge_all',
-		static function () {
-			gtm_server_side_e2e_record_page_cache_purge( 'litespeed' );
+		'litespeed_purge',
+		static function ( $tags ) {
+			if ( '*' === $tags ) {
+				gtm_server_side_e2e_record_page_cache_purge( 'litespeed' );
+			}
 		}
 	);
 }

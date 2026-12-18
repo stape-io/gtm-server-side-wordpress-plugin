@@ -28,9 +28,18 @@ class PageCachesTest extends WP_UnitTestCase {
 
 		$GLOBALS['gtm_server_side_test_purges'] = array();
 		add_action(
+			'litespeed_purge',
+			static function ( $tags ) {
+				if ( '*' === $tags ) {
+					gtm_server_side_test_record_purge( 'litespeed' );
+				}
+			}
+		);
+		// LiteSpeed's Purge All, which also purges the Cloudflare zone and the object cache.
+		add_action(
 			'litespeed_purge_all',
 			static function () {
-				gtm_server_side_test_record_purge( 'litespeed' );
+				gtm_server_side_test_record_purge( 'litespeed-purge-all' );
 			}
 		);
 		// The actions the Cloudflare plugin purges its whole zone on (cloudflare.loader.php).
@@ -296,7 +305,7 @@ class PageCachesTest extends WP_UnitTestCase {
 	public function test_litespeed_queues_its_purge_and_a_fresh_request_delivers_it(): void {
 		$steps = array();
 		add_action(
-			'litespeed_purge_all',
+			'litespeed_purge',
 			static function () use ( &$steps ) {
 				$steps[] = apply_filters( 'litespeed_delay_purge', false ) ? 'purge queued' : 'purge sent in a flushed response';
 			}
@@ -326,6 +335,7 @@ class PageCachesTest extends WP_UnitTestCase {
 		do_action( 'shutdown' );
 
 		$this->assertNotContains( 'cloudflare', $this->purged() );
+		$this->assertNotContains( 'litespeed-purge-all', $this->purged() );
 		$this->assertNotEmpty( $this->purged() );
 	}
 }

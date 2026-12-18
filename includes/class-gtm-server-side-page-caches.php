@@ -36,7 +36,7 @@ class GTM_Server_Side_Page_Caches {
 			remove_filter( 'rocket_clean_domain_urls', $add_hosts );
 		}
 
-		if ( has_action( 'litespeed_purge_all' ) ) {
+		if ( has_action( 'litespeed_purge' ) ) {
 			self::purge_litespeed();
 		}
 
@@ -58,7 +58,7 @@ class GTM_Server_Side_Page_Caches {
 			return true;
 		};
 		add_filter( 'litespeed_delay_purge', $queue );
-		do_action( 'litespeed_purge_all' );
+		do_action( 'litespeed_purge', '*' );
 		remove_filter( 'litespeed_delay_purge', $queue );
 
 		wp_safe_remote_get( admin_url( 'admin-ajax.php' ) );
