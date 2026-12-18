@@ -485,7 +485,7 @@ class GTM_Server_Side_Admin_Settings_General {
 		ksort( $rows );
 		// Another domain's answer is readable from here only while the toggle is stored.
 		$can_test        = GTM_Server_Side_Helpers::is_same_origin_path_active() && GTM_SERVER_SIDE_FIELD_VALUE_YES === GTM_Server_Side_Helpers::get_option( $toggle_id );
-		$same_origin_url = $can_test ? GTM_Server_Side_Helpers::get_same_origin_url() : '';
+		$same_origin_url = $can_test ? self::stored_same_origin_url() : '';
 		$main_domain     = GTM_Server_Side_Domain_Rows::main_domain();
 		?>
 		<div class="gtm-so-card gtm-md-card">
@@ -554,6 +554,18 @@ class GTM_Server_Side_Admin_Settings_General {
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * The Same Origin URL on the main domain, from the stored Site Address:
+	 * home_url() may be filtered by a multilingual plugin to another host,
+	 * scheme or port. The scheme follows wp-admin's, as home_url()'s does.
+	 *
+	 * @return string
+	 */
+	private static function stored_same_origin_url() {
+		$home = untrailingslashit( (string) get_option( 'home' ) );
+		return set_url_scheme( $home . GTM_Server_Side_Helpers::get_same_origin_path(), is_ssl() ? 'https' : (string) wp_parse_url( $home, PHP_URL_SCHEME ) );
 	}
 
 	/**

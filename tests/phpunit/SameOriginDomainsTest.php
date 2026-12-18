@@ -273,4 +273,25 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'data-url="http://fr.localhost:8889/gtm"', $card );
 		$this->assertStringContainsString( '<span class="gtm-md-domain">localhost</span>', $card );
 	}
+
+	/**
+	 * A filter that moves home_url() to another scheme and port must not move
+	 * the URLs the domains table tests either.
+	 */
+	public function test_the_domains_table_tests_with_the_stored_scheme_and_port_when_a_plugin_rewrites_home_url(): void {
+		add_filter(
+			'home_url',
+			static function ( $url ) {
+				return str_replace( 'http://localhost:8889', 'https://fr.localhost:8890', $url );
+			}
+		);
+
+		ob_start();
+		GTM_Server_Side_Admin_Settings_General::render_multi_domain_card();
+		$card = ob_get_clean();
+
+		$this->assertStringContainsString( 'data-url="http://localhost:8889/gtm"', $card );
+		$this->assertStringContainsString( 'data-url="http://de.localhost:8889/gtm"', $card );
+		$this->assertStringNotContainsString( ':8890', $card );
+	}
 }
