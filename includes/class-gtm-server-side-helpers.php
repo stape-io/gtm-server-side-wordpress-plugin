@@ -780,6 +780,23 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
+	 * `$domain` and each domain above it, down to two labels: `.www.fr.shop.com`,
+	 * `.fr.shop.com`, `.shop.com`.
+	 *
+	 * @param string $domain A cookie domain with its leading dot.
+	 * @return string[]
+	 */
+	private static function cookie_domain_and_parents( $domain ) {
+		$domains = array( $domain );
+		$labels  = explode( '.', ltrim( $domain, '.' ) );
+		while ( count( $labels ) > 2 ) {
+			array_shift( $labels );
+			$domains[] = '.' . implode( '.', $labels );
+		}
+		return $domains;
+	}
+
+	/**
 	 * Return default cookie options.
 	 *
 	 * @return array
@@ -790,7 +807,7 @@ class GTM_Server_Side_Helpers {
 			'value'    => '',
 			'expires'  => 0,
 			'path'     => '/',
-			'domain'   => '.' . wp_parse_url( home_url(), PHP_URL_HOST ),
+			'domain'   => '.' . GTM_Server_Side_Domain_Resolver::cookie_domain(),
 			'secure'   => true,
 			'httponly' => false,
 			'samesite' => 'lax',
@@ -798,16 +815,21 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Delete cookie using javascript.
+	 * Delete cookie using javascript, on the cookie domain and every domain
+	 * above it: a flag the main domain or a domain's non-www spelling set
+	 * reaches this page too, and must not fire again on the next one.
 	 *
 	 * @param  string $name Name.
 	 * @return void
 	 */
 	public static function javascript_delete_cookie( $name ) {
 		$options = self::get_default_cookie_options();
+		$domains = self::cookie_domain_and_parents( $options['domain'] );
 		?>
 			<script>
-				document.cookie = '<?php echo esc_attr( $name ); ?>=; max-age=-1; path=<?php echo esc_attr( $options['path'] ); ?>; domain=<?php echo esc_attr( $options['domain'] ); ?>;';
+				<?php foreach ( $domains as $domain ) : ?>
+				document.cookie = '<?php echo esc_attr( $name ); ?>=; max-age=-1; path=<?php echo esc_attr( $options['path'] ); ?>; domain=<?php echo esc_attr( $domain ); ?>;';
+				<?php endforeach; ?>
 			</script>
 		<?php
 	}
