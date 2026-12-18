@@ -260,19 +260,23 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		do_action( 'shutdown' );
 	}
 
-	public function test_setting_up_same_origin_removes_the_rows_loaders(): void {
+	/**
+	 * Setting up Same Origin fetches the row again through its Container
+	 * API key; this key is invalid, so the row keeps no loader.
+	 */
+	public function test_setting_up_same_origin_replaces_the_rows_loaders(): void {
 		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
 		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
 
 		$this->save_same_origin( true );
 
-		$this->assertSame( array(), $this->loaders() );
+		$this->assertSame( '', $this->loaders()['fr.localhost']['js'] ?? null );
 	}
 
 	public function test_ending_same_origin_fetches_every_row_that_needs_a_loader(): void {
 		$this->save_same_origin( true );
 		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
-		$this->assertSame( array(), $this->api_calls, 'While Same Origin is set up, rows are not fetched.' );
+		$this->assertSame( array(), $this->api_calls, 'An invalid Container API key sends no request.' );
 
 		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
 		$this->save_same_origin( false );
@@ -459,8 +463,16 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$this->assertSame(
 			array(
 				'fr.localhost' => array(
-					'js'    => '<script src="//fr.localhost/gtm/abcdef.load?id=GTM-FR"></script>',
-					'error' => '',
+					'js'     => '<script src="//fr.localhost/gtm/abcdef.load?id=GTM-FR"></script>',
+					'error'  => '',
+					'inputs' => array(
+						'web_container_id'      => 'GTM-FR',
+						'web_container_url'     => '',
+						'web_identifier'        => '',
+						'cookie_keeper'         => '',
+						'same_origin_path'      => '/gtm',
+						'same_origin_container' => 'sgtmid',
+					),
 				),
 			),
 			$this->loaders()
