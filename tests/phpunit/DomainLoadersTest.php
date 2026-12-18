@@ -541,18 +541,19 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Starts a slow Stape API stand-in on a free local port. PHP's built-in
+	 * Starts a Stape API stand-in on a free local port. PHP's built-in
 	 * server answers one request at a time, so each fetch gets its own.
 	 *
+	 * @param string $fixture The stand-in's router, in fixtures/.
 	 * @return array{0: resource, 1: int} The server process and its port.
 	 */
-	private function start_slow_stape_api() {
+	private function start_stape_api( $fixture ) {
 		$socket = stream_socket_server( 'tcp://127.0.0.1:0' );
 		$port   = (int) substr( strrchr( stream_socket_get_name( $socket, false ), ':' ), 1 );
 		fclose( $socket );
 
 		$server = proc_open(
-			array( PHP_BINARY, '-S', '127.0.0.1:' . $port, __DIR__ . '/fixtures/slow-stape-api.php' ),
+			array( PHP_BINARY, '-S', '127.0.0.1:' . $port, __DIR__ . '/fixtures/' . $fixture ),
 			array(
 				1 => array( 'file', '/dev/null', 'w' ),
 				2 => array( 'file', '/dev/null', 'w' ),
@@ -573,7 +574,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$servers = array();
 		$ports   = array();
 		foreach ( array( 'stapegtm-fr', 'stapegtm-de', 'stapegtm-it' ) as $identifier ) {
-			list( $servers[], $ports[ $identifier ] ) = $this->start_slow_stape_api();
+			list( $servers[], $ports[ $identifier ] ) = $this->start_stape_api( 'slow-stape-api.php' );
 		}
 		// Points each request of the batch at its container's stand-in once cURL holds its URL.
 		add_action(
@@ -600,5 +601,33 @@ class DomainLoadersTest extends WP_UnitTestCase {
 			array_column( $this->loaders(), 'js' )
 		);
 		$this->assertLessThan( 2.0, $seconds, 'Each fetch takes a second, so three in a row would take three.' );
+	}
+
+	public function test_cookies_and_string_headers_from_http_request_args_reach_the_stape_api(): void {
+		if ( ! function_exists( 'curl_multi_init' ) ) {
+			$this->markTestSkipped( 'Sends the batch through cURL to a local stand-in.' );
+		}
+		remove_filter( 'pre_http_request', array( $this, 'answer_stape_api' ), 10 );
+		list( $server, $port ) = $this->start_stape_api( 'echo-headers-stape-api.php' );
+		add_action(
+			'requests-curl.before_multi_add',
+			static function ( $handle ) use ( $port ) {
+				$path = (string) wp_parse_url( (string) curl_getinfo( $handle, CURLINFO_EFFECTIVE_URL ), PHP_URL_PATH );
+				curl_setopt( $handle, CURLOPT_URL, 'http://127.0.0.1:' . $port . $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt
+			}
+		);
+		add_filter(
+			'http_request_args',
+			static function ( $args ) {
+				$args['cookies'] = array( 'session' => 'abc' );
+				$args['headers'] = "Accept: */*\r\nContent-Type: application/json\r\nX-Proxy-Auth: token";
+				return $args;
+			}
+		);
+
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		proc_terminate( $server );
+
+		$this->assertSame( 'session=abc | token', $this->loaders()['fr.localhost']['js'] ?? null );
 	}
 }
