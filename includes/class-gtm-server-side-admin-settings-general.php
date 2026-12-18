@@ -363,6 +363,7 @@ class GTM_Server_Side_Admin_Settings_General {
 									id="<?php echo esc_attr( $toggle_id ); ?>"
 									name="<?php echo esc_attr( $toggle_id ); ?>"
 									<?php checked( GTM_Server_Side_Helpers::get_option( $toggle_id ), GTM_SERVER_SIDE_FIELD_VALUE_YES ); ?>
+									aria-label="<?php esc_attr_e( 'Use the same-origin proxy', 'gtm-server-side' ); ?>"
 									value="yes">
 								<label class="gtm-so-switch" for="<?php echo esc_attr( $toggle_id ); ?>"><span class="gtm-so-slider"></span></label>
 								<span class="gtm-so-state"></span>
