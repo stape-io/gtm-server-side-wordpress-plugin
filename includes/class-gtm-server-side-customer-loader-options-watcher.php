@@ -30,6 +30,13 @@ class GTM_Server_Side_Customer_Loader_Options_Watcher {
 	private $shutdown_registered = false;
 
 	/**
+	 * Whether a Same Origin setting was stored for the first time.
+	 *
+	 * @var bool
+	 */
+	private $is_same_origin_added = false;
+
+	/**
 	 * Init.
 	 *
 	 * @return void
@@ -44,19 +51,28 @@ class GTM_Server_Side_Customer_Loader_Options_Watcher {
 		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, array( $this, 'update_option' ), 10, 2 );
 
 		foreach ( GTM_Server_Side_Domain_Loaders::SAME_ORIGIN_OPTIONS as $option ) {
-			add_action( 'add_option_' . $option, array( $this, 'add_option' ) );
+			add_action( 'add_option_' . $option, array( $this, 'add_option' ), 10, 2 );
 		}
 	}
 
 	/**
-	 * Refetches the default loader when a Same Origin setting is stored for
-	 * the first time: the activation stores none, so a site's first save of
-	 * one adds it instead of updating it.
+	 * Notes that a Same Origin setting was stored for the first time: the
+	 * activation stores none, so a site's first save of one adds it instead
+	 * of updating it. Same Origin could not have been on before, so shutdown
+	 * refetches the default loader only if it is on after the save. An empty
+	 * one changes nothing: not stored and empty both mean Same Origin is off.
 	 *
+	 * @param  string $option The option.
+	 * @param  string $value  Its first value.
 	 * @return void
 	 */
-	public function add_option() {
-		$this->update_option( null, '' );
+	public function add_option( $option, $value ) {
+		if ( '' === (string) $value ) {
+			return;
+		}
+
+		$this->is_same_origin_added = true;
+		$this->register_shutdown();
 	}
 
 	/**
@@ -65,7 +81,7 @@ class GTM_Server_Side_Customer_Loader_Options_Watcher {
 	 * @return void
 	 */
 	public function shutdown() {
-		if ( ! $this->is_updated ) {
+		if ( ! $this->is_updated && ! ( $this->is_same_origin_added && GTM_Server_Side_Helpers::has_same_origin_settings() ) ) {
 			return;
 		}
 
@@ -85,7 +101,15 @@ class GTM_Server_Side_Customer_Loader_Options_Watcher {
 		}
 
 		$this->is_updated = true;
+		$this->register_shutdown();
+	}
 
+	/**
+	 * Runs shutdown() once, at the end of the request.
+	 *
+	 * @return void
+	 */
+	private function register_shutdown() {
 		if ( ! $this->shutdown_registered ) {
 			$this->shutdown_registered = true;
 			add_action( 'shutdown', array( $this, 'shutdown' ) );

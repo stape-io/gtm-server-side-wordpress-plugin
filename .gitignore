@@ -7,8 +7,8 @@ composer.lock
 # wp-env: local overrides of .wp-env.json / .wp-env.e2e.json / .wp-env.phpunit.json.
 /.wp-env.override.json
 /.wp-env.e2e.override.json
-/.wp-env.e2e.*.override.json
 /.wp-env.phpunit.override.json
+/.wp-env.e2e.*.override.json
 
 # The WPML plugin for its matrix site, downloaded with a licence key (paid).
 /tests/e2e/matrix-plugins/

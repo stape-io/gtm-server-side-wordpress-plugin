@@ -611,8 +611,7 @@ const pluginGtmServerSide = {
 
 	/**
 	 * Follow a domain row's fields: its Cookie Keeper can be ticked only with
-	 * the row's own Server GTM container URL and Stape container ID, and its
-	 * status reads "Own setup" once any field is filled.
+	 * the row's own Server GTM container URL and Stape container ID.
 	 *
 	 * @param {jQuery} $row The row, `.js-gtm-md-row`.
 	 * @return {void}
@@ -627,9 +626,6 @@ const pluginGtmServerSide = {
 		} else {
 			$cookieKeeper.prop( 'checked', false ).prop( 'disabled', true );
 		}
-
-		const $status = $row.find( '.js-gtm-md-status' );
-		$status.text( $status.data( this.isDomainRowFilled( $row ) ? 'filled' : 'empty' ) );
 	},
 
 	/**

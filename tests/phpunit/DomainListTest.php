@@ -206,6 +206,21 @@ class DomainListTest extends WP_UnitTestCase {
 		$this->assertFalse( GTM_Server_Side_Domain_Rows::has_left_source( 'example.fr' ) );
 	}
 
+	public function test_a_listed_domain_that_became_the_main_domain_has_not_left_its_source(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'example.fr' => $this->stored_row( 'wpml', 'GTM-FR' ) ) );
+		$this->wpml_with_domains( array( 'fr' => 'example.fr' ) );
+		// wp-env pins the Site Address in WP_HOME, which WordPress applies on this filter at priority 10.
+		add_filter(
+			'option_home',
+			static function () {
+				return 'https://example.fr';
+			},
+			20
+		);
+
+		$this->assertFalse( GTM_Server_Side_Domain_Rows::has_left_source( 'example.fr' ) );
+	}
+
 	public function test_a_domain_not_stored_yet_has_not_left_its_source(): void {
 		$this->wpml_with_domains( array( 'fr' => 'example.fr' ) );
 

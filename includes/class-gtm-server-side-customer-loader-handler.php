@@ -200,7 +200,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 			$sent[ $key ]     = array( $url, $args );
 			$requests[ $key ] = array(
 				'url'     => $url,
-				'headers' => $args['headers'],
+				'headers' => $this->request_headers( $url, $args ),
 				'data'    => $args['body'],
 				'type'    => $args['method'],
 				'options' => $this->requests_options( $url, $args ),
@@ -235,6 +235,26 @@ class GTM_Server_Side_Customer_Loader_Handler {
 		}
 
 		return $responses;
+	}
+
+	/**
+	 * The headers of one request, with its cookies, set the way
+	 * WP_Http::request() sets them: Requests::request_multiple() sends no
+	 * cookie jar of its own.
+	 *
+	 * @param string $url  URL.
+	 * @param array  $args Request arguments, after `http_request_args`.
+	 * @return array<string, string>
+	 */
+	private function request_headers( $url, $args ) {
+		$headers = is_array( $args['headers'] ) ? $args['headers'] : WP_Http::processHeaders( $args['headers'] )['headers'];
+		if ( ! empty( $args['cookies'] ) ) {
+			$data    = $args['body'];
+			$type    = $args['method'];
+			$options = array();
+			WP_Http::normalize_cookies( $args['cookies'] )->before_request( $url, $headers, $data, $type, $options );
+		}
+		return $headers;
 	}
 
 	/**
@@ -334,7 +354,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 	 */
 	public function get_row_request_context( $row, $host ) {
 		if ( GTM_Server_Side_Helpers::has_same_origin_settings() ) {
-			return $this->get_proxy_request_context( (string) ( $row['web_container_id'] ?? '' ), $host );
+			return $this->get_proxy_request_context( (string) ( $row['web_container_id'] ?? '' ), self::with_home_port( $host ) );
 		}
 
 		return $this->get_direct_request_context(
@@ -406,17 +426,21 @@ class GTM_Server_Side_Customer_Loader_Handler {
 	 * @return array|WP_Error
 	 */
 	private function get_same_origin_request_context() {
-		$parsed_url = wp_parse_url( (string) get_option( 'home' ) );
-		$domain     = '';
+		$host = (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_HOST );
 
-		if ( ! empty( $parsed_url['host'] ) ) {
-			$domain = $parsed_url['host'];
-			if ( ! empty( $parsed_url['port'] ) ) {
-				$domain .= ':' . $parsed_url['port'];
-			}
-		}
+		return $this->get_proxy_request_context( GTM_Server_Side_Helpers::get_raw_gtm_container_id(), '' === $host ? '' : self::with_home_port( $host ) );
+	}
 
-		return $this->get_proxy_request_context( GTM_Server_Side_Helpers::get_raw_gtm_container_id(), $domain );
+	/**
+	 * A host as the Stape API takes it for the loader's domain: with the
+	 * Site Address's port, which every listed domain is served on.
+	 *
+	 * @param string $host A host without a port.
+	 * @return string
+	 */
+	private static function with_home_port( $host ) {
+		$port = GTM_Server_Side_Helpers::get_home_port();
+		return '' === $port ? $host : $host . ':' . $port;
 	}
 
 	/**

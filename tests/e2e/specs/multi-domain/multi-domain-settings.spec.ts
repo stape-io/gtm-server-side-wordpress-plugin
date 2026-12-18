@@ -1,11 +1,11 @@
 import { expect, test } from '../../fixtures';
 import {
 	emptyDomainRow,
-	inactiveMultiDomainSource,
 	MATRIX_HOSTS,
 	MULTI_DOMAIN,
 	MULTI_DOMAIN_EXCLUSIVE,
 	multiDomainSourceLabel,
+	multiDomainSourcePlugin,
 } from '../../fixtures/multi-domain';
 
 const DOMAINS = 'gtm_server_side_domains';
@@ -19,6 +19,7 @@ test( 'Use multiple domains is off by default @T00000000', MULTI_DOMAIN, async (
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 
+	await expect( adminSettingsPage.multiDomainsTitle ).toHaveText( 'Use multiple domains Beta' );
 	await expect( adminSettingsPage.multiDomainsCheckbox ).not.toBeChecked();
 	await expect( adminSettingsPage.domainsTable ).toBeHidden();
 	await expect( adminSettingsPage.webContainerIdInput ).toBeVisible();
@@ -41,9 +42,9 @@ test( 'Turning on Use multiple domains lists the default domain first, then the 
 		'Cookie Keeper',
 	] );
 	await expect( adminSettingsPage.domainRowHeaders ).toHaveText( [
-		`${ new URL( baseURL! ).hostname } DEFAULT From WordPress settings`,
-		`${ MATRIX_HOSTS.de } From ${ source } Not set up: same as today`,
-		`${ MATRIX_HOSTS.fr } From ${ source } Not set up: same as today`,
+		`${ new URL( baseURL! ).hostname } DEFAULT`,
+		MATRIX_HOSTS.de,
+		MATRIX_HOSTS.fr,
 	] );
 	await expect( adminSettingsPage.defaultDomainRowFields ).toHaveCount( 4 );
 } );
@@ -99,7 +100,6 @@ test( 'A domain\'s Cookie Keeper can be ticked only with its own Server GTM cont
 } );
 
 test( 'Turning Use multiple domains off and on again keeps the domain rows @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin } ) => {
-	const source = multiDomainSourceLabel();
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -113,22 +113,6 @@ test( 'Turning Use multiple domains off and on again keeps the domain rows @T000
 
 	await adminSettingsPage.setMultipleDomains( true );
 	await expect( adminSettingsPage.domainField( MATRIX_HOSTS.fr, 'Web GTM ID' ) ).toHaveValue( 'GTM-FR12345' );
-	await expect( adminSettingsPage.domainRow( MATRIX_HOSTS.fr ).getByRole( 'rowheader' ) ).toHaveText( `${ MATRIX_HOSTS.fr } From ${ source } Own setup` );
-} );
-
-test( 'A domain row reads Own setup once any field is filled, and Not set up when all are empty @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
-	const source = multiDomainSourceLabel();
-	await loginAsAdmin();
-	await adminSettingsPage.goto( 'general' );
-	await adminSettingsPage.setSameOriginProxy( false );
-	await adminSettingsPage.setMultipleDomains( true );
-	const rowHeader = adminSettingsPage.domainRow( MATRIX_HOSTS.de ).getByRole( 'rowheader' );
-
-	await adminSettingsPage.domainField( MATRIX_HOSTS.de, 'Server GTM container URL' ).fill( 'https://sgtm.example.test' );
-	await expect( rowHeader ).toHaveText( `${ MATRIX_HOSTS.de } From ${ source } Own setup` );
-
-	await adminSettingsPage.domainField( MATRIX_HOSTS.de, 'Server GTM container URL' ).clear();
-	await expect( rowHeader ).toHaveText( `${ MATRIX_HOSTS.de } From ${ source } Not set up: same as today` );
 } );
 
 test( 'Empty domain fields show placeholders of the format they expect @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
@@ -164,10 +148,10 @@ test( 'The default domain\'s validation message moves with its field into the do
 test( 'A domain that left its source plugin shows No longer in that plugin with its settings, and only its row has Delete @T00000000', MULTI_DOMAIN, async ( {
 	adminSettingsPage,
 	loginAsAdmin,
-	writeStoredArrayOption,
+	writeStoredOptions,
 } ) => {
 	const source = multiDomainSourceLabel();
-	await writeStoredArrayOption( DOMAINS, { [ MATRIX_HOSTS.fr ]: EMPTY_ROW, [ MATRIX_HOSTS.other ]: LEFT_ROW } );
+	await writeStoredOptions( { [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: EMPTY_ROW, [ MATRIX_HOSTS.other ]: LEFT_ROW } } );
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -175,9 +159,9 @@ test( 'A domain that left its source plugin shows No longer in that plugin with 
 
 	await expect( adminSettingsPage.domainRowHeaders ).toHaveText( [
 		/\bDEFAULT\b/,
-		`${ MATRIX_HOSTS.de } From ${ source } Not set up: same as today`,
-		`${ MATRIX_HOSTS.fr } From ${ source } Not set up: same as today`,
-		`${ MATRIX_HOSTS.other } No longer in ${ source } Own setup Delete`,
+		MATRIX_HOSTS.de,
+		MATRIX_HOSTS.fr,
+		`${ MATRIX_HOSTS.other } No longer in ${ source } Delete`,
 	] );
 	await expect( adminSettingsPage.domainField( MATRIX_HOSTS.other, 'Web GTM ID' ) ).toHaveValue( 'GTM-LEFT123' );
 	await expect( adminSettingsPage.domainDeleteButtons ).toHaveCount( 1 );
@@ -189,10 +173,10 @@ test( 'Delete removes a domain that left its source plugin, without asking, when
 	adminSettingsPage,
 	loginAsAdmin,
 	storedArrayOption,
-	writeStoredArrayOption,
+	writeStoredOptions,
 } ) => {
 	const filledFr = { ...EMPTY_ROW, web_container_id: 'GTM-FR12345' };
-	await writeStoredArrayOption( DOMAINS, { [ MATRIX_HOSTS.fr ]: filledFr, [ MATRIX_HOSTS.other ]: LEFT_ROW } );
+	await writeStoredOptions( { [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: filledFr, [ MATRIX_HOSTS.other ]: LEFT_ROW } } );
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -206,22 +190,27 @@ test( 'Delete removes a domain that left its source plugin, without asking, when
 	await expect( adminSettingsPage.domainDeleteButtons ).toHaveCount( 0 );
 } );
 
-test( 'The domains of a source plugin that is not active show as having left it @T00000000', MULTI_DOMAIN, async ( {
+test( 'When the source plugin is deactivated, all its domains show as having left it @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	adminSettingsPage,
 	loginAsAdmin,
-	writeStoredArrayOption,
+	requestUtils,
+	writeStoredOptions,
 } ) => {
-	const inactive = inactiveMultiDomainSource();
-	await writeStoredArrayOption( DOMAINS, { [ MATRIX_HOSTS.other ]: { ...EMPTY_ROW, source: inactive.source } } );
+	const source = multiDomainSourceLabel();
+	await writeStoredOptions( { [ DOMAINS ]: { [ MATRIX_HOSTS.de ]: EMPTY_ROW, [ MATRIX_HOSTS.fr ]: LEFT_ROW } } );
+	await requestUtils.deactivatePlugin( multiDomainSourcePlugin() );
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
 	await adminSettingsPage.setMultipleDomains( true );
 
-	await expect( adminSettingsPage.domainRowHeader( MATRIX_HOSTS.other ) ).toHaveText(
-		`${ MATRIX_HOSTS.other } No longer in ${ inactive.label } Not set up: same as today Delete`
-	);
-	await expect( adminSettingsPage.domainsFoundPill ).toHaveText( `2 domains found in ${ multiDomainSourceLabel() }` );
+	await expect( adminSettingsPage.domainRowHeaders ).toHaveText( [
+		/\bDEFAULT\b/,
+		`${ MATRIX_HOSTS.de } No longer in ${ source } Delete`,
+		`${ MATRIX_HOSTS.fr } No longer in ${ source } Delete`,
+	] );
+	await expect( adminSettingsPage.domainField( MATRIX_HOSTS.fr, 'Web GTM ID' ) ).toHaveValue( 'GTM-LEFT123' );
+	await expect( adminSettingsPage.domainsFoundPill ).toHaveText( 'No domains found in WPML, Polylang or TranslatePress' );
 } );
 
 test( 'A domain whose custom loader fails shows why in its own row under Stape container ID, and no other row does @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin } ) => {
@@ -240,9 +229,38 @@ test( 'A domain whose custom loader fails shows why in its own row under Stape c
 	await expect( async () => {
 		await adminSettingsPage.goto( 'general' );
 		await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.fr ) ).toHaveText(
-			'The custom loader could not be fetched from Stape. The plugin retries every 3 hours. Reason: Blocked by the e2e Stape API block',
+			'Custom loader not fetched, retried every 3 hours: Blocked by the e2e Stape API block',
 			{ timeout: 1_000 }
 		);
 	} ).toPass();
 	await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.de ) ).toHaveCount( 0 );
+} );
+
+test( 'With the same-origin proxy on, a domain whose custom loader failed shows why under Web GTM ID @T00000000', MULTI_DOMAIN, async ( {
+	adminSettingsPage,
+	loginAsAdmin,
+	writeStoredOptions,
+} ) => {
+	await writeStoredOptions( {
+		gtm_server_side_same_origin_enable: 'yes',
+		gtm_server_side_same_origin_path: '/metrics',
+		gtm_server_side_same_origin_api_key: 'e2e:proxy:key:test',
+		gtm_server_side_multi_domain_enable: 'yes',
+		[ DOMAINS ]: {
+			[ MATRIX_HOSTS.fr ]: { ...EMPTY_ROW, web_container_id: 'GTM-FR12345' },
+			[ MATRIX_HOSTS.de ]: { ...EMPTY_ROW, web_container_id: 'GTM-DE12345' },
+		},
+		gtm_server_side_domain_loaders: {
+			[ MATRIX_HOSTS.fr ]: { js: '', error: 'Blocked by the e2e Stape API block' },
+			[ MATRIX_HOSTS.de ]: { js: '<script>/* de */</script>', error: '' },
+		},
+	} );
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+
+	await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.fr, 'Web GTM ID' ) ).toBeVisible();
+	await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.fr, 'Web GTM ID' ) ).toHaveText(
+		'Custom loader not fetched, retried every 3 hours: Blocked by the e2e Stape API block'
+	);
+	await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.de, 'Web GTM ID' ) ).toHaveCount( 0 );
 } );

@@ -25,6 +25,24 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 	);
 
 	/**
+	 * The fr row's loader, as fetched through the Container API key for the
+	 * Proxy path.
+	 */
+	const FR_LOADER = array(
+		'js'     => '<script>fr loader</script>',
+		'error'  => '',
+		'inputs' => array(
+			'web_container_id'      => 'GTM-FR',
+			'web_container_url'     => '',
+			'web_identifier'        => '',
+			'cookie_keeper'         => '',
+			'same_origin_path'      => '/gtm',
+			'same_origin_port'      => '8889',
+			'same_origin_container' => 'sgtmid',
+		),
+	);
+
+	/**
 	 * A listed domain whose row has every field empty.
 	 */
 	const EMPTY_ROW = array(
@@ -61,10 +79,7 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 		update_option(
 			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
 			array(
-				'fr.localhost' => array(
-					'js'    => '<script>fr loader</script>',
-					'error' => '',
-				),
+				'fr.localhost' => self::FR_LOADER,
 			)
 		);
 	}
@@ -166,9 +181,11 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
 			array(
 				'shop.fr' => array(
-					'js'    => '<script>fr loader</script>',
-					'error' => '',
-				),
+					'inputs' => array(
+						'same_origin_path' => '/store/gtm',
+						'same_origin_port' => '',
+					) + self::FR_LOADER['inputs'],
+				) + self::FR_LOADER,
 			)
 		);
 

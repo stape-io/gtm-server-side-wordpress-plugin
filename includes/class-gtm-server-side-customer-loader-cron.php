@@ -27,13 +27,13 @@ class GTM_Server_Side_Customer_Loader_Cron {
 	 * @return void
 	 */
 	protected function init() {
-		if ( ! $this->has_missing_loader() ) {
-			return;
-		}
-
-		add_action( 'init', array( $this, 'activation' ) );
+		// A retry scheduled before a save fetched every loader still needs run() to clear itself.
 		add_filter( 'cron_schedules', array( $this, 'cron_schedules' ) ); // phpcs:ignore WordPress.WP.CronInterval.ChangeDetected
 		add_action( self::HOOK, array( $this, 'run' ) );
+
+		if ( $this->has_missing_loader() ) {
+			add_action( 'init', array( $this, 'activation' ) );
+		}
 	}
 
 	/**
