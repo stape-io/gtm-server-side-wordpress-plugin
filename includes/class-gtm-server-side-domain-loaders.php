@@ -198,7 +198,7 @@ class GTM_Server_Side_Domain_Loaders {
 	 */
 	public static function loader_for( $host, $row ) {
 		$entry = self::stored()[ $host ] ?? array();
-		if ( ! self::needs_loader( $row ) || ! is_array( $entry['inputs'] ?? null ) || self::loader_inputs( $entry['inputs'] ) !== self::loader_inputs( $row ) ) {
+		if ( ! self::needs_loader( $row ) || ! is_array( $entry['inputs'] ?? null ) || self::stored_inputs( $entry['inputs'] ) !== self::loader_inputs( $row ) ) {
 			return '';
 		}
 		return (string) ( $entry['js'] ?? '' );
@@ -272,6 +272,27 @@ class GTM_Server_Side_Domain_Loaders {
 			$inputs['same_origin_container'] = null === $key ? '' : (string) $key[1];
 		}
 		return $inputs;
+	}
+
+	/**
+	 * The inputs a stored loader was fetched for, in the shape of
+	 * loader_inputs(): its row's fields, and the Same Origin inputs only if
+	 * it was fetched while Same Origin was on.
+	 *
+	 * @param array<string, string> $inputs A stored entry's inputs.
+	 * @return array<string, string>
+	 */
+	private static function stored_inputs( array $inputs ) {
+		$stored = array();
+		foreach ( GTM_Server_Side_Domain_Rows::FIELDS as $field ) {
+			$stored[ $field ] = (string) ( $inputs[ $field ] ?? '' );
+		}
+		foreach ( array( 'same_origin_path', 'same_origin_container' ) as $name ) {
+			if ( isset( $inputs[ $name ] ) ) {
+				$stored[ $name ] = (string) $inputs[ $name ];
+			}
+		}
+		return $stored;
 	}
 
 	/**
