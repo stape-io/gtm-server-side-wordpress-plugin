@@ -482,9 +482,11 @@ class DomainResolverTest extends WP_UnitTestCase {
 
 	/**
 	 * Saving a row with a new Stape container ID generates its disguised
-	 * values again, and leaves the other row's alone.
+	 * values again, and leaves the other row's and the default setup's alone.
 	 */
 	public function test_a_rows_disguised_values_follow_its_saved_stape_container_id(): void {
+		set_transient( 'gtm_server_side_web_container_id__generated', 'kQ=aWQ9R1RNLURFRkFVTFQ%3D&sort=asc' );
+		set_transient( 'gtm_server_side_web_identifier__generated', 'x7Kdefaultstape' );
 		$de_row = array( 'web_container_id' => 'GTM-DE' ) + self::FR_ROW;
 		$this->store_rows( array( 'de.localhost' => $de_row ) );
 		$this->setup_for( 'de.localhost' );
@@ -508,6 +510,8 @@ class DomainResolverTest extends WP_UnitTestCase {
 		$this->assertStringEndsWith( 'frstape2', GTM_Server_Side_Helpers::get_gtm_container_identifier() );
 		$this->setup_for( 'de.localhost' );
 		$this->assertSame( $de_identifier, GTM_Server_Side_Helpers::get_gtm_container_identifier() );
+		$this->assertSame( 'kQ=aWQ9R1RNLURFRkFVTFQ%3D&sort=asc', get_transient( 'gtm_server_side_web_container_id__generated' ) );
+		$this->assertSame( 'x7Kdefaultstape', get_transient( 'gtm_server_side_web_identifier__generated' ) );
 	}
 
 	/**
