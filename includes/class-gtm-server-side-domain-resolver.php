@@ -243,7 +243,7 @@ class GTM_Server_Side_Domain_Resolver {
 	 * @param array<string, array<string, string>> $rows The rows, by normalised host.
 	 * @return string|null Null when no row matches.
 	 */
-	private static function matching_host( $host, $rows ) {
+	public static function matching_host( $host, $rows ) {
 		$other = 0 === strpos( $host, 'www.' ) ? substr( $host, 4 ) : 'www.' . $host;
 		foreach ( array( $host, $other ) as $candidate ) {
 			if ( isset( $rows[ $candidate ] ) ) {

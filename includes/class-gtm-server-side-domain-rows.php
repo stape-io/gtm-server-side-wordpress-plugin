@@ -105,6 +105,17 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
+	 * Whether `$host` is a listed domain, matched as the resolver matches a
+	 * visitor's host.
+	 *
+	 * @param string $host A normalised host.
+	 * @return bool
+	 */
+	public static function is_listed( $host ) {
+		return null !== GTM_Server_Side_Domain_Resolver::matching_host( $host, self::listed() );
+	}
+
+	/**
 	 * Whether `$host` has a stored row that no source lists any more: the
 	 * domain was removed there, or its source plugin left its
 	 * domain-per-language mode or was deactivated. Only such a row can be
