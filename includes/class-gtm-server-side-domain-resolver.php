@@ -73,6 +73,24 @@ class GTM_Server_Side_Domain_Resolver {
 	}
 
 	/**
+	 * The domain the request's cookies are set for: the current domain,
+	 * unless the browser would reject a cookie for it. That happens when the
+	 * current domain fell back to home_url()'s host on a visitor's host that
+	 * is neither it nor under it (shop.de with home shop.com); the cookie
+	 * then goes to the visitor's own host.
+	 *
+	 * @return string
+	 */
+	public static function cookie_domain() {
+		$domain = self::current_domain();
+		$host   = self::has_browser() ? self::host_header() : '';
+		if ( '' === $host || $host === $domain || '.' . $domain === substr( $host, -strlen( '.' . $domain ) ) ) {
+			return $domain;
+		}
+		return $host;
+	}
+
+	/**
 	 * home_url()'s host, the current domain before multiple domains.
 	 *
 	 * @return string
@@ -243,7 +261,7 @@ class GTM_Server_Side_Domain_Resolver {
 	 * @param array<string, array<string, string>> $rows The rows, by normalised host.
 	 * @return string|null Null when no row matches.
 	 */
-	private static function matching_host( $host, $rows ) {
+	public static function matching_host( $host, $rows ) {
 		$other = 0 === strpos( $host, 'www.' ) ? substr( $host, 4 ) : 'www.' . $host;
 		foreach ( array( $host, $other ) as $candidate ) {
 			if ( isset( $rows[ $candidate ] ) ) {

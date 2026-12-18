@@ -105,6 +105,17 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
+	 * Whether `$host` is a listed domain, matched as the resolver matches a
+	 * visitor's host.
+	 *
+	 * @param string $host A normalised host.
+	 * @return bool
+	 */
+	public static function is_listed( $host ) {
+		return null !== GTM_Server_Side_Domain_Resolver::matching_host( $host, self::listed() );
+	}
+
+	/**
 	 * Whether `$host` has a stored row that no source lists any more: the
 	 * domain was removed there, or its source plugin left its
 	 * domain-per-language mode or was deactivated. Only such a row can be
@@ -116,6 +127,26 @@ class GTM_Server_Side_Domain_Rows {
 	 */
 	public static function has_left_source( $host ) {
 		return isset( self::stored()[ $host ] ) && ! self::is_main_domain( $host ) && ! isset( self::source_domains()[ $host ] );
+	}
+
+	/**
+	 * `$url`, a URL of this site, on a listed domain: with the scheme and port
+	 * the domain's source gives, or the site's own when it gives none or no
+	 * longer lists the domain.
+	 *
+	 * @param string $host A host, as listed() keys it.
+	 * @param string $url  An absolute URL on the main domain.
+	 * @return string
+	 */
+	public static function url_on( $host, $url ) {
+		$site      = wp_parse_url( $url );
+		$listed_as = array_column( self::source_entries(), 'listed_as', 'host' )[ $host ] ?? '';
+		$listed    = wp_parse_url( false === strpos( $listed_as, '://' ) ? '//' . $listed_as : $listed_as );
+		$origin    = isset( $listed['scheme'] ) || isset( $listed['port'] ) ? $listed : $site;
+
+		return ( $origin['scheme'] ?? $site['scheme'] ) . '://' . $host
+			. ( isset( $origin['port'] ) ? ':' . $origin['port'] : '' )
+			. ( $site['path'] ?? '' );
 	}
 
 	/**
@@ -266,20 +297,33 @@ class GTM_Server_Side_Domain_Rows {
 	 * @return array<string, string>
 	 */
 	private static function source_domains() {
+		return array_column( self::source_entries(), 'source', 'host' );
+	}
+
+	/**
+	 * The domains the source plugin lists now, without the main domain: each
+	 * one's host, its source, and what the source lists it as, which may be a
+	 * URL with a scheme and port.
+	 *
+	 * @return array<int, array{host: string, source: string, listed_as: string}>
+	 */
+	private static function source_entries() {
 		$by_source = array(
 			self::SOURCE_WPML           => self::wpml_domains(),
 			self::SOURCE_POLYLANG       => self::polylang_domains(),
 			self::SOURCE_TRANSLATEPRESS => self::translatepress_domains(),
 		);
-		$domains   = array();
-		foreach ( $by_source as $source => $hosts ) {
-			foreach ( $hosts as $host ) {
-				if ( '' !== $host && ! self::is_main_domain( $host ) && ! isset( $domains[ $host ] ) ) {
-					$domains[ $host ] = $source;
+		$entries   = array();
+		foreach ( $by_source as $source => $domains ) {
+			foreach ( $domains as $listed_as ) {
+				$listed_as = trim( $listed_as );
+				$host      = self::normalise_host( $listed_as );
+				if ( '' !== $host && ! self::is_main_domain( $host ) && ! isset( $entries[ $host ] ) ) {
+					$entries[ $host ] = compact( 'host', 'source', 'listed_as' );
 				}
 			}
 		}
-		return $domains;
+		return array_values( $entries );
 	}
 
 	/**
@@ -290,7 +334,7 @@ class GTM_Server_Side_Domain_Rows {
 	 * count, hidden ones included: the `wpml_active_languages` filter is the
 	 * language switcher's and leaves hidden languages out.
 	 *
-	 * @return string[] Hosts, normalised.
+	 * @return string[] Domains, as it stores them.
 	 */
 	private static function wpml_domains() {
 		if ( self::WPML_NEGOTIATION_DOMAINS !== (int) apply_filters( 'wpml_setting', 0, 'language_negotiation_type' ) ) {
@@ -303,14 +347,14 @@ class GTM_Server_Side_Domain_Rows {
 			return array();
 		}
 		$domains = array_intersect_key( $domains, $active );
-		return array_map( array( self::class, 'normalise_host' ), array_map( 'strval', array_values( $domains ) ) );
+		return array_map( 'strval', array_values( $domains ) );
 	}
 
 	/**
 	 * Polylang's language domains, while it is active and sets the language
 	 * from the domain.
 	 *
-	 * @return string[] Hosts, normalised.
+	 * @return string[] Domains, as it stores them.
 	 */
 	private static function polylang_domains() {
 		if ( ! defined( 'POLYLANG_VERSION' ) ) {
@@ -324,27 +368,27 @@ class GTM_Server_Side_Domain_Rows {
 		) {
 			return array();
 		}
-		return array_map( array( self::class, 'normalise_host' ), array_map( 'strval', $options['domains'] ) );
+		return array_map( 'strval', $options['domains'] );
 	}
 
 	/**
 	 * TranslatePress's language domains, from its Multiple Domains add-on's
 	 * `trp-multiple-domains` setting, while TranslatePress is active.
 	 *
-	 * @return string[] Hosts, normalised.
+	 * @return string[] Domains, as it stores them.
 	 */
 	private static function translatepress_domains() {
 		if ( ! class_exists( 'TRP_Translate_Press' ) ) {
 			return array();
 		}
 		$settings = get_option( 'trp_settings' );
-		$hosts    = array();
+		$domains  = array();
 		foreach ( (array) ( $settings['trp-multiple-domains'] ?? array() ) as $mapping ) {
 			if ( is_array( $mapping ) && self::TRANSLATEPRESS_DOMAIN_ENABLED === ( $mapping['enabled'] ?? '' ) ) {
-				$hosts[] = self::normalise_host( (string) ( $mapping['domain'] ?? '' ) );
+				$domains[] = (string) ( $mapping['domain'] ?? '' );
 			}
 		}
-		return $hosts;
+		return $domains;
 	}
 
 	/**

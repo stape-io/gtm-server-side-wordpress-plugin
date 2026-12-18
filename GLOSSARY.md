@@ -73,6 +73,8 @@ _Avoid_: orphaned, removed domain
 
 **Current domain**:
 The host a page builds its Same Origin URL and its `_sbp` cookie domain from.
+When the browser would reject a cookie for it (a host with no filled row
+outside home_url()'s host), the cookie goes to the visitor's own host instead.
 _Avoid_: request host (for this), active domain
 
 ### Testing
