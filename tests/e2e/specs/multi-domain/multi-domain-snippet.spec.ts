@@ -254,3 +254,34 @@ test( 'An excluded user role gets no GTM snippet on a listed domain with its own
 	expect( await storefrontPage.source() ).not.toMatch( GTM_BLOCK );
 	expect( storefrontPage.requestedUrls( 'gtm.js' ) ).toEqual( [] );
 } );
+
+test( 'Cookie Keeper on for fr and off for de sets `_sbp` for .fr.localhost on fr, and neither sets nor deletes it on de @T00000000', MULTI_DOMAIN, async ( {
+	writeStoredOptions,
+	storefrontPage,
+} ) => {
+	await writeStoredOptions( {
+		...DEFAULT_SETUP,
+		[ TOGGLE ]: 'yes',
+		[ DOMAINS ]: {
+			[ MATRIX_HOSTS.fr ]: { ...FR_ROW, web_identifier: 'frstape1', cookie_keeper: 'yes' },
+			[ MATRIX_HOSTS.de ]: { ...DE_ROW, web_identifier: 'destape1', cookie_keeper: '' },
+		},
+	} );
+
+	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.fr } );
+	const [ set, ...more ] = await storefrontPage.setCookieHeaders( '_sbp' );
+	expect( more ).toEqual( [] );
+	expect( set ).toMatch( /^_sbp=[0-9a-f]{32}; expires=[^;]+; Max-Age=63072000; path=\/; domain=\.fr\.localhost; secure; SameSite=lax$/ );
+	const frCookie = await storefrontPage.cookie( '_sbp', { host: MATRIX_HOSTS.fr } );
+	expect( frCookie?.domain ).toBe( '.fr.localhost' );
+
+	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.de } );
+	// WordPress's German language pack, where installed, shortens `de-DE` to `de`.
+	expect( await storefrontPage.language() ).toMatch( /^de(-DE)?$/ );
+	expect( await storefrontPage.setCookieHeaders( '_sbp' ) ).toEqual( [] );
+	expect( await storefrontPage.cookie( '_sbp', { host: MATRIX_HOSTS.de } ) ).toBeUndefined();
+
+	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.fr } );
+	expect( await storefrontPage.setCookieHeaders( '_sbp' ) ).toEqual( [] );
+	expect( ( await storefrontPage.cookie( '_sbp', { host: MATRIX_HOSTS.fr } ) )?.value ).toBe( frCookie?.value );
+} );

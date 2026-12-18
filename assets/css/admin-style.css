@@ -72,7 +72,7 @@
 	padding-top: 20px;
 }
 
-.gtm-so-beta {
+.gtm-label-beta {
 	display: inline-block;
 	margin-left: 8px;
 	padding: 2px 6px;
@@ -338,6 +338,18 @@
 
 #gtm-server-side-admin-settings:has( #gtm_server_side_same_origin_enable:checked ) .gtm-md-col-direct {
 	display: none;
+}
+
+.gtm-md-col-same-origin {
+	display: none;
+}
+
+#gtm-server-side-admin-settings:has( #gtm_server_side_same_origin_enable:checked ) .gtm-md-col-same-origin {
+	display: table-cell;
+}
+
+#gtm-server-side-admin-settings .js-gtm-md-same-origin {
+	padding-left: 0;
 }
 
 .gtm-md-table {
