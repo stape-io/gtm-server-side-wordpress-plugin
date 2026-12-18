@@ -256,7 +256,8 @@ class GTM_Server_Side_Domain_Loaders {
 
 	/**
 	 * What a row's loader is built from: its fields, and while Same Origin
-	 * is on, the Proxy path and the Container API key's container.
+	 * is on, the Proxy path under the Site Address, the Site Address's port
+	 * and the Container API key's container.
 	 *
 	 * @param array<string, string> $row A stored row.
 	 * @return array<string, string>
@@ -268,7 +269,8 @@ class GTM_Server_Side_Domain_Loaders {
 		}
 		if ( GTM_Server_Side_Helpers::has_same_origin_settings() ) {
 			$key                             = GTM_Server_Side_Helpers::parse_stape_api_key( GTM_Server_Side_Helpers::get_same_origin_api_key() );
-			$inputs['same_origin_path']      = GTM_Server_Side_Helpers::get_raw_same_origin_path();
+			$inputs['same_origin_path']      = GTM_Server_Side_Helpers::get_same_origin_base_path();
+			$inputs['same_origin_port']      = GTM_Server_Side_Helpers::get_home_port();
 			$inputs['same_origin_container'] = null === $key ? '' : (string) $key[1];
 		}
 		return $inputs;
@@ -287,7 +289,7 @@ class GTM_Server_Side_Domain_Loaders {
 		foreach ( GTM_Server_Side_Domain_Rows::FIELDS as $field ) {
 			$stored[ $field ] = (string) ( $inputs[ $field ] ?? '' );
 		}
-		foreach ( array( 'same_origin_path', 'same_origin_container' ) as $name ) {
+		foreach ( array( 'same_origin_path', 'same_origin_port', 'same_origin_container' ) as $name ) {
 			if ( isset( $inputs[ $name ] ) ) {
 				$stored[ $name ] = (string) $inputs[ $name ];
 			}

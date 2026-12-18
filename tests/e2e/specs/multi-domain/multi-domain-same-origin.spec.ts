@@ -28,14 +28,16 @@ const DE_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-DESAME1' };
 
 /**
  * The inputs a row's loader was fetched for in Same Origin mode: its fields,
- * the site's Proxy path and the container from the Container API key below.
+ * the site's Proxy path and port, and the container from the Container API
+ * key below.
  */
-function proxyInputs( row: Record< string, string > ): Record< string, string > {
+function proxyInputs( row: Record< string, string >, port: string ): Record< string, string > {
 	const { source: _source, ...fields } = row;
-	return { ...fields, same_origin_path: '/metrics', same_origin_container: 'proxy' };
+	return { ...fields, same_origin_path: '/metrics', same_origin_port: port, same_origin_container: 'proxy' };
 }
 
-const SAME_ORIGIN = {
+/** Same Origin on, with a loader for the Default setup and each listed domain, on the site at `baseURL`. */
+const sameOrigin = ( baseURL: string | undefined ) => ( {
 	gtm_server_side_web_container_id: 'GTM-DEFAULT',
 	gtm_server_side_same_origin_api_key: 'e2e:proxy:key:test',
 	gtm_server_side_gtm_custom_loader_from_api: loader( 'defaultloader', 'GTM-DEFAULT' ),
@@ -45,19 +47,20 @@ const SAME_ORIGIN = {
 		[ MATRIX_HOSTS.de ]: DE_ROW,
 	},
 	[ LOADERS ]: {
-		[ MATRIX_HOSTS.fr ]: { js: loader( 'frloader', 'GTM-FRSAME1' ), error: '', inputs: proxyInputs( FR_ROW ) },
-		[ MATRIX_HOSTS.de ]: { js: loader( 'deloader', 'GTM-DESAME1' ), error: '', inputs: proxyInputs( DE_ROW ) },
+		[ MATRIX_HOSTS.fr ]: { js: loader( 'frloader', 'GTM-FRSAME1' ), error: '', inputs: proxyInputs( FR_ROW, new URL( baseURL ?? '' ).port ) },
+		[ MATRIX_HOSTS.de ]: { js: loader( 'deloader', 'GTM-DESAME1' ), error: '', inputs: proxyInputs( DE_ROW, new URL( baseURL ?? '' ).port ) },
 	},
-} as const;
+} ) as const;
 
 /** What the proxy answered to the loader request of the page goto() opened. */
 const LOADER_REQUEST = '/metrics/';
 
 test( 'Two listed domains with their own Web GTM IDs load GTM through the proxy on their own host, which forwards that host as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	baseURL,
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
-	await writeStoredOptions( SAME_ORIGIN );
+	await writeStoredOptions( sameOrigin( baseURL ) );
 
 	for ( const [ host, name, id ] of [
 		[ MATRIX_HOSTS.fr, 'frloader', 'GTM-FRSAME1' ],
@@ -77,10 +80,11 @@ test( 'Two listed domains with their own Web GTM IDs load GTM through the proxy 
 // Polylang sends a page on www.fr.localhost to fr.localhost itself, so the
 // www. spelling is checked on the proxy, which answers before it.
 test( 'The proxy on the www. spelling of a listed domain forwards that spelling as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	baseURL,
 	writeStoredOptions,
 	sameOriginProxy,
 } ) => {
-	await writeStoredOptions( SAME_ORIGIN );
+	await writeStoredOptions( sameOrigin( baseURL ) );
 
 	const response = await sameOriginProxy.get( '/metrics/frloader.load?id=GTM-FRSAME1', { host: MATRIX_HOSTS.wwwFr } );
 
@@ -89,10 +93,11 @@ test( 'The proxy on the www. spelling of a listed domain forwards that spelling 
 } );
 
 test( 'With Same Origin on, the main domain and a host no row lists keep the default loader and the main domain as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	baseURL,
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
-	await writeStoredOptions( SAME_ORIGIN );
+	await writeStoredOptions( sameOrigin( baseURL ) );
 
 	for ( const host of [ undefined, MATRIX_HOSTS.other ] ) {
 		await storefrontPage.goto( '/', { host } );
@@ -106,10 +111,11 @@ test( 'With Same Origin on, the main domain and a host no row lists keep the def
 // As before multiple domains: the main domain, unless the multilingual plugin
 // filters home_url() to the visitor's, as TranslatePress's real add-on does.
 test( 'With the toggle off, every host keeps the default loader and the host of its home_url() as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	baseURL,
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
-	await writeStoredOptions( { ...SAME_ORIGIN, [ TOGGLE ]: '' } );
+	await writeStoredOptions( { ...sameOrigin( baseURL ), [ TOGGLE ]: '' } );
 
 	for ( const host of [ MATRIX_HOSTS.fr, MATRIX_HOSTS.de ] ) {
 		await storefrontPage.goto( '/wp-json/?_fields=home', { host } );

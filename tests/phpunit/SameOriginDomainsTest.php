@@ -37,6 +37,7 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 			'web_identifier'        => '',
 			'cookie_keeper'         => '',
 			'same_origin_path'      => '/gtm',
+			'same_origin_port'      => '8889',
 			'same_origin_container' => 'sgtmid',
 		),
 	);
@@ -179,7 +180,12 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 		update_option(
 			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
 			array(
-				'shop.fr' => self::FR_LOADER,
+				'shop.fr' => array(
+					'inputs' => array(
+						'same_origin_path' => '/store/gtm',
+						'same_origin_port' => '',
+					) + self::FR_LOADER['inputs'],
+				) + self::FR_LOADER,
 			)
 		);
 

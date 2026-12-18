@@ -435,6 +435,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	}
 
 	public function test_in_same_origin_mode_a_filled_row_gets_a_loader_through_the_container_api_key(): void {
+		$this->set_home( 'http://localhost' );
 		$this->turn_same_origin_on();
 		$this->api_answers = array( 'GTM-FR' => '<script src="//fr.localhost/gtm/abcdef.js?id=GTM-FR"></script>' );
 
@@ -471,12 +472,67 @@ class DomainLoadersTest extends WP_UnitTestCase {
 						'web_identifier'        => '',
 						'cookie_keeper'         => '',
 						'same_origin_path'      => '/gtm',
+						'same_origin_port'      => '',
 						'same_origin_container' => 'sgtmid',
 					),
 				),
 			),
 			$this->loaders()
 		);
+	}
+
+	/**
+	 * Every listed domain is served on the site's port, as the Default
+	 * setup's domain is.
+	 */
+	public function test_in_same_origin_mode_a_rows_loader_is_asked_for_on_the_sites_port(): void {
+		$this->set_home( 'http://localhost:8889' );
+		$this->turn_same_origin_on();
+		$this->api_calls = array();
+
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+
+		$this->assertSame( 'fr.localhost:8889', $this->api_calls[0]['body']['domain'] ?? null );
+	}
+
+	/**
+	 * A row's loader requests the Proxy path under the Site Address, so
+	 * moving the site to another sub-directory or port leaves it to refetch.
+	 *
+	 * @dataProvider moved_site_addresses
+	 *
+	 * @param string $home Where the site moves to.
+	 */
+	public function test_moving_the_site_address_leaves_the_rows_loaders_to_refetch( string $home ): void {
+		$this->set_home( 'http://localhost:8889' );
+		$this->turn_same_origin_on();
+		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		$this->assertSame( array(), GTM_Server_Side_Domain_Loaders::missing() );
+
+		$this->set_home( $home );
+
+		$this->assertSame( array( 'fr.localhost' ), GTM_Server_Side_Domain_Loaders::missing() );
+	}
+
+	/**
+	 * @return array<string, array{string}>
+	 */
+	public function moved_site_addresses(): array {
+		return array(
+			'into a sub-directory' => array( 'http://localhost:8889/store' ),
+			'to another port'      => array( 'http://localhost:8890' ),
+		);
+	}
+
+	/**
+	 * Sets the Site Address, which wp-env otherwise pins to WP_HOME.
+	 *
+	 * @param string $home The Site Address.
+	 */
+	private function set_home( string $home ): void {
+		remove_filter( 'option_home', '_config_wp_home' );
+		update_option( 'home', $home );
 	}
 
 	public function test_in_same_origin_mode_a_filled_row_without_a_web_gtm_id_shows_why_it_has_no_loader(): void {
