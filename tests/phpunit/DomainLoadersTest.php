@@ -502,6 +502,20 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$this->assertSame( 'default loader', get_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API ) );
 	}
 
+	public function test_a_first_stored_api_key_while_same_origin_is_off_keeps_the_default_loader(): void {
+		delete_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, '' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/gtm' );
+		$watcher = ( new ReflectionClass( GTM_Server_Side_Customer_Loader_Options_Watcher::class ) )->newInstanceWithoutConstructor();
+		$watcher->init();
+
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'eu:sgtmid:secret' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->fetched_ids() );
+		$this->assertSame( 'default loader', get_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API ) );
+	}
+
 	public function test_the_first_save_of_the_same_origin_settings_refetches_default_too(): void {
 		foreach ( GTM_Server_Side_Domain_Loaders::SAME_ORIGIN_OPTIONS as $option ) {
 			delete_option( $option );
