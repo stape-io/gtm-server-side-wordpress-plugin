@@ -23,6 +23,14 @@ class GTM_Server_Side_Domain_Resolver {
 	private static $matched_host;
 
 	/**
+	 * The current domain the last match found: the visitor's own host,
+	 * normalised with `www.` kept, when a filled row matched it.
+	 *
+	 * @var string
+	 */
+	private static $current_domain = '';
+
+	/**
 	 * The setup of the matched row, once read.
 	 *
 	 * @var array<string, string>|null
@@ -44,6 +52,33 @@ class GTM_Server_Side_Domain_Resolver {
 			self::$row_setup = self::row_setup( $host, self::rows()[ $host ] );
 		}
 		return self::$row_setup;
+	}
+
+	/**
+	 * The current domain, which the request's cookies are set for: the
+	 * visitor's own host when it has a filled row, with `www.` kept if the
+	 * visitor used it; home_url()'s host otherwise, and in cron and WP-CLI.
+	 * Admin and admin-ajax requests work on the default setup, but a browser
+	 * on a listed domain still gets its cookies for that domain, where the
+	 * next page reads and deletes them.
+	 *
+	 * @return string
+	 */
+	public static function current_domain() {
+		if ( ! self::has_browser() ) {
+			return self::home_host();
+		}
+		$matched = self::has_visitor() ? self::matched_host() : self::match();
+		return '' === $matched ? self::home_host() : self::$current_domain;
+	}
+
+	/**
+	 * home_url()'s host, the current domain before multiple domains.
+	 *
+	 * @return string
+	 */
+	private static function home_host() {
+		return (string) wp_parse_url( home_url(), PHP_URL_HOST );
 	}
 
 	/**
@@ -117,8 +152,9 @@ class GTM_Server_Side_Domain_Resolver {
 	 * @return void
 	 */
 	public static function reset() {
-		self::$matched_host = null;
-		self::$row_setup    = null;
+		self::$matched_host   = null;
+		self::$current_domain = '';
+		self::$row_setup      = null;
 	}
 
 	/**
@@ -154,6 +190,7 @@ class GTM_Server_Side_Domain_Resolver {
 		if ( null === $match || ! GTM_Server_Side_Domain_Rows::is_filled( $rows[ $match ] ) ) {
 			return '';
 		}
+		self::$current_domain = $host;
 		return $match;
 	}
 
@@ -164,7 +201,16 @@ class GTM_Server_Side_Domain_Resolver {
 	 * @return bool
 	 */
 	private static function has_visitor() {
-		return ! wp_doing_cron() && ! ( defined( 'WP_CLI' ) && WP_CLI ) && ! is_admin();
+		return self::has_browser() && ! is_admin();
+	}
+
+	/**
+	 * Whether a browser sent the request: anything but cron and WP-CLI.
+	 *
+	 * @return bool
+	 */
+	private static function has_browser() {
+		return ! wp_doing_cron() && ! ( defined( 'WP_CLI' ) && WP_CLI );
 	}
 
 	/**

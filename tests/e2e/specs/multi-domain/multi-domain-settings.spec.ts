@@ -235,3 +235,32 @@ test( 'A domain whose custom loader fails shows why in its own row under Stape c
 	} ).toPass();
 	await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.de ) ).toHaveCount( 0 );
 } );
+
+test( 'With the same-origin proxy on, a domain whose custom loader failed shows why under Web GTM ID @T00000000', MULTI_DOMAIN, async ( {
+	adminSettingsPage,
+	loginAsAdmin,
+	writeStoredOptions,
+} ) => {
+	await writeStoredOptions( {
+		gtm_server_side_same_origin_enable: 'yes',
+		gtm_server_side_same_origin_path: '/metrics',
+		gtm_server_side_same_origin_api_key: 'e2e:proxy:key:test',
+		gtm_server_side_multi_domain_enable: 'yes',
+		[ DOMAINS ]: {
+			[ MATRIX_HOSTS.fr ]: { ...EMPTY_ROW, web_container_id: 'GTM-FR12345' },
+			[ MATRIX_HOSTS.de ]: { ...EMPTY_ROW, web_container_id: 'GTM-DE12345' },
+		},
+		gtm_server_side_domain_loaders: {
+			[ MATRIX_HOSTS.fr ]: { js: '', error: 'Blocked by the e2e Stape API block' },
+			[ MATRIX_HOSTS.de ]: { js: '<script>/* de */</script>', error: '' },
+		},
+	} );
+	await loginAsAdmin();
+	await adminSettingsPage.goto( 'general' );
+
+	await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.fr, 'Web GTM ID' ) ).toBeVisible();
+	await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.fr, 'Web GTM ID' ) ).toHaveText(
+		'Custom loader not fetched, retried every 3 hours: Blocked by the e2e Stape API block'
+	);
+	await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.de, 'Web GTM ID' ) ).toHaveCount( 0 );
+} );

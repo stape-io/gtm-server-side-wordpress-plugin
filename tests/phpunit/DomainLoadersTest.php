@@ -260,19 +260,23 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		do_action( 'shutdown' );
 	}
 
-	public function test_setting_up_same_origin_removes_the_rows_loaders(): void {
+	/**
+	 * Setting up Same Origin fetches the row again through its Container
+	 * API key; this key is invalid, so the row keeps no loader.
+	 */
+	public function test_setting_up_same_origin_replaces_the_rows_loaders(): void {
 		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
 		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
 
 		$this->save_same_origin( true );
 
-		$this->assertSame( array(), $this->loaders() );
+		$this->assertSame( '', $this->loaders()['fr.localhost']['js'] ?? null );
 	}
 
 	public function test_ending_same_origin_fetches_every_row_that_needs_a_loader(): void {
 		$this->save_same_origin( true );
 		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
-		$this->assertSame( array(), $this->api_calls, 'While Same Origin is set up, rows are not fetched.' );
+		$this->assertSame( array(), $this->api_calls, 'An invalid Container API key sends no request.' );
 
 		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
 		$this->save_same_origin( false );
@@ -408,6 +412,309 @@ class DomainLoadersTest extends WP_UnitTestCase {
 
 		$this->assertSame( 'Stape API error. HTTP 500.', $this->loaders()['fr.localhost']['error'] );
 		$this->assertNotFalse( wp_next_scheduled( GTM_Server_Side_Customer_Loader_Cron::HOOK ) );
+	}
+
+	/**
+	 * Turns Same Origin on with the Container API key of container `sgtmid`,
+	 * and ends that request.
+	 */
+	private function turn_same_origin_on(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/gtm' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'eu:sgtmid:secret' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, 'yes' );
+		do_action( 'shutdown' );
+	}
+
+	/**
+	 * The Web GTM IDs the Stape API was asked for, oldest first.
+	 *
+	 * @return string[]
+	 */
+	private function fetched_ids(): array {
+		return array_column( array_column( $this->api_calls, 'body' ), 'webGtmId' );
+	}
+
+	public function test_in_same_origin_mode_a_filled_row_gets_a_loader_through_the_container_api_key(): void {
+		$this->set_home( 'http://localhost' );
+		$this->turn_same_origin_on();
+		$this->api_answers = array( 'GTM-FR' => '<script src="//fr.localhost/gtm/abcdef.js?id=GTM-FR"></script>' );
+
+		$this->save_rows(
+			array(
+				'fr.localhost' => array(
+					'web_identifier'    => '',
+					'web_container_url' => '',
+				) + $this->row( 'GTM-FR' ),
+				'de.localhost' => array( 'source' => 'polylang' ) + array_fill_keys( GTM_Server_Side_Domain_Rows::FIELDS, '' ),
+			)
+		);
+
+		$this->assertCount( 1, $this->api_calls );
+		$this->assertSame( 'https://api.app.stape.io/api/v2/container/sgtmid/custom-loader', $this->api_calls[0]['url'] );
+		$this->assertSame(
+			array(
+				'webGtmId'            => 'GTM-FR',
+				'domain'              => 'fr.localhost',
+				'sameOriginPath'      => '/gtm',
+				'source'              => 'wordpress',
+				'dataLayerObjectName' => 'dataLayer',
+			),
+			$this->api_calls[0]['body']
+		);
+		$this->assertSame(
+			array(
+				'fr.localhost' => array(
+					'js'     => '<script src="//fr.localhost/gtm/abcdef.load?id=GTM-FR"></script>',
+					'error'  => '',
+					'inputs' => array(
+						'web_container_id'      => 'GTM-FR',
+						'web_container_url'     => '',
+						'web_identifier'        => '',
+						'cookie_keeper'         => '',
+						'same_origin_path'      => '/gtm',
+						'same_origin_port'      => '',
+						'same_origin_container' => 'sgtmid',
+					),
+				),
+			),
+			$this->loaders()
+		);
+	}
+
+	/**
+	 * Every listed domain is served on the site's port, as the Default
+	 * setup's domain is.
+	 */
+	public function test_in_same_origin_mode_a_rows_loader_is_asked_for_on_the_sites_port(): void {
+		$this->set_home( 'http://localhost:8889' );
+		$this->turn_same_origin_on();
+		$this->api_calls = array();
+
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+
+		$this->assertSame( 'fr.localhost:8889', $this->api_calls[0]['body']['domain'] ?? null );
+	}
+
+	/**
+	 * A row's loader requests the Proxy path under the Site Address, so
+	 * moving the site to another sub-directory or port leaves it to refetch.
+	 *
+	 * @dataProvider moved_site_addresses
+	 *
+	 * @param string $home Where the site moves to.
+	 */
+	public function test_moving_the_site_address_leaves_the_rows_loaders_to_refetch( string $home ): void {
+		$this->set_home( 'http://localhost:8889' );
+		$this->turn_same_origin_on();
+		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		$this->assertSame( array(), GTM_Server_Side_Domain_Loaders::missing() );
+
+		$this->set_home( $home );
+
+		$this->assertSame( array( 'fr.localhost' ), GTM_Server_Side_Domain_Loaders::missing() );
+	}
+
+	/**
+	 * @return array<string, array{string}>
+	 */
+	public function moved_site_addresses(): array {
+		return array(
+			'into a sub-directory' => array( 'http://localhost:8889/store' ),
+			'to another port'      => array( 'http://localhost:8890' ),
+		);
+	}
+
+	/**
+	 * Sets the Site Address, which wp-env otherwise pins to WP_HOME.
+	 *
+	 * @param string $home The Site Address.
+	 */
+	private function set_home( string $home ): void {
+		remove_filter( 'option_home', '_config_wp_home' );
+		update_option( 'home', $home );
+	}
+
+	public function test_in_same_origin_mode_a_filled_row_without_a_web_gtm_id_shows_why_it_has_no_loader(): void {
+		$this->turn_same_origin_on();
+
+		$this->save_rows( array( 'fr.localhost' => array( 'web_container_id' => '' ) + $this->row( 'GTM-FR' ) ) );
+
+		$this->assertSame( array(), $this->api_calls );
+		$this->assertSame( 'GTM Container ID is missing.', GTM_Server_Side_Domain_Loaders::error_for( 'fr.localhost' ) );
+	}
+
+	/**
+	 * Each change of a site-wide Same Origin setting, from Same Origin on.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public function same_origin_changes() {
+		return array(
+			'switch off'         => array( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, '' ),
+			'Proxy path'         => array( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/metrics' ),
+			'Container API key'  => array( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'eu:othercontainer:secret' ),
+		);
+	}
+
+	/**
+	 * @dataProvider same_origin_changes
+	 *
+	 * @param string $option The Same Origin option the save changes.
+	 * @param string $value  Its new value.
+	 */
+	public function test_a_same_origin_change_refetches_every_row_that_needs_a_loader( $option, $value ): void {
+		$this->turn_same_origin_on();
+		$this->save_rows(
+			array(
+				'fr.localhost' => $this->row( 'GTM-FR' ),
+				'de.localhost' => $this->row( 'GTM-DE', 'https://sgtm.de.example' ),
+			)
+		);
+		$this->api_calls = array();
+
+		update_option( $option, $value );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array( 'GTM-FR', 'GTM-DE' ), $this->fetched_ids() );
+	}
+
+	public function test_turning_same_origin_on_refetches_every_filled_row(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, '' );
+		$this->save_rows(
+			array(
+				'fr.localhost' => $this->row( 'GTM-FR' ),
+				'it.localhost' => array( 'web_identifier' => '' ) + $this->row( 'GTM-IT' ),
+			)
+		);
+		$this->assertSame( array( 'GTM-FR' ), $this->fetched_ids() );
+		$this->api_calls = array();
+
+		$this->turn_same_origin_on();
+
+		$this->assertSame( array( 'GTM-FR', 'GTM-IT' ), $this->fetched_ids() );
+		$this->assertSame( array( 'sgtmid', 'sgtmid' ), array_map( static function ( $call ) {
+			return explode( '/', (string) wp_parse_url( $call['url'], PHP_URL_PATH ) )[4];
+		}, $this->api_calls ) );
+	}
+
+	public function test_turning_same_origin_off_drops_the_loaders_of_rows_without_a_stape_container_id(): void {
+		$this->turn_same_origin_on();
+		$this->api_answers = array(
+			'GTM-FR' => 'fr loader',
+			'GTM-IT' => 'it loader',
+		);
+		$this->save_rows(
+			array(
+				'fr.localhost' => $this->row( 'GTM-FR' ),
+				'it.localhost' => array( 'web_identifier' => '' ) + $this->row( 'GTM-IT' ),
+			)
+		);
+		$this->api_calls = array();
+
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, '' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( 'https://api.app.stape.io/api/v2/container/stapegtm-fr/custom-loader', $this->api_calls[0]['url'] );
+		$this->assertSame( array( 'fr.localhost' ), array_keys( $this->loaders() ) );
+	}
+
+	public function test_a_first_save_that_leaves_same_origin_empty_keeps_the_default_loader(): void {
+		foreach ( GTM_Server_Side_Domain_Loaders::SAME_ORIGIN_OPTIONS as $option ) {
+			delete_option( $option );
+		}
+		$watcher = ( new ReflectionClass( GTM_Server_Side_Customer_Loader_Options_Watcher::class ) )->newInstanceWithoutConstructor();
+		$watcher->init();
+
+		foreach ( GTM_Server_Side_Domain_Loaders::SAME_ORIGIN_OPTIONS as $option ) {
+			update_option( $option, '' );
+		}
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->fetched_ids() );
+		$this->assertSame( 'default loader', get_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API ) );
+	}
+
+	public function test_a_first_stored_api_key_while_same_origin_is_off_keeps_the_default_loader(): void {
+		delete_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, '' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/gtm' );
+		$watcher = ( new ReflectionClass( GTM_Server_Side_Customer_Loader_Options_Watcher::class ) )->newInstanceWithoutConstructor();
+		$watcher->init();
+
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'eu:sgtmid:secret' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->fetched_ids() );
+		$this->assertSame( 'default loader', get_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API ) );
+	}
+
+	public function test_the_first_save_of_the_same_origin_settings_refetches_default_too(): void {
+		foreach ( GTM_Server_Side_Domain_Loaders::SAME_ORIGIN_OPTIONS as $option ) {
+			delete_option( $option );
+		}
+		$watcher = ( new ReflectionClass( GTM_Server_Side_Customer_Loader_Options_Watcher::class ) )->newInstanceWithoutConstructor();
+		$watcher->init();
+
+		$this->turn_same_origin_on();
+
+		$this->assertSame( array( 'GTM-DEFAULT' ), $this->fetched_ids() );
+		$this->assertSame( 'https://api.app.stape.io/api/v2/container/sgtmid/custom-loader', $this->api_calls[0]['url'] );
+	}
+
+	public function test_a_same_origin_setting_edited_while_same_origin_stays_off_fetches_no_row(): void {
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, '' );
+		do_action( 'shutdown' );
+		$this->api_calls = array();
+
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/elsewhere' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'eu:another:secret' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->api_calls );
+	}
+
+	public function test_while_multiple_domains_are_off_a_same_origin_change_fetches_no_row(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+
+		$this->turn_same_origin_on();
+
+		$this->assertSame( array(), $this->api_calls );
+	}
+
+	/**
+	 * A visit to a listed domain can start the cron, where TranslatePress's
+	 * Multiple Domains add-on filters home_url() to that domain.
+	 */
+	public function test_the_cron_on_a_listed_domain_asks_for_the_default_loader_of_the_main_domain(): void {
+		// wp-env pins home to WP_HOME through this filter.
+		remove_filter( 'option_home', '_config_wp_home' );
+		update_option( 'home', 'http://localhost:8889' );
+		$this->turn_same_origin_on();
+		delete_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API );
+		$this->api_calls   = array();
+		$this->api_answers = array( 'GTM-DEFAULT' => 'default loader' );
+		add_filter(
+			'home_url',
+			static function ( $url ) {
+				return str_replace( '://localhost', '://fr.localhost', $url );
+			}
+		);
+
+		GTM_Server_Side_Customer_Loader_Cron::instance()->run();
+
+		$this->assertSame( array( 'GTM-DEFAULT' ), $this->fetched_ids() );
+		$this->assertSame( 'localhost:8889', $this->api_calls[0]['body']['domain'] );
+		$this->assertSame( '/gtm', $this->api_calls[0]['body']['sameOriginPath'] );
+	}
+
+	public function test_in_same_origin_mode_the_cron_retries_a_row_without_a_stape_container_id(): void {
+		$this->turn_same_origin_on();
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'it.localhost' => array( 'web_identifier' => '' ) + $this->row( 'GTM-IT' ) ) );
+
+		$this->assertSame( array( 'it.localhost' ), GTM_Server_Side_Domain_Loaders::missing() );
 	}
 
 	/**
