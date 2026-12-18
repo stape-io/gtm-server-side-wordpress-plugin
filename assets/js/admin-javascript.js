@@ -189,12 +189,14 @@ jQuery( document ).ready(
 				function( e ) {
 					e.preventDefault();
 					pluginGtmServerSide.testSameOrigin( false );
+					pluginGtmServerSide.testDomainRows();
 				}
 			);
 		}
 
 		if ( jQuery( '#gtm_server_side_multi_domain_enable' ).length ) {
 			pluginGtmServerSide.initMultiDomain();
+			pluginGtmServerSide.testDomainRows();
 			jQuery( '.js-gtm-md-row' ).each(
 				function() {
 					pluginGtmServerSide.updateDomainRow( jQuery( this ) );
@@ -798,6 +800,60 @@ const pluginGtmServerSide = {
 				done( false, '<span class="error">Connection failed.</span>' );
 			}
 		} );
+	},
+
+	/**
+	 * Test the Proxy path on the domain of every row of the domains table and
+	 * show each result in the row's Same Origin cell. Other domains' requests
+	 * are cross-origin, so this stays a plain GET the browser sends without a
+	 * preflight.
+	 *
+	 * @return {void}
+	 */
+	testDomainRows: function() {
+		jQuery( '.js-gtm-md-same-origin' ).each(
+			function() {
+				const $result = jQuery( this );
+				const url     = $result.data( 'url' );
+				if ( ! url ) {
+					return;
+				}
+
+				const previous = $result.data( 'request' );
+				if ( previous ) {
+					previous.abort();
+				}
+
+				const uid  = Date.now().toString( 36 );
+				const show = function( isOk ) {
+					$result
+						.toggleClass( 'success', isOk )
+						.toggleClass( 'error', ! isOk )
+						.text( $result.data( isOk ? 'passed' : 'failed' ) );
+				};
+
+				$result.removeClass( 'success error' ).text( $result.data( 'checking' ) );
+				$result.data(
+					'request',
+					jQuery.ajax( {
+						url:      url,
+						method:   'GET',
+						data:     { 'test-uid': uid },
+						dataType: 'text',
+						timeout:  15000,
+						success:  function( response ) {
+							show( String( response ).trim() === uid );
+						},
+						error:    function( request, status ) {
+							// A test that a newer one replaced has nothing to show.
+							if ( 'abort' !== status ) {
+								show( false );
+							}
+						}
+					} )
+				);
+			}
+		);
 	},
 
 	/**

@@ -302,6 +302,40 @@ export class AdminSettingsPage {
 			.getByText( /Custom loader not fetched/ );
 	}
 
+	/** Whether the Proxy path answers on a domain, in its row's Same Origin cell: "Connected" or "Connection failed". */
+	domainSameOriginTest( host: string ): Locator {
+		return this.domainRow( host ).getByRole( 'status', { name: `Same Origin test for ${ host }` } );
+	}
+
+	/** The Same Origin card's button that tests the Proxy path, on the card and in every row of the domains table. */
+	get testConnectionButton(): Locator {
+		return this.page.getByRole( 'button', { name: 'Test connection' } );
+	}
+
+	/** What the Same Origin card's own test reports next to its button. */
+	get testConnectionMessage(): Locator {
+		// eslint-disable-next-line playwright/no-raw-locators -- the message has no role or name; its js- class is the hook the plugin's admin script writes it by.
+		return this.page.locator( '.js-gtm-server-side-same-origin-message' );
+	}
+
+	/**
+	 * Makes the Proxy path's test fail on every domain, as if no host
+	 * answered it, until the returned function is called.
+	 */
+	async blockSameOriginTests(): Promise< () => Promise< void > > {
+		const isTest = ( url: URL ): boolean => url.searchParams.has( 'test-uid' );
+		await this.page.route( isTest, ( route ) => route.abort() );
+		return () => this.page.unroute( isTest );
+	}
+
+	/** Makes `host` answer the Proxy path's test with 204 No Content, as a server that drops the body would. */
+	async answerSameOriginTestsWithNoContent( host: string ): Promise< void > {
+		await this.page.route(
+			( url ) => url.hostname === host && url.searchParams.has( 'test-uid' ),
+			( route ) => route.fulfill( { status: 204, headers: { 'Access-Control-Allow-Origin': '*' } } )
+		);
+	}
+
 	/** The Delete buttons of the domains table, one per domain that left its source plugin. */
 	get domainDeleteButtons(): Locator {
 		return this.domainsTable.getByRole( 'button', { name: /^Delete\b/ } );
