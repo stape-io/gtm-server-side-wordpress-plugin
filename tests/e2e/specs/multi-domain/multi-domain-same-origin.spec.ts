@@ -151,11 +151,9 @@ test( 'A domain whose Proxy path does not answer fails in its own row only, and 
 	adminSettingsPage,
 	loginAsAdmin,
 	writeStoredOptions,
-	writeStoredArrayOption,
 } ) => {
 	const unreachable = 'unreachable.example.test';
-	await writeStoredOptions( { [ TOGGLE ]: 'yes' } );
-	await writeStoredArrayOption( DOMAINS, { ...FR_FILLED, [ unreachable ]: EMPTY_ROW } );
+	await writeStoredOptions( { [ TOGGLE ]: 'yes', [ DOMAINS ]: { ...FR_FILLED, [ unreachable ]: EMPTY_ROW } } );
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 
