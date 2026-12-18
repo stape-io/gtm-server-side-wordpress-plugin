@@ -89,6 +89,32 @@ class DomainResolverTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A domain that became the main domain gets the default setup at once, as
+	 * the domains table shows it, though its old row is stored until a save.
+	 *
+	 * @dataProvider main_domain_spellings
+	 *
+	 * @param string $host The request's Host header.
+	 */
+	public function test_the_main_domain_ignores_the_row_it_had_before( $host ): void {
+		add_filter( 'pre_option_home', static fn() => 'https://fr.localhost' );
+
+		$this->assertSame( $this->default_setup(), $this->setup_for( $host ) );
+	}
+
+	/**
+	 * The main domain's two spellings.
+	 *
+	 * @return array<string, string[]>
+	 */
+	public static function main_domain_spellings(): array {
+		return array(
+			'bare' => array( 'fr.localhost' ),
+			'www'  => array( 'www.fr.localhost' ),
+		);
+	}
+
+	/**
 	 * A listed domain whose row has every field empty keeps today's tracking.
 	 */
 	public function test_an_empty_row_gives_the_default_setup(): void {
@@ -316,8 +342,9 @@ class DomainResolverTest extends WP_UnitTestCase {
 			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
 			array(
 				'fr.localhost' => array(
-					'js'    => '<script>fr loader</script>',
-					'error' => '',
+					'js'     => '<script>fr loader</script>',
+					'error'  => '',
+					'inputs' => self::FR_ROW,
 				),
 			)
 		);
@@ -328,6 +355,28 @@ class DomainResolverTest extends WP_UnitTestCase {
 		$this->assertSame( 'frstape', GTM_Server_Side_Helpers::get_raw_gtm_container_identifier() );
 		$this->assertTrue( GTM_Server_Side_Helpers::is_enable_cookie_keeper() );
 		$this->assertSame( '<script>fr loader</script>', GTM_Server_Side_Helpers::get_gtm_custom_loader_from_api() );
+	}
+
+	/**
+	 * Same Origin, set up after a row's loader was fetched, keeps that
+	 * loader off the row: the row no longer needs one.
+	 */
+	public function test_a_rows_stored_loader_is_not_used_once_same_origin_is_set_up(): void {
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
+			array(
+				'fr.localhost' => array(
+					'js'     => '<script>fr loader</script>',
+					'error'  => '',
+					'inputs' => self::FR_ROW,
+				),
+			)
+		);
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/metrics' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'test-key' );
+
+		$this->assertSame( '', $this->setup_for( 'fr.localhost' )['custom_loader'] );
 	}
 
 	/**
@@ -373,6 +422,31 @@ class DomainResolverTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-FR2' ) ), GTM_Server_Side_Helpers::get_gtm_container_id() ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
 		$this->setup_for( 'de.localhost' );
 		$this->assertSame( $de_id, GTM_Server_Side_Helpers::get_gtm_container_id() );
+	}
+
+	/**
+	 * Rows stored again after their option was deleted, as WP-CLI can do,
+	 * generate their disguised values from the new IDs.
+	 */
+	public function test_deleting_the_rows_option_forgets_their_disguised_values(): void {
+		$this->setup_for( 'fr.localhost' );
+		GTM_Server_Side_Helpers::get_gtm_container_id();
+		GTM_Server_Side_Helpers::get_gtm_container_identifier();
+
+		delete_option( GTM_SERVER_SIDE_FIELD_DOMAINS );
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'fr.localhost' => array(
+					'web_container_id' => 'GTM-FR2',
+					'web_identifier'   => 'frstape2',
+				) + self::FR_ROW,
+			)
+		);
+		$this->setup_for( 'fr.localhost' );
+
+		$this->assertStringContainsString( rawurlencode( base64_encode( 'id=GTM-FR2' ) ), GTM_Server_Side_Helpers::get_gtm_container_id() ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+		$this->assertStringEndsWith( 'frstape2', GTM_Server_Side_Helpers::get_gtm_container_identifier() );
 	}
 
 	/**

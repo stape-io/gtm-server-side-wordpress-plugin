@@ -31,6 +31,7 @@ register_deactivation_hook( __FILE__, array( GTM_Server_Side_Plugin_Deactivate::
 
 add_action( 'init', array( GTM_Server_Side_Plugin_Upgrade::class, 'instance' ) );
 add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_DOMAINS, array( GTM_Server_Side_Domain_Resolver::class, 'forget_changed_generated_values' ), 10, 2 );
+add_action( 'delete_option', array( GTM_Server_Side_Domain_Resolver::class, 'forget_deleted_generated_values' ) );
 add_action( 'gtm_server_side', array( GTM_Server_Side_I18n::class, 'instance' ) );
 add_action( 'gtm_server_side', array( GTM_Server_Side_WC_Order::class, 'instance' ) );
 add_action( 'gtm_server_side', array( GTM_Server_Side_Same_Origin_Proxy::class, 'instance' ) );

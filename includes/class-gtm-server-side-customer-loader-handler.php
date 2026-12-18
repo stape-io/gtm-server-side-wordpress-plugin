@@ -200,7 +200,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 			$sent[ $key ]     = array( $url, $args );
 			$requests[ $key ] = array(
 				'url'     => $url,
-				'headers' => $args['headers'],
+				'headers' => $this->request_headers( $url, $args ),
 				'data'    => $args['body'],
 				'type'    => $args['method'],
 				'options' => $this->requests_options( $url, $args ),
@@ -235,6 +235,26 @@ class GTM_Server_Side_Customer_Loader_Handler {
 		}
 
 		return $responses;
+	}
+
+	/**
+	 * The headers of one request, with its cookies, set the way
+	 * WP_Http::request() sets them: Requests::request_multiple() sends no
+	 * cookie jar of its own.
+	 *
+	 * @param string $url  URL.
+	 * @param array  $args Request arguments, after `http_request_args`.
+	 * @return array<string, string>
+	 */
+	private function request_headers( $url, $args ) {
+		$headers = is_array( $args['headers'] ) ? $args['headers'] : WP_Http::processHeaders( $args['headers'] )['headers'];
+		if ( ! empty( $args['cookies'] ) ) {
+			$data    = $args['body'];
+			$type    = $args['method'];
+			$options = array();
+			WP_Http::normalize_cookies( $args['cookies'] )->before_request( $url, $headers, $data, $type, $options );
+		}
+		return $headers;
 	}
 
 	/**
@@ -324,13 +344,19 @@ class GTM_Server_Side_Customer_Loader_Handler {
 	}
 
 	/**
-	 * Build the custom-loader request context of a domain row, which loads
-	 * from its own Server GTM container URL.
+	 * Build the custom-loader request context of a domain row: in Same Origin
+	 * mode through the Container API key, for the row's own host and Web GTM
+	 * ID; otherwise from its own Server GTM container URL.
 	 *
-	 * @param array<string, string> $row A stored domain row.
+	 * @param array<string, string> $row  A stored domain row.
+	 * @param string                $host The row's host, as stored.
 	 * @return array|WP_Error
 	 */
-	public function get_row_request_context( $row ) {
+	public function get_row_request_context( $row, $host ) {
+		if ( GTM_Server_Side_Helpers::has_same_origin_settings() ) {
+			return $this->get_proxy_request_context( (string) ( $row['web_container_id'] ?? '' ), self::with_home_port( $host ) );
+		}
+
 		return $this->get_direct_request_context(
 			(string) ( $row['web_identifier'] ?? '' ),
 			(string) ( $row['web_container_id'] ?? '' ),
@@ -393,9 +419,40 @@ class GTM_Server_Side_Customer_Loader_Handler {
 	/**
 	 * Build custom-loader request context for same-origin mode.
 	 *
+	 * The domain is the stored main domain's, not home_url()'s: a visit to
+	 * a listed domain can start the cron, and a multilingual plugin may filter
+	 * home_url() to that domain.
+	 *
 	 * @return array|WP_Error
 	 */
 	private function get_same_origin_request_context() {
+		$host = (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_HOST );
+
+		return $this->get_proxy_request_context( GTM_Server_Side_Helpers::get_raw_gtm_container_id(), '' === $host ? '' : self::with_home_port( $host ) );
+	}
+
+	/**
+	 * A host as the Stape API takes it for the loader's domain: with the
+	 * Site Address's port, which every listed domain is served on.
+	 *
+	 * @param string $host A host without a port.
+	 * @return string
+	 */
+	private static function with_home_port( $host ) {
+		$port = GTM_Server_Side_Helpers::get_home_port();
+		return '' === $port ? $host : $host . ':' . $port;
+	}
+
+	/**
+	 * Build the custom-loader request context of a setup that loads through
+	 * the Same Origin proxy: the Container API key's container, the site-wide
+	 * Proxy path, and this setup's Web GTM ID and domain.
+	 *
+	 * @param string $gtm_container_id Web GTM ID.
+	 * @param string $domain           The domain the loader is served on.
+	 * @return array|WP_Error
+	 */
+	private function get_proxy_request_context( $gtm_container_id, $domain ) {
 		$api_key = GTM_Server_Side_Helpers::get_same_origin_api_key();
 		if ( '' === trim( $api_key ) ) {
 			return new WP_Error( 'missing_same_origin_api_key', 'Stape same-origin API key is missing.' );
@@ -406,20 +463,8 @@ class GTM_Server_Side_Customer_Loader_Handler {
 			return new WP_Error( 'invalid_same_origin_api_key', 'Stape same-origin API key format is invalid.' );
 		}
 
-		$gtm_container_id = GTM_Server_Side_Helpers::get_raw_gtm_container_id();
 		if ( empty( $gtm_container_id ) ) {
 			return new WP_Error( 'missing_container_id', 'GTM Container ID is missing.' );
-		}
-
-		$same_origin_url = GTM_Server_Side_Helpers::get_same_origin_url();
-		$parsed_url      = wp_parse_url( $same_origin_url );
-		$domain          = '';
-
-		if ( ! empty( $parsed_url['host'] ) ) {
-			$domain = $parsed_url['host'];
-			if ( ! empty( $parsed_url['port'] ) ) {
-				$domain .= ':' . $parsed_url['port'];
-			}
 		}
 
 		// The API rejects a path with a trailing slash.

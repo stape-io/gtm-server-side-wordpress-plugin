@@ -463,7 +463,7 @@ class GTM_Server_Side_Same_Origin_Proxy {
 	/**
 	 * Build the set of request headers to forward upstream.
 	 * Removes hop-by-hop headers, restates the visitor's IP and adds
-	 * x-stape-host.
+	 * x-stape-host, the current domain.
 	 *
 	 * Header keys are lower-cased so the ones set here cannot end up alongside
 	 * a differently-cased copy of the same header from the incoming request.
@@ -483,7 +483,7 @@ class GTM_Server_Side_Same_Origin_Proxy {
 			$out[ $lower ] = $value;
 		}
 
-		$out['x-stape-host'] = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$out['x-stape-host'] = GTM_Server_Side_Domain_Resolver::current_domain();
 		$out['x-from-cdn'] = 'cft-stape';
 
 		$client_ip = $this->get_client_ip();
