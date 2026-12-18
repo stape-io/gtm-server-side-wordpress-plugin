@@ -780,6 +780,23 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
+	 * `$domain` and each domain above it, down to two labels: `.www.fr.shop.com`,
+	 * `.fr.shop.com`, `.shop.com`.
+	 *
+	 * @param string $domain A cookie domain with its leading dot.
+	 * @return string[]
+	 */
+	private static function cookie_domain_and_parents( $domain ) {
+		$domains = array( $domain );
+		$labels  = explode( '.', ltrim( $domain, '.' ) );
+		while ( count( $labels ) > 2 ) {
+			array_shift( $labels );
+			$domains[] = '.' . implode( '.', $labels );
+		}
+		return $domains;
+	}
+
+	/**
 	 * Return default cookie options.
 	 *
 	 * @return array
@@ -798,19 +815,16 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Delete cookie using javascript, on the cookie domain and, from a filled
-	 * row under the main domain, on the main domain's host too.
+	 * Delete cookie using javascript, on the cookie domain and every domain
+	 * above it: a flag the main domain or a domain's non-www spelling set
+	 * reaches this page too, and must not fire again on the next one.
 	 *
 	 * @param  string $name Name.
 	 * @return void
 	 */
 	public static function javascript_delete_cookie( $name ) {
 		$options = self::get_default_cookie_options();
-		$domains = array( $options['domain'] );
-		$parent  = GTM_Server_Side_Domain_Resolver::parent_cookie_domain();
-		if ( '' !== $parent ) {
-			$domains[] = '.' . $parent;
-		}
+		$domains = self::cookie_domain_and_parents( $options['domain'] );
 		?>
 			<script>
 				<?php foreach ( $domains as $domain ) : ?>

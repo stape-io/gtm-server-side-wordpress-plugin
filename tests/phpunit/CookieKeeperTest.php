@@ -222,44 +222,71 @@ class CookieKeeperTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A filled row under home also deletes a flag set for home's host, which
-	 * the browser sends to the row's domain too: after a sign-up on the main
-	 * domain whose next page is on the row's domain, the flag would
-	 * otherwise fire on every page there.
+	 * A consumed flag is deleted on the cookie domain and on every domain
+	 * above it, where a page of the main domain or the non-www spelling may
+	 * have set it: the browser sends those cookies here too.
+	 *
+	 * @dataProvider flag_deletion_hosts
+	 *
+	 * @param string   $host     The request's Host header.
+	 * @param string[] $expected The domains the flag is deleted on, in order.
 	 */
-	public function test_a_filled_row_under_home_also_deletes_homes_flag(): void {
+	public function test_a_flag_is_deleted_on_the_cookie_domain_and_every_domain_above( $host, $expected ): void {
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'fr.shop.com' => self::ROW,
+				'shop.fr'     => self::ROW,
+			)
+		);
+
+		$this->assertSame( $expected, $this->flag_deletion_domains_on_shop_com( $host ) );
+	}
+
+	/**
+	 * Hosts and the domains a flag is deleted on there.
+	 *
+	 * @return array<string, array{string, string[]}>
+	 */
+	public function flag_deletion_hosts() {
+		return array(
+			'filled row under home'     => array( 'fr.shop.com', array( '.fr.shop.com', '.shop.com' ) ),
+			'www of a row under home'   => array( 'www.fr.shop.com', array( '.www.fr.shop.com', '.fr.shop.com', '.shop.com' ) ),
+			'www of a row outside home' => array( 'www.shop.fr', array( '.www.shop.fr', '.shop.fr' ) ),
+			'filled row outside home'   => array( 'shop.fr', array( '.shop.fr' ) ),
+			'home'                      => array( 'shop.com', array( '.shop.com' ) ),
+			'unlisted under home'       => array( 'www.shop.com', array( '.shop.com' ) ),
+			'outside home'              => array( 'shop.de', array( '.shop.de' ) ),
+		);
+	}
+
+	/**
+	 * With home_url() filtered to the language's domain, as multilingual
+	 * plugins do, a flag the main domain set is still deleted.
+	 */
+	public function test_a_language_filtered_home_url_still_deletes_the_main_domains_flag(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.shop.com' => self::ROW ) );
+		add_filter(
+			'home_url',
+			static function () {
+				return 'https://fr.shop.com';
+			}
+		);
 
 		$this->assertSame( array( '.fr.shop.com', '.shop.com' ), $this->flag_deletion_domains_on_shop_com( 'fr.shop.com' ) );
 	}
 
 	/**
-	 * Where the cookie domain is home's or outside it, a flag is deleted on
-	 * that one domain only.
-	 *
-	 * @dataProvider single_flag_domain_hosts
-	 *
-	 * @param string $host     The request's Host header.
-	 * @param string $expected The one domain the flag is deleted on.
+	 * A single-label host has no domain above it.
 	 */
-	public function test_a_flag_is_deleted_once_off_a_row_under_home( $host, $expected ): void {
-		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'shop.fr' => self::ROW ) );
+	public function test_a_single_label_host_deletes_its_flag_once(): void {
+		$this->visit( 'localhost' );
 
-		$this->assertSame( array( $expected ), $this->flag_deletion_domains_on_shop_com( $host ) );
-	}
+		ob_start();
+		GTM_Server_Side_Helpers::javascript_delete_cookie( GTM_Server_Side_Event_Login::CHECK_NAME );
+		$script = (string) ob_get_clean();
 
-	/**
-	 * Hosts whose flags have one domain to be deleted on.
-	 *
-	 * @return array<string, array{string, string}>
-	 */
-	public function single_flag_domain_hosts() {
-		return array(
-			'home'                => array( 'shop.com', '.shop.com' ),
-			'unlisted under home' => array( 'www.shop.com', '.shop.com' ),
-			'outside home'        => array( 'shop.de', '.shop.de' ),
-			'filled row outside'  => array( 'shop.fr', '.shop.fr' ),
-		);
+		$this->assertSame( 1, substr_count( $script, 'document.cookie' ), $script );
 	}
 
 	/**
