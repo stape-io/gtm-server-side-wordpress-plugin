@@ -293,6 +293,33 @@ class PageCachesTest extends WP_UnitTestCase {
 		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
 	}
 
+	public function test_litespeed_queues_its_purge_and_a_fresh_request_delivers_it(): void {
+		$steps = array();
+		add_action(
+			'litespeed_purge_all',
+			static function () use ( &$steps ) {
+				$steps[] = apply_filters( 'litespeed_delay_purge', false ) ? 'purge queued' : 'purge sent in a flushed response';
+			}
+		);
+		add_filter(
+			'pre_http_request',
+			static function ( $preempt, $args, $url ) use ( &$steps ) {
+				if ( admin_url( 'admin-ajax.php' ) === $url ) {
+					$steps[] = 'fresh request';
+				}
+				return $preempt;
+			},
+			10,
+			3
+		);
+
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array( 'purge queued', 'fresh request' ), $steps );
+		$this->assertFalse( apply_filters( 'litespeed_delay_purge', false ), 'the purge is queued only for this purge' );
+	}
+
 	public function test_the_cloudflare_zone_is_never_purged(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );

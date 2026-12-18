@@ -36,11 +36,32 @@ class GTM_Server_Side_Page_Caches {
 			remove_filter( 'rocket_clean_domain_urls', $add_hosts );
 		}
 
-		do_action( 'litespeed_purge_all' );
+		if ( has_action( 'litespeed_purge_all' ) ) {
+			self::purge_litespeed();
+		}
 
 		if ( function_exists( 'w3tc_flush_all' ) ) {
 			w3tc_flush_all();
 		}
+	}
+
+	/**
+	 * Purges LiteSpeed Cache. The purge is a response header, and this
+	 * response is already sent, so LiteSpeed stores it as a queue that the
+	 * next PHP request sends; a request to admin-ajax.php is that request,
+	 * as LiteSpeed's own Core::kick_purge_queue() does it.
+	 *
+	 * @return void
+	 */
+	private static function purge_litespeed() {
+		$queue = static function () {
+			return true;
+		};
+		add_filter( 'litespeed_delay_purge', $queue );
+		do_action( 'litespeed_purge_all' );
+		remove_filter( 'litespeed_delay_purge', $queue );
+
+		wp_safe_remote_get( admin_url( 'admin-ajax.php' ) );
 	}
 
 	/**
