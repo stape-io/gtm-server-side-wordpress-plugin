@@ -336,6 +336,7 @@ class PageCachesTest extends WP_UnitTestCase {
 
 		$this->assertNotContains( 'cloudflare', $this->purged() );
 		$this->assertNotContains( 'litespeed-purge-all', $this->purged() );
+		$this->assertSame( array( 'cloudflare' => 'skip' ), $this->purge_of( 'w3-total-cache' )['args'], "W3 Total Cache's Cloudflare extension" );
 		$this->assertNotEmpty( $this->purged() );
 	}
 }

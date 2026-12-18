@@ -52,9 +52,10 @@ if ( ! function_exists( 'w3tc_flush_all' ) ) {
 	/**
 	 * W3 Total Cache's purge of every cache.
 	 *
+	 * @param array|null $extras What to skip, by cache: `'cloudflare' => 'skip'`.
 	 * @return void
 	 */
-	function w3tc_flush_all() {
-		gtm_server_side_test_record_purge( 'w3-total-cache' );
+	function w3tc_flush_all( $extras = null ) {
+		gtm_server_side_test_record_purge( 'w3-total-cache', (array) $extras );
 	}
 }

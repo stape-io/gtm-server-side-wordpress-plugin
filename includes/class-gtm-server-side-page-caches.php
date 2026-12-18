@@ -41,7 +41,7 @@ class GTM_Server_Side_Page_Caches {
 		}
 
 		if ( function_exists( 'w3tc_flush_all' ) ) {
-			w3tc_flush_all();
+			w3tc_flush_all( array( 'cloudflare' => 'skip' ) );
 		}
 	}
 

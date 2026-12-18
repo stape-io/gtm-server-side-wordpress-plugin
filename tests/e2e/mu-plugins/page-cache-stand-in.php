@@ -40,7 +40,7 @@ if ( 'local' === wp_get_environment_type() && 'yes' === get_option( GTM_SERVER_S
 
 	if ( ! function_exists( 'w3tc_flush_all' ) ) {
 		/** W3 Total Cache's purge of every cache. */
-		function w3tc_flush_all(): void {
+		function w3tc_flush_all( $extras = null ): void {
 			gtm_server_side_e2e_record_page_cache_purge( 'w3-total-cache' );
 		}
 	}
