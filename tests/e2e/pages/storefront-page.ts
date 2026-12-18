@@ -61,9 +61,14 @@ export class StorefrontPage {
 			.filter( ( value ) => value.startsWith( `${ name }=` ) );
 	}
 
-	/** The browser's cookie `name` for the store, as DevTools → Application → Cookies shows it. */
-	async cookie( name: string ): Promise< Cookie | undefined > {
-		return ( await this.page.context().cookies( this.baseURL ) ).find( ( cookie ) => cookie.name === name );
+	/**
+	 * The browser's cookie `name` for the store, as DevTools → Application →
+	 * Cookies shows it. With `host`, the cookie the browser sends to that host
+	 * of a matrix site instead.
+	 */
+	async cookie( name: string, { host }: { host?: MatrixHost } = {} ): Promise< Cookie | undefined > {
+		const url = host ? this.onHost( host, '/' ) : this.baseURL;
+		return ( await this.page.context().cookies( url ) ).find( ( cookie ) => cookie.name === name );
 	}
 
 	/** Gives the browser cookie `name` the value `value` for the store, as editing it in DevTools → Application → Cookies does. */
@@ -153,6 +158,26 @@ export class StorefrontPage {
 			throw new Error( `The page made no request containing ${ filter } that was answered.` );
 		}
 		return { url: response.url(), status: response.status(), headers: response.headers(), body: await response.text() };
+	}
+
+	/**
+	 * What a script on the page open now reads from a GET of `path`, as
+	 * `await ( await fetch( url ) ).text()` in the DevTools console: on the
+	 * main domain, or on `host` of a matrix site. `undefined` when the
+	 * browser keeps the answer from the page, as it does one from another
+	 * origin that doesn't allow it.
+	 */
+	async fetchText( path: string, { host }: { host?: MatrixHost } = {} ): Promise< string | undefined > {
+		return this.page.evaluate(
+			async ( url ) => {
+				try {
+					return await ( await fetch( url ) ).text();
+				} catch {
+					return undefined;
+				}
+			},
+			host ? this.onHost( host, path ) : new URL( path, this.baseURL ).toString()
+		);
 	}
 
 	private onHost( host: MatrixHost, path: string ): string {
