@@ -95,7 +95,7 @@ class GTM_Server_Side_Domain_Loaders {
 		self::fetch_changed( $before );
 		if ( self::is_on() || self::was_on( $before ) ) {
 			GTM_Server_Side_Helpers::finish_response();
-			self::purge_page_caches();
+			self::purge_page_caches( array_keys( (array) ( $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] ?? array() ) ) );
 		}
 	}
 
@@ -207,12 +207,20 @@ class GTM_Server_Side_Domain_Loaders {
 	}
 
 	/**
-	 * Purges the page caches, WP Rocket's for every listed domain as well.
+	 * Purges the page caches, WP Rocket's for every listed domain and for
+	 * the rows before the save, which it may have deleted.
 	 *
+	 * @param string[] $rows_before_save Hosts of the rows before a save.
 	 * @return void
 	 */
-	private static function purge_page_caches() {
-		GTM_Server_Side_Page_Caches::purge( array_keys( GTM_Server_Side_Domain_Rows::listed() ) );
+	private static function purge_page_caches( array $rows_before_save = array() ) {
+		$hosts = array_keys( GTM_Server_Side_Domain_Rows::listed() );
+		foreach ( $rows_before_save as $host ) {
+			if ( ! GTM_Server_Side_Domain_Rows::is_main_domain( (string) $host ) ) {
+				$hosts[] = (string) $host;
+			}
+		}
+		GTM_Server_Side_Page_Caches::purge( array_values( array_unique( $hosts ) ) );
 	}
 
 	/**

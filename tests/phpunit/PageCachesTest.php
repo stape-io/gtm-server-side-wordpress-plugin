@@ -180,6 +180,23 @@ class PageCachesTest extends WP_UnitTestCase {
 		$this->assertContains( "$scheme://fr.example:8890/", $this->purge_of( 'wp-rocket' )['args'] );
 	}
 
+	public function test_wp_rocket_purges_a_domain_whose_row_the_save_deletes(): void {
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAINS,
+			array(
+				'de.localhost' => $this->row( '' ),
+				'fr.localhost' => $this->row( 'GTM-FR' ),
+			)
+		);
+		do_action( 'shutdown' );
+		$GLOBALS['gtm_server_side_test_purges'] = array();
+
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'de.localhost' => $this->row( '' ) ) );
+		do_action( 'shutdown' );
+
+		$this->assertContains( GTM_Server_Side_Domain_Rows::url_on( 'fr.localhost', home_url( '/' ) ), $this->purge_of( 'wp-rocket' )['args'] );
+	}
+
 	public function test_turning_multiple_domains_on_or_off_purges_the_page_caches(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
 		do_action( 'shutdown' );
