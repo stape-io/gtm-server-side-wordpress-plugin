@@ -493,7 +493,7 @@ class GTM_Server_Side_Admin_Settings_General {
 					<tr class="gtm-so-toggle-row">
 						<th scope="row">
 							<?php esc_html_e( 'Use multiple domains', 'gtm-server-side' ); ?>
-							<span class="gtm-so-beta"><?php esc_html_e( 'Beta', 'gtm-server-side' ); ?></span>
+							<span class="gtm-label-beta"><?php esc_html_e( 'Beta', 'gtm-server-side' ); ?></span>
 						</th>
 						<td>
 							<span class="gtm-so-toggle-wrap">
