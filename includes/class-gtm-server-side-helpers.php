@@ -115,6 +115,19 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
+	 * Send the response to the browser now, where PHP-FPM allows it, so that
+	 * work left for shutdown, such as fetching the domain rows' loaders,
+	 * doesn't keep the admin waiting.
+	 *
+	 * @return void
+	 */
+	public static function finish_response() {
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		}
+	}
+
+	/**
 	 * Return why the last attempt to fetch the custom loader from the API failed.
 	 *
 	 * @return string  Empty string when it did not fail.
@@ -221,8 +234,7 @@ class GTM_Server_Side_Helpers {
 	 *
 	 * Built from home_url() so it reflects WordPress's canonical host, scheme
 	 * and (sub-directory) path. Used directly as the connection-test target in
-	 * the admin, and decomposed into host + path when registering the custom
-	 * loader with Stape.
+	 * the admin; its path is registered with Stape for the custom loader.
 	 *
 	 * @return string  Empty string when no path is configured.
 	 */
@@ -231,6 +243,30 @@ class GTM_Server_Side_Helpers {
 			return '';
 		}
 		return home_url( self::get_same_origin_path() );
+	}
+
+	/**
+	 * The Same Origin URL a page loads GTM from: the Proxy path on the
+	 * current domain, with the site's scheme, port and sub-directory.
+	 *
+	 * @return string  Empty string when no path is configured.
+	 */
+	private static function get_current_domain_same_origin_url() {
+		$url    = self::get_same_origin_url();
+		$domain = GTM_Server_Side_Domain_Resolver::current_domain();
+		if ( '' === $url || strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) ) === $domain ) {
+			return $url;
+		}
+		return (string) preg_replace( '#^([a-z][a-z0-9+.-]*://)[^/:?\#]+#i', '${1}' . $domain, $url, 1 );
+	}
+
+	/**
+	 * The port of the Site Address, which every listed domain is served on.
+	 *
+	 * @return string Empty when the Site Address names none.
+	 */
+	public static function get_home_port() {
+		return (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_PORT );
 	}
 
 	/**
@@ -451,7 +487,7 @@ class GTM_Server_Side_Helpers {
 	 */
 	public static function get_gtm_container_url() {
 		if ( self::has_same_origin_settings() && self::has_gtm_custom_loader_from_api()) {
-			return rtrim( home_url( self::get_same_origin_path() ), '/' );
+			return rtrim( self::get_current_domain_same_origin_url(), '/' );
 		}
 
 		$url = self::get_raw_gtm_container_url();

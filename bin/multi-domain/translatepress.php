@@ -36,6 +36,10 @@ foreach ( $languages as $code => $language ) {
 	}
 }
 
+// Saving the settings screen runs this, which creates the languages' tables;
+// without them TranslatePress reports SQL errors.
+TRP_Translate_Press::get_trp_instance()->get_component( 'settings' )->sanitize_settings( $settings );
+
 update_option( 'trp_settings', $settings );
 
 $stored = get_option( 'trp_settings' );

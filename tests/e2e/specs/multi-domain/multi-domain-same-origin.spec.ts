@@ -1,0 +1,129 @@
+import { expect, test } from '../../fixtures';
+import { emptyDomainRow, MATRIX_HOSTS, MULTI_DOMAIN, type MatrixHost } from '../../fixtures/multi-domain';
+
+/**
+ * Same Origin on a matrix site: the proxy answers on /metrics on every host
+ * (bin/wp-env-configure.sh). The ":test" Container API key sends it to
+ * https://proxy.e2e.stape.test, which tests/e2e/mu-plugins/stub-same-origin-upstream.php
+ * answers with the URL it was sent, and the `x-stape-host` it got back as
+ * `x-e2e-stape-host`.
+ *
+ * Each row's stored loader stands in for Stape's: like the real one, it
+ * requests the Proxy path on the page's own origin.
+ */
+
+const TOGGLE = 'gtm_server_side_multi_domain_enable';
+const DOMAINS = 'gtm_server_side_domains';
+const LOADERS = 'gtm_server_side_domain_loaders';
+
+const EMPTY_ROW = emptyDomainRow() as Record< string, string >;
+
+/** A loader that requests `<page origin>/metrics/<name>.load?id=<id>`, as Stape's does. */
+function loader( name: string, id: string ): string {
+	return `<script>(function(){var s=document.createElement('script');s.src='/metrics/${ name }.load?id=${ id }';document.head.appendChild(s);})();</script>`;
+}
+
+const FR_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-FRSAME1' };
+const DE_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-DESAME1' };
+
+/**
+ * The inputs a row's loader was fetched for in Same Origin mode: its fields,
+ * the site's Proxy path and port, and the container from the Container API
+ * key below.
+ */
+function proxyInputs( row: Record< string, string >, port: string ): Record< string, string > {
+	const { source: _source, ...fields } = row;
+	return { ...fields, same_origin_path: '/metrics', same_origin_port: port, same_origin_container: 'proxy' };
+}
+
+/** Same Origin on, with a loader for the Default setup and each listed domain, on the site at `baseURL`. */
+const sameOrigin = ( baseURL: string | undefined ) => ( {
+	gtm_server_side_web_container_id: 'GTM-DEFAULT',
+	gtm_server_side_same_origin_api_key: 'e2e:proxy:key:test',
+	gtm_server_side_gtm_custom_loader_from_api: loader( 'defaultloader', 'GTM-DEFAULT' ),
+	[ TOGGLE ]: 'yes',
+	[ DOMAINS ]: {
+		[ MATRIX_HOSTS.fr ]: FR_ROW,
+		[ MATRIX_HOSTS.de ]: DE_ROW,
+	},
+	[ LOADERS ]: {
+		[ MATRIX_HOSTS.fr ]: { js: loader( 'frloader', 'GTM-FRSAME1' ), error: '', inputs: proxyInputs( FR_ROW, new URL( baseURL ?? '' ).port ) },
+		[ MATRIX_HOSTS.de ]: { js: loader( 'deloader', 'GTM-DESAME1' ), error: '', inputs: proxyInputs( DE_ROW, new URL( baseURL ?? '' ).port ) },
+	},
+} ) as const;
+
+/** What the proxy answered to the loader request of the page goto() opened. */
+const LOADER_REQUEST = '/metrics/';
+
+test( 'Two listed domains with their own Web GTM IDs load GTM through the proxy on their own host, which forwards that host as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	baseURL,
+	writeStoredOptions,
+	storefrontPage,
+} ) => {
+	await writeStoredOptions( sameOrigin( baseURL ) );
+
+	for ( const [ host, name, id ] of [
+		[ MATRIX_HOSTS.fr, 'frloader', 'GTM-FRSAME1' ],
+		[ MATRIX_HOSTS.de, 'deloader', 'GTM-DESAME1' ],
+	] as [ MatrixHost, string, string ][] ) {
+		await storefrontPage.goto( '/', { host } );
+		const response = await storefrontPage.responseTo( LOADER_REQUEST );
+
+		expect( new URL( response.url ).hostname, `on ${ host }` ).toBe( host );
+		expect( new URL( response.url ).pathname ).toBe( `/metrics/${ name }.load` );
+		expect( response.status ).toBe( 200 );
+		expect( response.body ).toBe( `https://proxy.e2e.stape.test/${ name }.js?id=${ id }` );
+		expect( response.headers[ 'x-e2e-stape-host' ] ).toBe( host );
+	}
+} );
+
+// Polylang sends a page on www.fr.localhost to fr.localhost itself, so the
+// www. spelling is checked on the proxy, which answers before it.
+test( 'The proxy on the www. spelling of a listed domain forwards that spelling as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	baseURL,
+	writeStoredOptions,
+	sameOriginProxy,
+} ) => {
+	await writeStoredOptions( sameOrigin( baseURL ) );
+
+	const response = await sameOriginProxy.get( '/metrics/frloader.load?id=GTM-FRSAME1', { host: MATRIX_HOSTS.wwwFr } );
+
+	expect( await response.text() ).toBe( 'https://proxy.e2e.stape.test/frloader.js?id=GTM-FRSAME1' );
+	expect( response.headers()[ 'x-e2e-stape-host' ] ).toBe( MATRIX_HOSTS.wwwFr );
+} );
+
+test( 'With Same Origin on, the main domain and a host no row lists keep the default loader and the main domain as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	baseURL,
+	writeStoredOptions,
+	storefrontPage,
+} ) => {
+	await writeStoredOptions( sameOrigin( baseURL ) );
+
+	for ( const host of [ undefined, MATRIX_HOSTS.other ] ) {
+		await storefrontPage.goto( '/', { host } );
+		const response = await storefrontPage.responseTo( LOADER_REQUEST );
+
+		expect( response.body, `on ${ host ?? 'localhost' }` ).toBe( 'https://proxy.e2e.stape.test/defaultloader.js?id=GTM-DEFAULT' );
+		expect( response.headers[ 'x-e2e-stape-host' ] ).toBe( 'localhost' );
+	}
+} );
+
+// As before multiple domains: the main domain, unless the multilingual plugin
+// filters home_url() to the visitor's, as TranslatePress's real add-on does.
+test( 'With the toggle off, every host keeps the default loader and the host of its home_url() as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	baseURL,
+	writeStoredOptions,
+	storefrontPage,
+} ) => {
+	await writeStoredOptions( { ...sameOrigin( baseURL ), [ TOGGLE ]: '' } );
+
+	for ( const host of [ MATRIX_HOSTS.fr, MATRIX_HOSTS.de ] ) {
+		await storefrontPage.goto( '/wp-json/?_fields=home', { host } );
+		const { home } = JSON.parse( await storefrontPage.source() ) as { home: string };
+		await storefrontPage.goto( '/', { host } );
+		const response = await storefrontPage.responseTo( LOADER_REQUEST );
+
+		expect( response.body, `on ${ host }` ).toBe( 'https://proxy.e2e.stape.test/defaultloader.js?id=GTM-DEFAULT' );
+		expect( response.headers[ 'x-e2e-stape-host' ] ).toBe( new URL( home ).hostname );
+	}
+} );
