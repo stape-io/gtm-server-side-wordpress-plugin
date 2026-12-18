@@ -95,7 +95,8 @@ class GTM_Server_Side_Domain_Loaders {
 		self::fetch_changed( $before );
 		if ( self::is_on() || self::was_on( $before ) ) {
 			GTM_Server_Side_Helpers::finish_response();
-			self::purge_page_caches( array_keys( (array) ( $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] ?? array() ) ) );
+			$rows_before = $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] ?? array();
+			self::purge_page_caches( is_array( $rows_before ) ? array_keys( $rows_before ) : array() );
 		}
 	}
 
