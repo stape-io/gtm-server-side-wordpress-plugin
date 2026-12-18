@@ -23,18 +23,30 @@ function loader( name: string, id: string ): string {
 	return `<script>(function(){var s=document.createElement('script');s.src='/metrics/${ name }.load?id=${ id }';document.head.appendChild(s);})();</script>`;
 }
 
+const FR_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-FRSAME1' };
+const DE_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-DESAME1' };
+
+/**
+ * The inputs a row's loader was fetched for in Same Origin mode: its fields,
+ * the site's Proxy path and the container from the Container API key below.
+ */
+function proxyInputs( row: Record< string, string > ): Record< string, string > {
+	const { source: _source, ...fields } = row;
+	return { ...fields, same_origin_path: '/metrics', same_origin_container: 'proxy' };
+}
+
 const SAME_ORIGIN = {
 	gtm_server_side_web_container_id: 'GTM-DEFAULT',
 	gtm_server_side_same_origin_api_key: 'e2e:proxy:key:test',
 	gtm_server_side_gtm_custom_loader_from_api: loader( 'defaultloader', 'GTM-DEFAULT' ),
 	[ TOGGLE ]: 'yes',
 	[ DOMAINS ]: {
-		[ MATRIX_HOSTS.fr ]: { ...EMPTY_ROW, web_container_id: 'GTM-FRSAME1' },
-		[ MATRIX_HOSTS.de ]: { ...EMPTY_ROW, web_container_id: 'GTM-DESAME1' },
+		[ MATRIX_HOSTS.fr ]: FR_ROW,
+		[ MATRIX_HOSTS.de ]: DE_ROW,
 	},
 	[ LOADERS ]: {
-		[ MATRIX_HOSTS.fr ]: { js: loader( 'frloader', 'GTM-FRSAME1' ), error: '' },
-		[ MATRIX_HOSTS.de ]: { js: loader( 'deloader', 'GTM-DESAME1' ), error: '' },
+		[ MATRIX_HOSTS.fr ]: { js: loader( 'frloader', 'GTM-FRSAME1' ), error: '', inputs: proxyInputs( FR_ROW ) },
+		[ MATRIX_HOSTS.de ]: { js: loader( 'deloader', 'GTM-DESAME1' ), error: '', inputs: proxyInputs( DE_ROW ) },
 	},
 } as const;
 
