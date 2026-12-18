@@ -186,6 +186,101 @@ class CookieKeeperTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The domain the flag cookies are deleted on, for a visitor on `$host`
+	 * of a site whose home is https://shop.com.
+	 *
+	 * @param string $host The request's Host header.
+	 * @return string The script's `domain=` value.
+	 */
+	private function cookie_domain_on_shop_com( $host ) {
+		add_filter(
+			'option_home',
+			static function () {
+				return 'https://shop.com';
+			},
+			99
+		);
+		$this->visit( $host );
+
+		ob_start();
+		GTM_Server_Side_Helpers::javascript_delete_cookie( GTM_Server_Side_Event_Login::CHECK_NAME );
+		$script = (string) ob_get_clean();
+
+		$this->assertSame( 1, preg_match( '/domain=([^;]*);/', $script, $found ), $script );
+		return $found[1];
+	}
+
+	/**
+	 * The default setup keeps home's host as cookie domain wherever the
+	 * browser accepts it: on home itself and on any host under it.
+	 *
+	 * @dataProvider hosts_under_home
+	 *
+	 * @param string $host The request's Host header.
+	 */
+	public function test_the_default_setup_keeps_homes_cookie_domain_under_home( $host ): void {
+		$this->assertSame( '.shop.com', $this->cookie_domain_on_shop_com( $host ) );
+	}
+
+	/**
+	 * Hosts the browser accepts a `.shop.com` cookie on.
+	 *
+	 * @return array<string, array{string}>
+	 */
+	public function hosts_under_home() {
+		return array(
+			'home'           => array( 'shop.com' ),
+			'www'            => array( 'www.shop.com' ),
+			'subdomain'      => array( 'fr.shop.com:8889' ),
+			'no host header' => array( '' ),
+		);
+	}
+
+	/**
+	 * On a host outside home's, where the browser would reject a
+	 * `.shop.com` cookie, the default setup sets it for the visitor's own
+	 * host, without the port.
+	 */
+	public function test_the_default_setup_uses_the_visitors_host_outside_home(): void {
+		$this->assertSame( '.shop.de', $this->cookie_domain_on_shop_com( 'Shop.de:8889' ) );
+	}
+
+	/**
+	 * A host that only ends like home's is not under it.
+	 */
+	public function test_a_host_ending_like_home_is_not_under_it(): void {
+		$this->assertSame( '.myshop.com', $this->cookie_domain_on_shop_com( 'myshop.com' ) );
+	}
+
+	/**
+	 * With multiple domains off, an unrelated host still gets its own
+	 * cookie domain.
+	 */
+	public function test_multiple_domains_off_uses_the_visitors_host_outside_home(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
+
+		$this->assertSame( '.shop.de', $this->cookie_domain_on_shop_com( 'shop.de' ) );
+	}
+
+	/**
+	 * A filled row keeps its own domain on a site with home shop.com.
+	 */
+	public function test_a_filled_row_keeps_its_own_cookie_domain_outside_home(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'shop.fr' => self::ROW ) );
+
+		$this->assertSame( '.www.shop.fr', $this->cookie_domain_on_shop_com( 'www.shop.fr' ) );
+	}
+
+	/**
+	 * Cron has no visitor, so its cookies keep home's host.
+	 */
+	public function test_cron_keeps_homes_cookie_domain(): void {
+		add_filter( 'wp_doing_cron', '__return_true' );
+
+		$this->assertSame( '.shop.com', $this->cookie_domain_on_shop_com( 'shop.de' ) );
+	}
+
+	/**
 	 * Cookie Keeper follows the visitor's row, not the default setup.
 	 */
 	public function test_cookie_keeper_follows_the_rows_own_setting(): void {

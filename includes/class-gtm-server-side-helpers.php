@@ -790,7 +790,7 @@ class GTM_Server_Side_Helpers {
 			'value'    => '',
 			'expires'  => 0,
 			'path'     => '/',
-			'domain'   => '.' . GTM_Server_Side_Domain_Resolver::current_domain(),
+			'domain'   => '.' . GTM_Server_Side_Domain_Resolver::cookie_domain(),
 			'secure'   => true,
 			'httponly' => false,
 			'samesite' => 'lax',
