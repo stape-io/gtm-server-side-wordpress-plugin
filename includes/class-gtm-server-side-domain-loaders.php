@@ -1,0 +1,340 @@
+<?php
+/**
+ * Domain loaders: the custom loader of each listed domain.
+ *
+ * @package    GTM_Server_Side
+ * @subpackage GTM_Server_Side/includes
+ * @since      2.4.0
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * The custom loaders of the domain rows, stored by host in
+ * `gtm_server_side_domain_loaders` (ADR 0001): which rows need one, what a
+ * save of the General tab fetches, and what the cron retries. The default
+ * setup's loader stays with GTM_Server_Side_Customer_Loader_Handler::refresh().
+ */
+class GTM_Server_Side_Domain_Loaders {
+	/**
+	 * The value each watched option had before this request first changed
+	 * it, by option name.
+	 *
+	 * @var array<string, mixed>
+	 */
+	private static $before_save = array();
+
+	/**
+	 * The options of the General tab that set up Same Origin. While it is
+	 * on, every row's loader is fetched through its Container API key, for
+	 * its Proxy path.
+	 */
+	const SAME_ORIGIN_OPTIONS = array(
+		GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE,
+		GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH,
+		GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY,
+	);
+
+	/**
+	 * Watches a save of the General tab, so that the request's shutdown
+	 * fetches the loaders of the rows it changed.
+	 *
+	 * @return void
+	 */
+	public static function watch_saves() {
+		self::$before_save = array();
+		foreach ( array_merge( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ), self::SAME_ORIGIN_OPTIONS ) as $option ) {
+			add_action( 'update_option_' . $option, array( self::class, 'remember_before_save' ), 10, 3 );
+			add_action( 'add_option_' . $option, array( self::class, 'remember_added' ) );
+		}
+		// After the default setup's refresh, which keeps today's timing.
+		add_action( 'shutdown', array( self::class, 'fetch_after_save' ), 20 );
+	}
+
+	/**
+	 * Keeps the value an option had before the save, as its update_option
+	 * action.
+	 *
+	 * @param mixed  $old_value The value before the save.
+	 * @param mixed  $new_value The value after it.
+	 * @param string $option    The option.
+	 * @return void
+	 */
+	public static function remember_before_save( $old_value, $new_value, $option ) {
+		if ( ! array_key_exists( $option, self::$before_save ) ) {
+			self::$before_save[ $option ] = $old_value;
+		}
+	}
+
+	/**
+	 * Keeps that an option did not exist before the save, as its add_option
+	 * action.
+	 *
+	 * @param string $option The option.
+	 * @return void
+	 */
+	public static function remember_added( $option ) {
+		self::remember_before_save( false, null, $option );
+	}
+
+	/**
+	 * Removes the loader of every row that no longer needs one, and fetches,
+	 * in one batch, the loader of every row the save changed in a way its
+	 * loader depends on, as the shutdown action. While multiple domains are
+	 * off, rows are not fetched; turning them on fetches every row that needs
+	 * a loader, and so does a change of Same Origin while it is on, or was on
+	 * before the save.
+	 *
+	 * @return void
+	 */
+	public static function fetch_after_save() {
+		if ( ! self::$before_save ) {
+			return;
+		}
+		$before            = self::$before_save;
+		self::$before_save = array();
+
+		self::forget_cached_options();
+		$rows    = self::rows();
+		$loaders = self::stored();
+		$needed  = array_intersect_key( $loaders, array_filter( $rows, array( self::class, 'needs_loader' ) ) );
+		if ( $needed !== $loaders ) {
+			update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, $needed, true );
+		}
+
+		if ( ! self::is_on() ) {
+			return;
+		}
+
+		$fetch_all = array_key_exists( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $before )
+			&& GTM_SERVER_SIDE_FIELD_VALUE_YES !== $before[ GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ];
+		$fetch_all = $fetch_all || self::had_same_origin( $before ) || ( self::saved_same_origin( $before ) && GTM_Server_Side_Helpers::has_same_origin_settings() );
+		$old_rows  = array_key_exists( GTM_SERVER_SIDE_FIELD_DOMAINS, $before ) ? $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] : $rows;
+		$old_rows  = is_array( $old_rows ) ? $old_rows : array();
+		$hosts     = array();
+		foreach ( $rows as $host => $row ) {
+			if ( ! self::needs_loader( $row ) ) {
+				continue;
+			}
+			if ( $fetch_all || self::loader_inputs( $old_rows[ $host ] ?? array() ) !== self::loader_inputs( $row ) ) {
+				$hosts[] = $host;
+			}
+		}
+
+		if ( $hosts ) {
+			GTM_Server_Side_Helpers::finish_response();
+			self::fetch( $hosts );
+		}
+	}
+
+	/**
+	 * Fetches the loaders of `$hosts` in one batch and stores each one, or
+	 * the reason it failed with an empty loader. A row whose request would
+	 * now differ keeps its stored loader: the save that changed it fetches
+	 * its new one. A failure also keeps a loader another process stored
+	 * while this batch ran.
+	 *
+	 * @param string[] $hosts Hosts of rows that need a loader.
+	 * @return void
+	 */
+	public static function fetch( array $hosts ) {
+		$handler  = GTM_Server_Side_Customer_Loader_Handler::instance();
+		$rows     = self::rows();
+		$contexts = array();
+		foreach ( $hosts as $host ) {
+			$contexts[ $host ] = $handler->get_row_request_context( $rows[ $host ], $host );
+		}
+
+		$before  = self::stored();
+		$results = $handler->send_batch( $contexts );
+		// The batch can take a while: another save or the cron may have stored rows and loaders since.
+		self::forget_cached_options();
+		$rows    = self::rows();
+		$loaders = self::stored();
+		foreach ( $results as $host => $result ) {
+			if ( ! isset( $rows[ $host ] ) || ! self::needs_loader( $rows[ $host ] ) ) {
+				continue;
+			}
+			if ( maybe_serialize( $handler->get_row_request_context( $rows[ $host ], $host ) ) !== maybe_serialize( $contexts[ $host ] ) ) {
+				continue;
+			}
+			$entry  = $handler->loader_entry( $result ) + array( 'inputs' => self::loader_inputs( $rows[ $host ] ) );
+			$stored = $loaders[ $host ] ?? array();
+			if ( '' === $entry['js'] && '' !== (string) ( $stored['js'] ?? '' ) && ( $before[ $host ] ?? array() ) !== $stored ) {
+				continue;
+			}
+			$loaders[ $host ] = $entry;
+		}
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, $loaders, true );
+	}
+
+	/**
+	 * The hosts of the rows that need a loader and have none, while multiple
+	 * domains are on.
+	 *
+	 * @return string[]
+	 */
+	public static function missing() {
+		if ( ! self::is_on() ) {
+			return array();
+		}
+		$missing = array();
+		foreach ( self::rows() as $host => $row ) {
+			if ( self::needs_loader( $row ) && '' === self::loader_for( $host, $row ) ) {
+				$missing[] = (string) $host;
+			}
+		}
+		return $missing;
+	}
+
+	/**
+	 * The loader `$row` prints on `$host`: empty while the row needs none,
+	 * or while its stored loader was fetched for other inputs, which a write
+	 * lost to a concurrent one can leave behind.
+	 *
+	 * @param string                $host A host, as GTM_Server_Side_Domain_Rows::listed() keys it.
+	 * @param array<string, string> $row  Its stored row.
+	 * @return string
+	 */
+	public static function loader_for( $host, $row ) {
+		$entry = self::stored()[ $host ] ?? array();
+		if ( ! self::needs_loader( $row ) || ! is_array( $entry['inputs'] ?? null ) || self::stored_inputs( $entry['inputs'] ) !== self::loader_inputs( $row ) ) {
+			return '';
+		}
+		return (string) ( $entry['js'] ?? '' );
+	}
+
+	/**
+	 * Why the loader of `$host` could not be fetched, while its row has none.
+	 *
+	 * @param string $host A host, as GTM_Server_Side_Domain_Rows::listed() keys it.
+	 * @return string Empty when the row has its loader or never failed.
+	 */
+	public static function error_for( $host ) {
+		$entry = self::stored()[ $host ] ?? array();
+		return '' === (string) ( $entry['js'] ?? '' ) ? (string) ( $entry['error'] ?? '' ) : '';
+	}
+
+	/**
+	 * Whether a row needs its own custom loader: in Same Origin mode every
+	 * filled row, which loads through the Container API key; otherwise a
+	 * filled row with a Stape container ID.
+	 *
+	 * @param array<string, string> $row A stored row.
+	 * @return bool
+	 */
+	public static function needs_loader( $row ) {
+		return GTM_Server_Side_Domain_Rows::is_filled( $row )
+			&& ( GTM_Server_Side_Helpers::has_same_origin_settings() || '' !== (string) ( $row['web_identifier'] ?? '' ) );
+	}
+
+	/**
+	 * Whether the save changed a Same Origin option.
+	 *
+	 * @param array<string, mixed> $before The watched options' values before the save, by option name.
+	 * @return bool
+	 */
+	private static function saved_same_origin( array $before ) {
+		return array() !== array_intersect_key( $before, array_flip( self::SAME_ORIGIN_OPTIONS ) );
+	}
+
+	/**
+	 * Whether Same Origin was set up before the save.
+	 *
+	 * @param array<string, mixed> $before The watched options' values before the save, by option name.
+	 * @return bool
+	 */
+	private static function had_same_origin( array $before ) {
+		$value = static function ( $option ) use ( $before ) {
+			return (string) ( array_key_exists( $option, $before ) ? $before[ $option ] : get_option( $option, '' ) );
+		};
+		return array_intersect_key( $before, array_flip( self::SAME_ORIGIN_OPTIONS ) )
+			&& GTM_SERVER_SIDE_FIELD_VALUE_YES === $value( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE )
+			&& '' !== $value( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH )
+			&& '' !== $value( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY );
+	}
+
+	/**
+	 * What a row's loader is built from: its fields, and while Same Origin
+	 * is on, the Proxy path under the Site Address, the Site Address's port
+	 * and the Container API key's container.
+	 *
+	 * @param array<string, string> $row A stored row.
+	 * @return array<string, string>
+	 */
+	private static function loader_inputs( $row ) {
+		$inputs = array();
+		foreach ( GTM_Server_Side_Domain_Rows::FIELDS as $field ) {
+			$inputs[ $field ] = (string) ( $row[ $field ] ?? '' );
+		}
+		if ( GTM_Server_Side_Helpers::has_same_origin_settings() ) {
+			$key                             = GTM_Server_Side_Helpers::parse_stape_api_key( GTM_Server_Side_Helpers::get_same_origin_api_key() );
+			$inputs['same_origin_path']      = GTM_Server_Side_Helpers::get_same_origin_base_path();
+			$inputs['same_origin_port']      = GTM_Server_Side_Helpers::get_home_port();
+			$inputs['same_origin_container'] = null === $key ? '' : (string) $key[1];
+		}
+		return $inputs;
+	}
+
+	/**
+	 * The inputs a stored loader was fetched for, in the shape of
+	 * loader_inputs(): its row's fields, and the Same Origin inputs only if
+	 * it was fetched while Same Origin was on.
+	 *
+	 * @param array<string, string> $inputs A stored entry's inputs.
+	 * @return array<string, string>
+	 */
+	private static function stored_inputs( array $inputs ) {
+		$stored = array();
+		foreach ( GTM_Server_Side_Domain_Rows::FIELDS as $field ) {
+			$stored[ $field ] = (string) ( $inputs[ $field ] ?? '' );
+		}
+		foreach ( array( 'same_origin_path', 'same_origin_port', 'same_origin_container' ) as $name ) {
+			if ( isset( $inputs[ $name ] ) ) {
+				$stored[ $name ] = (string) $inputs[ $name ];
+			}
+		}
+		return $stored;
+	}
+
+	/**
+	 * Makes the next get_option() read the database, where another process
+	 * may have stored a newer value than this one's cached copy.
+	 *
+	 * @return void
+	 */
+	private static function forget_cached_options() {
+		foreach ( array( 'alloptions', 'notoptions', GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS ) as $key ) {
+			wp_cache_delete( $key, 'options' );
+		}
+	}
+
+	/**
+	 * Whether multiple domains are on.
+	 *
+	 * @return bool
+	 */
+	private static function is_on() {
+		return GTM_SERVER_SIDE_FIELD_VALUE_YES === get_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE );
+	}
+
+	/**
+	 * The stored rows, by host.
+	 *
+	 * @return array<string, array<string, string>>
+	 */
+	private static function rows() {
+		$rows = get_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array() );
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * The stored loader entries, by host.
+	 *
+	 * @return array<string, array{js: string, error: string, inputs: array<string, string>}>
+	 */
+	private static function stored() {
+		$loaders = get_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, array() );
+		return is_array( $loaders ) ? $loaders : array();
+	}
+}

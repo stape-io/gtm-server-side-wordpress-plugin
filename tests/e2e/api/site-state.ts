@@ -78,6 +78,15 @@ export async function writeStoredOptions( requestUtils: RequestUtils, values: Pa
 	await restoreSiteState( requestUtils, { options, cron } );
 }
 
+function serialize( value: OptionValue ): string {
+	if ( typeof value === 'string' ) {
+		// Lengths in PHP's format count bytes.
+		return `s:${ Buffer.byteLength( value, 'utf8' ) }:"${ value }";`;
+	}
+	const entries = Object.entries( value );
+	return `a:${ entries.length }:{${ entries.map( ( [ key, item ] ) => serialize( key ) + serialize( item ) ).join( '' ) }}`;
+}
+
 /** The autoload flag of one of the plugin's options (`on`, `off`, `auto`, `yes`...), or undefined when there is no such row. */
 export async function readStoredOptionAutoload( requestUtils: RequestUtils, name: PluginOptionName ): Promise< string | undefined > {
 	return ( await readSiteState( requestUtils ) ).options[ name ]?.[ 1 ];
@@ -95,32 +104,6 @@ export async function readStoredOptions( requestUtils: RequestUtils ): Promise< 
 		}
 	}
 	return options;
-}
-
-/** An array option as writeStoredArrayOption() stores it: string keys, strings or arrays as values. */
-export type StoredArray = { [ key: string ]: string | StoredArray };
-
-/**
- * Stores one of the plugin's array options in the database, as
- * `wp option update <name> --format=json` would, but raw: no option hook runs,
- * so nothing the plugin derives on save (loaders, notices) follows. Keeps the
- * row's autoload flag, or autoloads a new one. Changes what every page reads,
- * so for tests whose siteState puts it back.
- */
-export async function writeStoredArrayOption( requestUtils: RequestUtils, name: PluginOptionName, value: StoredArray ): Promise< void > {
-	const { options, cron } = await readSiteState( requestUtils );
-	options[ name ] = [ serialize( value ), options[ name ]?.[ 1 ] ?? 'on' ];
-	await restoreSiteState( requestUtils, { options, cron } );
-}
-
-function serialize( value: string | StoredArray ): string {
-	// Lengths in PHP's format count bytes.
-	const text = ( string: string ): string => `s:${ Buffer.byteLength( string, 'utf8' ) }:"${ string }";`;
-	if ( typeof value === 'string' ) {
-		return text( value );
-	}
-	const entries = Object.entries( value );
-	return `a:${ entries.length }:{${ entries.map( ( [ key, entry ] ) => text( key ) + serialize( entry ) ).join( '' ) }}`;
 }
 
 /** A value PHP's unserialize() gives for what the plugin stores: arrays become objects keyed as PHP keys them. */

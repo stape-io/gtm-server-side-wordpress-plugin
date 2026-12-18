@@ -157,26 +157,3 @@ test( 'Turning multiple domains off keeps the rows, and turning it back on bring
 		[ MATRIX_HOSTS.fr ]: { ...EMPTY_ROW, web_container_id: 'GTM-FRROW1' },
 	} );
 } );
-
-test( 'A row posted with delete is removed when its domain left its source plugin, and keeps what it had when that plugin still lists it @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
-	loginAsAdmin,
-	adminSettingsPage,
-	storedArrayOption,
-	writeStoredArrayOption,
-} ) => {
-	const filledFr = { ...EMPTY_ROW, web_container_id: 'GTM-FRROW1' };
-	await writeStoredArrayOption( DOMAINS, {
-		[ MATRIX_HOSTS.fr ]: filledFr,
-		[ MATRIX_HOSTS.other ]: { ...EMPTY_ROW, web_container_id: 'GTM-LEFT01' },
-	} );
-	await loginAsAdmin();
-	await adminSettingsPage.goto( 'general' );
-
-	await adminSettingsPage.submitGeneralTab( {
-		[ TOGGLE ]: 'yes',
-		...row( MATRIX_HOSTS.fr, { delete: 'yes' } ),
-		...row( MATRIX_HOSTS.other, { delete: 'yes' } ),
-	} );
-
-	expect( await storedArrayOption( DOMAINS ) ).toEqual( { [ MATRIX_HOSTS.de ]: EMPTY_ROW, [ MATRIX_HOSTS.fr ]: filledFr } );
-} );

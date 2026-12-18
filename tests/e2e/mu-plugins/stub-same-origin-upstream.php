@@ -8,6 +8,8 @@
  * the proxy forwards to https://<a1>.<a0>.stape.test, which this answers
  * instead of the network. The body is the full upstream URL, which lets a spec
  * assert the exact path and query string the container would have received.
+ * The `x-stape-host` header the proxy sent comes back as `x-e2e-stape-host`,
+ * which the proxy passes on to the browser.
  * Any other host is left alone, so the stub is inert for every other spec.
  *
  * @package GTM_Server_Side
@@ -24,7 +26,10 @@ add_filter(
 		}
 
 		return array(
-			'headers'  => array( 'content-type' => 'text/plain; charset=utf-8' ),
+			'headers'  => array(
+				'content-type'     => 'text/plain; charset=utf-8',
+				'x-e2e-stape-host' => (string) ( $args['headers']['x-stape-host'] ?? '' ),
+			),
 			'body'     => $url,
 			'response' => array(
 				'code'    => 200,

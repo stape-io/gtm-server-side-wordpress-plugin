@@ -66,9 +66,7 @@ import {
 	restoreSiteState,
 	writeStoredOptions,
 	type OptionValue,
-	writeStoredArrayOption,
 	type PluginOptionName,
-	type StoredArray,
 	type StoredValue,
 } from '../api/site-state';
 import { createCoupon, deleteCoupon, type CreatedCoupon } from '../api/coupons';
@@ -274,8 +272,11 @@ type OutgoingHttp = {
 };
 
 type SameOriginProxy = {
-	/** GETs a path on this site, expecting the proxy to answer it with a 200. */
-	get: ( path: string ) => Promise< APIResponse >;
+	/**
+	 * GETs a path on this site, expecting the proxy to answer it with a 200.
+	 * With `host`, on that host of a matrix site, on the store's port.
+	 */
+	get: ( path: string, options?: { host?: MatrixHost } ) => Promise< APIResponse >;
 };
 
 /**
@@ -433,14 +434,6 @@ type ShopFixtures = {
 	 */
 	writeStoredOptions: ( values: Partial< Record< PluginOptionName, OptionValue > > ) => Promise< void >;
 	/**
-	 * Stores one of the plugin's array options straight in the database, with
-	 * no save hook (see writeStoredArrayOption()): a state the settings form
-	 * can't reach by itself, such as a stored domain row its source plugin no
-	 * longer lists. Exclusive and multi-domain tests only, whose siteState
-	 * puts it back.
-	 */
-	writeStoredArrayOption: ( name: PluginOptionName, value: StoredArray ) => Promise< void >;
-	/**
 	 * Option: uncaught errors pageErrors lets through, set with `test.use()` for
 	 * a case that lists a known defect's error under "Not covered here". Only
 	 * an uncaught error from the plugin with exactly that message is let
@@ -568,15 +561,6 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 				'writeStoredOptions() in a test without MULTI_DOMAIN or EXCLUSIVE'
 			).toBe( true );
 			await writeStoredOptions( requestUtils, values );
-		} );
-	},
-	writeStoredArrayOption: async ( { requestUtils }, use, testInfo ) => {
-		await use( async ( name, value ) => {
-			expect(
-				testInfo.tags.some( ( tag ) => tag === EXCLUSIVE.tag || tag === MULTI_DOMAIN.tag ),
-				'writeStoredArrayOption() in a test without EXCLUSIVE or MULTI_DOMAIN'
-			).toBe( true );
-			await writeStoredArrayOption( requestUtils, name, value );
 		} );
 	},
 	dataLayer: async ( { page }, use ) => {
@@ -725,10 +709,14 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 			await clearLoaderCache( page.request, scope );
 		}
 	},
-	sameOriginProxy: async ( { page }, use ) => {
+	sameOriginProxy: async ( { page, baseURL }, use ) => {
 		await use( {
-			get: async ( path ) => {
-				const response = await page.request.get( path, { maxRedirects: 0 } );
+			get: async ( path, { host } = {} ) => {
+				const url = new URL( path, baseURL );
+				if ( host ) {
+					url.hostname = host;
+				}
+				const response = await page.request.get( host ? url.toString() : path, { maxRedirects: 0 } );
 				expect(
 					response.status(),
 					`${ path } did not reach the proxy's upstream. Is same-origin set up, and did the test supply sameOriginApiKey? ${ RECREATE_ENVIRONMENT }`
