@@ -261,6 +261,15 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
+	 * The port of the Site Address, which every listed domain is served on.
+	 *
+	 * @return string Empty when the Site Address names none.
+	 */
+	public static function get_home_port() {
+		return (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_PORT );
+	}
+
+	/**
 	 * Absolute path prefix the proxy answers on, as it appears in browser URLs.
 	 *
 	 * Taken from get_same_origin_url() so it carries the home path of a
