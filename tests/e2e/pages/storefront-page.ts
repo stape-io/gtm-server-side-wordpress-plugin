@@ -141,6 +141,20 @@ export class StorefrontPage {
 		return this.requests.map( ( request ) => request.url() ).filter( ( url ) => url.includes( filter ) );
 	}
 
+	/**
+	 * The answer to the first request the page goto() opened made whose URL
+	 * contains `filter`, as DevTools → Network shows it: URL, status, headers
+	 * (lower-cased names) and body.
+	 */
+	async responseTo( filter: string ): Promise< { url: string; status: number; headers: Record< string, string >; body: string } > {
+		const request = this.requests.find( ( candidate ) => candidate.url().includes( filter ) );
+		const response = await request?.response();
+		if ( ! response ) {
+			throw new Error( `The page made no request containing ${ filter } that was answered.` );
+		}
+		return { url: response.url(), status: response.status(), headers: response.headers(), body: await response.text() };
+	}
+
 	private onHost( host: MatrixHost, path: string ): string {
 		const url = new URL( path, this.baseURL );
 		url.hostname = host;

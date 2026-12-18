@@ -19,6 +19,7 @@ const DEFAULT_SETUP_WITH_STAPE_ID = { ...DEFAULT_SETUP, gtm_server_side_web_iden
 const EMPTY_ROW = emptyDomainRow() as Record< string, string >;
 
 const FR_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-FRROW1', web_container_url: `${ SGTM_URL }/fr` };
+const FR_ROW_WITH_STAPE_ID = { ...FR_ROW, web_identifier: 'frstape1' };
 const DE_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-DEROW1', web_container_url: `${ SGTM_URL }/de` };
 
 /** The main domain (no host), both listed domains and a host no row lists. */
@@ -171,8 +172,8 @@ test( 'A filled row with a fetched custom loader prints that loader on its domai
 		...DEFAULT_SETUP_WITH_STAPE_ID,
 		gtm_server_side_gtm_custom_loader_from_api: '<script>window.gtmE2eLoader="default";</script>',
 		[ TOGGLE ]: 'yes',
-		[ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: { ...FR_ROW, web_identifier: 'frstape1' }, [ MATRIX_HOSTS.de ]: EMPTY_ROW },
-		[ LOADERS ]: { [ MATRIX_HOSTS.fr ]: { js: '<script>window.gtmE2eLoader="fr";</script>', error: '' } },
+		[ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: FR_ROW_WITH_STAPE_ID, [ MATRIX_HOSTS.de ]: EMPTY_ROW },
+		[ LOADERS ]: { [ MATRIX_HOSTS.fr ]: { js: '<script>window.gtmE2eLoader="fr";</script>', error: '', inputs: FR_ROW_WITH_STAPE_ID } },
 	} );
 
 	for ( const [ host, loader, other ] of [
