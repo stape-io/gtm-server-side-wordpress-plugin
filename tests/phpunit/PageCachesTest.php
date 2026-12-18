@@ -192,6 +192,36 @@ class PageCachesTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->purged() );
 	}
 
+	public function test_a_same_origin_save_purges_the_page_caches_while_multiple_domains_are_on(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/gtm' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'eu:sgtmid:secret' );
+		do_action( 'shutdown' );
+
+		$this->assertCount( 4, $this->purged() );
+	}
+
+	public function test_a_same_origin_save_purges_nothing_while_multiple_domains_stay_off(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
+		GTM_Server_Side_Domain_Loaders::watch_saves();
+
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/gtm' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->purged() );
+	}
+
+	public function test_a_fetch_outside_a_save_purges_only_when_the_loader_a_page_prints_changes(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+
+		GTM_Server_Side_Domain_Loaders::fetch( array( 'fr.localhost' ) );
+		$this->assertCount( 4, $this->purged(), 'a new loader' );
+
+		$GLOBALS['gtm_server_side_test_purges'] = array();
+		GTM_Server_Side_Domain_Loaders::fetch( array( 'fr.localhost' ) );
+		$this->assertSame( array(), $this->purged(), 'the same loader again' );
+	}
+
 	public function test_the_cloudflare_zone_is_never_purged(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
