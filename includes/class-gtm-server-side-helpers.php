@@ -798,16 +798,24 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Delete cookie using javascript.
+	 * Delete cookie using javascript, on the cookie domain and, from a filled
+	 * row under the main domain, on the main domain's host too.
 	 *
 	 * @param  string $name Name.
 	 * @return void
 	 */
 	public static function javascript_delete_cookie( $name ) {
 		$options = self::get_default_cookie_options();
+		$domains = array( $options['domain'] );
+		$parent  = GTM_Server_Side_Domain_Resolver::parent_cookie_domain();
+		if ( '' !== $parent ) {
+			$domains[] = '.' . $parent;
+		}
 		?>
 			<script>
-				document.cookie = '<?php echo esc_attr( $name ); ?>=; max-age=-1; path=<?php echo esc_attr( $options['path'] ); ?>; domain=<?php echo esc_attr( $options['domain'] ); ?>;';
+				<?php foreach ( $domains as $domain ) : ?>
+				document.cookie = '<?php echo esc_attr( $name ); ?>=; max-age=-1; path=<?php echo esc_attr( $options['path'] ); ?>; domain=<?php echo esc_attr( $domain ); ?>;';
+				<?php endforeach; ?>
 			</script>
 		<?php
 	}

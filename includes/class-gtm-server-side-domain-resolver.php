@@ -91,6 +91,18 @@ class GTM_Server_Side_Domain_Resolver {
 	}
 
 	/**
+	 * home_url()'s host when the cookie domain sits under it (a filled row on
+	 * fr.shop.com with home shop.com). A cookie the main domain set reaches
+	 * this page too, so a flag consumed here must also be deleted there.
+	 *
+	 * @return string Empty when the cookie domain is home's host or outside it.
+	 */
+	public static function parent_cookie_domain() {
+		$home = self::home_host();
+		return '.' . $home === substr( self::cookie_domain(), -strlen( '.' . $home ) ) ? $home : '';
+	}
+
+	/**
 	 * home_url()'s host, the current domain before multiple domains.
 	 *
 	 * @return string

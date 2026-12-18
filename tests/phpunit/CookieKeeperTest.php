@@ -193,6 +193,17 @@ class CookieKeeperTest extends WP_UnitTestCase {
 	 * @return string The script's `domain=` value.
 	 */
 	private function cookie_domain_on_shop_com( $host ) {
+		return $this->flag_deletion_domains_on_shop_com( $host )[0];
+	}
+
+	/**
+	 * Every domain the flag cookies are deleted on, for a visitor on `$host`
+	 * of a site whose home is https://shop.com.
+	 *
+	 * @param string $host The request's Host header.
+	 * @return string[] The script's `domain=` values, in order.
+	 */
+	private function flag_deletion_domains_on_shop_com( $host ) {
 		add_filter(
 			'option_home',
 			static function () {
@@ -206,8 +217,49 @@ class CookieKeeperTest extends WP_UnitTestCase {
 		GTM_Server_Side_Helpers::javascript_delete_cookie( GTM_Server_Side_Event_Login::CHECK_NAME );
 		$script = (string) ob_get_clean();
 
-		$this->assertSame( 1, preg_match( '/domain=([^;]*);/', $script, $found ), $script );
+		$this->assertGreaterThan( 0, preg_match_all( '/domain=([^;]*);/', $script, $found ), $script );
 		return $found[1];
+	}
+
+	/**
+	 * A filled row under home also deletes a flag set for home's host, which
+	 * the browser sends to the row's domain too: after a sign-up on the main
+	 * domain whose next page is on the row's domain, the flag would
+	 * otherwise fire on every page there.
+	 */
+	public function test_a_filled_row_under_home_also_deletes_homes_flag(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.shop.com' => self::ROW ) );
+
+		$this->assertSame( array( '.fr.shop.com', '.shop.com' ), $this->flag_deletion_domains_on_shop_com( 'fr.shop.com' ) );
+	}
+
+	/**
+	 * Where the cookie domain is home's or outside it, a flag is deleted on
+	 * that one domain only.
+	 *
+	 * @dataProvider single_flag_domain_hosts
+	 *
+	 * @param string $host     The request's Host header.
+	 * @param string $expected The one domain the flag is deleted on.
+	 */
+	public function test_a_flag_is_deleted_once_off_a_row_under_home( $host, $expected ): void {
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'shop.fr' => self::ROW ) );
+
+		$this->assertSame( array( $expected ), $this->flag_deletion_domains_on_shop_com( $host ) );
+	}
+
+	/**
+	 * Hosts whose flags have one domain to be deleted on.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public function single_flag_domain_hosts() {
+		return array(
+			'home'                => array( 'shop.com', '.shop.com' ),
+			'unlisted under home' => array( 'www.shop.com', '.shop.com' ),
+			'outside home'        => array( 'shop.de', '.shop.de' ),
+			'filled row outside'  => array( 'shop.fr', '.shop.fr' ),
+		);
 	}
 
 	/**
