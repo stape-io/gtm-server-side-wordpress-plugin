@@ -44,13 +44,12 @@ class GTM_Server_Side_Page_Caches {
 	}
 
 	/**
-	 * The home URL with `$host` in place of the main domain's host.
+	 * The home URL on `$host`, with the scheme and port its source gives.
 	 *
 	 * @param string $host A listed host.
 	 * @return string
 	 */
 	private static function home_url_on( $host ) {
-		$home = home_url( '/' );
-		return (string) preg_replace( '#^(\w+://)[^/:]+#', '${1}' . $host, $home );
+		return GTM_Server_Side_Domain_Rows::url_on( $host, home_url( '/' ) );
 	}
 }

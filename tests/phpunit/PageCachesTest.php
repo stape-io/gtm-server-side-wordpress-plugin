@@ -150,6 +150,36 @@ class PageCachesTest extends WP_UnitTestCase {
 		$this->assertFalse( has_filter( 'rocket_clean_domain_urls' ), 'the listed hosts are added only to this purge' );
 	}
 
+	public function test_wp_rocket_purges_a_domain_on_the_port_its_source_lists(): void {
+		add_filter(
+			'wpml_setting',
+			static function ( $value, $key ) {
+				$settings = array(
+					'language_negotiation_type' => 2,
+					'language_domains'          => array( 'fr' => 'fr.example:8890' ),
+				);
+				return $settings[ $key ] ?? $value;
+			},
+			10,
+			2
+		);
+		$GLOBALS['sitepress'] = new class() {
+			/**
+			 * @return array<string, array<string, string>>
+			 */
+			public function get_active_languages() {
+				return array( 'fr' => array( 'code' => 'fr' ) );
+			}
+		};
+
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.example' => $this->row( 'GTM-FR' ) ) );
+		do_action( 'shutdown' );
+		unset( $GLOBALS['sitepress'] );
+
+		$scheme = wp_parse_url( home_url( '/' ), PHP_URL_SCHEME );
+		$this->assertContains( "$scheme://fr.example:8890/", $this->purge_of( 'wp-rocket' )['args'] );
+	}
+
 	public function test_turning_multiple_domains_on_or_off_purges_the_page_caches(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
 		do_action( 'shutdown' );
