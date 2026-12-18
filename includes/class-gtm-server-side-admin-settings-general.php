@@ -487,7 +487,10 @@ class GTM_Server_Side_Admin_Settings_General {
 			<table class="form-table gtm-so-card-table" role="presentation">
 				<tbody>
 					<tr class="gtm-so-toggle-row">
-						<th scope="row"><?php esc_html_e( 'Use multiple domains', 'gtm-server-side' ); ?></th>
+						<th scope="row">
+							<?php esc_html_e( 'Use multiple domains', 'gtm-server-side' ); ?>
+							<span class="gtm-so-beta"><?php esc_html_e( 'Beta', 'gtm-server-side' ); ?></span>
+						</th>
 						<td>
 							<span class="gtm-so-toggle-wrap">
 								<input
@@ -495,6 +498,7 @@ class GTM_Server_Side_Admin_Settings_General {
 									class="gtm-so-input"
 									id="<?php echo esc_attr( $toggle_id ); ?>"
 									name="<?php echo esc_attr( $toggle_id ); ?>"
+									aria-label="<?php esc_attr_e( 'Use multiple domains', 'gtm-server-side' ); ?>"
 									<?php checked( GTM_Server_Side_Helpers::get_option( $toggle_id ), GTM_SERVER_SIDE_FIELD_VALUE_YES ); ?>
 									value="yes">
 								<label class="gtm-so-switch" for="<?php echo esc_attr( $toggle_id ); ?>"><span class="gtm-so-slider"></span></label>
@@ -525,9 +529,8 @@ class GTM_Server_Side_Admin_Settings_General {
 					<tbody>
 						<tr class="gtm-md-row-default">
 							<th scope="row">
-								<span class="gtm-md-domain"><?php echo esc_html( (string) wp_parse_url( home_url(), PHP_URL_HOST ) ); ?></span>
+								<span class="gtm-md-domain"><?php echo esc_html( GTM_Server_Side_Domain_Rows::main_domain() ); ?></span>
 								<span class="gtm-md-badge"><?php esc_html_e( 'DEFAULT', 'gtm-server-side' ); ?></span>
-								<span class="gtm-md-note"><?php esc_html_e( 'From WordPress settings', 'gtm-server-side' ); ?></span>
 							</th>
 							<td class="js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID ); ?>" data-placeholder="GTM-XXXXXXX"></td>
 							<td class="gtm-md-col-direct js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_URL ); ?>" data-placeholder="https://sgtm.example.fr"></td>
@@ -539,7 +542,7 @@ class GTM_Server_Side_Admin_Settings_General {
 						<?php endforeach; ?>
 					</tbody>
 				</table>
-				<p class="description"><?php esc_html_e( 'Not set up: nothing changes for this domain, it keeps today\'s tracking.', 'gtm-server-side' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Not set up: this domain falls back to the default setup.', 'gtm-server-side' ); ?></p>
 				<p class="description"><?php esc_html_e( 'Cookie Keeper: extends first-party cookie lifetime for this domain. Requires Stape Cookie Keeper power-up, and the domain\'s own server URL and Stape container ID.', 'gtm-server-side' ); ?></p>
 			</div>
 		</div>
@@ -554,34 +557,24 @@ class GTM_Server_Side_Admin_Settings_General {
 	 * @return void
 	 */
 	private static function render_domain_row( $host, $row ) {
-		$name         = GTM_SERVER_SIDE_FIELD_DOMAINS . '[' . $host . ']';
-		$status_own   = __( 'Own setup', 'gtm-server-side' );
-		$status_empty = __( 'Not set up: same as today', 'gtm-server-side' );
-		$has_left     = GTM_Server_Side_Domain_Rows::has_left_source( $host );
-		$same_origin  = GTM_Server_Side_Helpers::is_enable_same_origin();
+		$name        = GTM_SERVER_SIDE_FIELD_DOMAINS . '[' . $host . ']';
+		$has_left    = GTM_Server_Side_Domain_Rows::has_left_source( $host );
+		$same_origin = GTM_Server_Side_Helpers::is_enable_same_origin();
 		?>
 		<tr class="js-gtm-md-row">
 			<th scope="row">
 				<span class="gtm-md-domain"><?php echo esc_html( $host ); ?></span>
-				<span class="gtm-md-note<?php echo $has_left ? ' gtm-md-note-left' : ''; ?>">
-					<?php
-					echo esc_html(
-						$has_left
-							/* translators: %s: the multilingual plugin the domain came from, such as WPML. */
-							? sprintf( __( 'No longer in %s', 'gtm-server-side' ), self::source_label( $row['source'] ) )
-							/* translators: %s: the multilingual plugin the domain comes from, such as WPML. */
-							: sprintf( __( 'From %s', 'gtm-server-side' ), self::source_label( $row['source'] ) )
-					);
-					?>
-				</span>
-				<span class="gtm-md-status js-gtm-md-status" data-filled="<?php echo esc_attr( $status_own ); ?>" data-empty="<?php echo esc_attr( $status_empty ); ?>">
-					<?php echo esc_html( GTM_Server_Side_Domain_Rows::is_filled( $row ) ? $status_own : $status_empty ); ?>
-				</span>
 				<?php if ( $has_left ) : ?>
+					<span class="gtm-md-note gtm-md-note-left">
+						<?php
+						/* translators: %s: the multilingual plugin the domain came from, such as WPML. */
+						echo esc_html( sprintf( __( 'No longer in %s', 'gtm-server-side' ), self::source_label( $row['source'] ) ) );
+						?>
+					</span>
 					<button
 						type="button"
 						class="button-link button-link-delete gtm-md-delete js-gtm-md-delete"
-						data-name="<?php echo esc_attr( $name . '[delete]' ); ?>"
+						data-name="<?php echo esc_attr( $name . '[' . GTM_Server_Side_Domain_Rows::DELETE_FIELD . ']' ); ?>"
 						<?php /* translators: %s: domain. */ ?>
 						aria-label="<?php echo esc_attr( sprintf( __( 'Delete %s', 'gtm-server-side' ), $host ) ); ?>"><?php esc_html_e( 'Delete', 'gtm-server-side' ); ?></button>
 				<?php endif; ?>
@@ -659,7 +652,7 @@ class GTM_Server_Side_Admin_Settings_General {
 		<p class="error gtm-md-row-error gtm-md-loader-error">
 			<?php
 			/* translators: %s: error returned when fetching the loader. */
-			echo esc_html( sprintf( __( 'The custom loader could not be fetched from Stape. The plugin retries every 3 hours. Reason: %s', 'gtm-server-side' ), $loader_error ) );
+			echo esc_html( sprintf( __( 'Custom loader not fetched, retried every 3 hours: %s', 'gtm-server-side' ), $loader_error ) );
 			?>
 		</p>
 		<?php

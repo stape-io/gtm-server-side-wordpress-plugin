@@ -200,7 +200,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 			$sent[ $key ]     = array( $url, $args );
 			$requests[ $key ] = array(
 				'url'     => $url,
-				'headers' => $args['headers'],
+				'headers' => $this->request_headers( $url, $args ),
 				'data'    => $args['body'],
 				'type'    => $args['method'],
 				'options' => $this->requests_options( $url, $args ),
@@ -235,6 +235,26 @@ class GTM_Server_Side_Customer_Loader_Handler {
 		}
 
 		return $responses;
+	}
+
+	/**
+	 * The headers of one request, with its cookies, set the way
+	 * WP_Http::request() sets them: Requests::request_multiple() sends no
+	 * cookie jar of its own.
+	 *
+	 * @param string $url  URL.
+	 * @param array  $args Request arguments, after `http_request_args`.
+	 * @return array<string, string>
+	 */
+	private function request_headers( $url, $args ) {
+		$headers = is_array( $args['headers'] ) ? $args['headers'] : WP_Http::processHeaders( $args['headers'] )['headers'];
+		if ( ! empty( $args['cookies'] ) ) {
+			$data    = $args['body'];
+			$type    = $args['method'];
+			$options = array();
+			WP_Http::normalize_cookies( $args['cookies'] )->before_request( $url, $headers, $data, $type, $options );
+		}
+		return $headers;
 	}
 
 	/**

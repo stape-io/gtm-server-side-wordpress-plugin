@@ -682,11 +682,6 @@ MULTI_DOMAIN_SOURCE=polylang npm run test:e2e:multi-domain
   `domainRowFields( host, … )`; the stored rows are read with
   `storedArrayOption( 'gtm_server_side_domains' )` and the notices with
   `settingErrors()`.
-- **A stored state the form can't reach** (a domain row whose source plugin
-  no longer lists its host, or names a plugin that isn't active) is written
-  with `writeStoredArrayOption( 'gtm_server_side_domains', rows )`, raw, with
-  no save hook. Exclusive and multi-domain tests only, whose `siteState` puts
-  it back.
 - **A host is a `goto()` option**: `storefrontPage.goto( '/', { host:
   MATRIX_HOSTS.fr } )` opens the page on that host of the store's port.
 - **`MULTI_DOMAIN_SOURCE`** names the site's plugin (`polylang`,
