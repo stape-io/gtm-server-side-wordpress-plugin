@@ -483,6 +483,10 @@ class GTM_Server_Side_Admin_Settings_General {
 		$toggle_id = GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE;
 		$rows      = GTM_Server_Side_Domain_Rows::listed();
 		ksort( $rows );
+		// Another domain's answer is readable from here only while the toggle is stored.
+		$can_test        = GTM_Server_Side_Helpers::is_same_origin_path_active() && GTM_SERVER_SIDE_FIELD_VALUE_YES === GTM_Server_Side_Helpers::get_option( $toggle_id );
+		$same_origin_url = $can_test ? self::stored_same_origin_url() : '';
+		$main_domain     = GTM_Server_Side_Domain_Rows::main_domain();
 		?>
 		<div class="gtm-so-card gtm-md-card">
 			<table class="form-table gtm-so-card-table" role="presentation">
@@ -525,21 +529,23 @@ class GTM_Server_Side_Admin_Settings_General {
 								<?php esc_html_e( 'Cookie Keeper', 'gtm-server-side' ); ?>
 								<span class="dashicons dashicons-info-outline gtm-md-info" title="<?php esc_attr_e( 'Needs the domain\'s own Server GTM container URL and Stape container ID.', 'gtm-server-side' ); ?>"></span>
 							</th>
+							<th scope="col" class="gtm-md-col-same-origin"><?php esc_html_e( 'Same Origin', 'gtm-server-side' ); ?></th>
 						</tr>
 					</thead>
 					<tbody>
 						<tr class="gtm-md-row-default">
 							<th scope="row">
-								<span class="gtm-md-domain"><?php echo esc_html( GTM_Server_Side_Domain_Rows::main_domain() ); ?></span>
+								<span class="gtm-md-domain"><?php echo esc_html( $main_domain ); ?></span>
 								<span class="gtm-md-badge"><?php esc_html_e( 'DEFAULT', 'gtm-server-side' ); ?></span>
 							</th>
 							<td class="js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID ); ?>" data-placeholder="GTM-XXXXXXX"></td>
 							<td class="gtm-md-col-direct js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_URL ); ?>" data-placeholder="https://sgtm.example.fr"></td>
 							<td class="gtm-md-col-direct js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER ); ?>" data-placeholder="<?php esc_attr_e( 'Stape container ID', 'gtm-server-side' ); ?>"></td>
 							<td class="gtm-md-col-direct js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER ); ?>"></td>
+							<?php self::render_same_origin_cell( $main_domain, '' === $same_origin_url ? '' : GTM_Server_Side_Domain_Rows::url_on( $main_domain, $same_origin_url ) ); ?>
 						</tr>
 						<?php foreach ( $rows as $host => $row ) : ?>
-							<?php self::render_domain_row( $host, $row ); ?>
+							<?php self::render_domain_row( $host, $row, '' === $same_origin_url ? '' : GTM_Server_Side_Domain_Rows::url_on( $host, $same_origin_url ) ); ?>
 						<?php endforeach; ?>
 					</tbody>
 				</table>
@@ -551,13 +557,26 @@ class GTM_Server_Side_Admin_Settings_General {
 	}
 
 	/**
+	 * The Same Origin URL on the main domain, from the stored Site Address:
+	 * home_url() may be filtered by a multilingual plugin to another host,
+	 * scheme or port. The scheme follows wp-admin's, as home_url()'s does.
+	 *
+	 * @return string
+	 */
+	private static function stored_same_origin_url() {
+		$home = untrailingslashit( (string) get_option( 'home' ) );
+		return set_url_scheme( $home . GTM_Server_Side_Helpers::get_same_origin_path(), is_ssl() ? 'https' : (string) wp_parse_url( $home, PHP_URL_SCHEME ) );
+	}
+
+	/**
 	 * Render one listed domain's row of the domains table.
 	 *
-	 * @param string $host The row's host.
-	 * @param array  $row  The row, from GTM_Server_Side_Domain_Rows::listed().
+	 * @param string $host            The row's host.
+	 * @param array  $row             The row, from GTM_Server_Side_Domain_Rows::listed().
+	 * @param string $same_origin_url The Same Origin URL on the row's host, empty while it can't be tested.
 	 * @return void
 	 */
-	private static function render_domain_row( $host, $row ) {
+	private static function render_domain_row( $host, $row, $same_origin_url ) {
 		$name        = GTM_SERVER_SIDE_FIELD_DOMAINS . '[' . $host . ']';
 		$has_left    = GTM_Server_Side_Domain_Rows::has_left_source( $host );
 		$same_origin = GTM_Server_Side_Helpers::is_enable_same_origin();
@@ -634,7 +653,32 @@ class GTM_Server_Side_Admin_Settings_General {
 					<?php checked( $row['cookie_keeper'], GTM_SERVER_SIDE_FIELD_VALUE_YES ); ?>
 					value="yes">
 			</td>
+			<?php self::render_same_origin_cell( $host, $same_origin_url ); ?>
 		</tr>
+		<?php
+	}
+
+	/**
+	 * Render a row's Same Origin cell: whether the Proxy path answers on the
+	 * row's domain, which the admin script tests from the browser.
+	 *
+	 * @param string $host The row's host.
+	 * @param string $url  The Same Origin URL on that host, empty while it can't be tested.
+	 * @return void
+	 */
+	private static function render_same_origin_cell( $host, $url ) {
+		?>
+		<td class="gtm-md-col-same-origin">
+			<span
+				role="status"
+				class="js-gtm-md-same-origin"
+				<?php /* translators: %s: domain. */ ?>
+				aria-label="<?php echo esc_attr( sprintf( __( 'Same Origin test for %s', 'gtm-server-side' ), $host ) ); ?>"
+				data-url="<?php echo esc_attr( $url ); ?>"
+				data-checking="<?php esc_attr_e( 'Checking…', 'gtm-server-side' ); ?>"
+				data-passed="<?php esc_attr_e( 'Connected', 'gtm-server-side' ); ?>"
+				data-failed="<?php esc_attr_e( 'Connection failed', 'gtm-server-side' ); ?>"><?php esc_html_e( 'Save settings to test', 'gtm-server-side' ); ?></span>
+		</td>
 		<?php
 	}
 

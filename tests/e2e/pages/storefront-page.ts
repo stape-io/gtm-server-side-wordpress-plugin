@@ -160,6 +160,26 @@ export class StorefrontPage {
 		return { url: response.url(), status: response.status(), headers: response.headers(), body: await response.text() };
 	}
 
+	/**
+	 * What a script on the page open now reads from a GET of `path`, as
+	 * `await ( await fetch( url ) ).text()` in the DevTools console: on the
+	 * main domain, or on `host` of a matrix site. `undefined` when the
+	 * browser keeps the answer from the page, as it does one from another
+	 * origin that doesn't allow it.
+	 */
+	async fetchText( path: string, { host }: { host?: MatrixHost } = {} ): Promise< string | undefined > {
+		return this.page.evaluate(
+			async ( url ) => {
+				try {
+					return await ( await fetch( url ) ).text();
+				} catch {
+					return undefined;
+				}
+			},
+			host ? this.onHost( host, path ) : new URL( path, this.baseURL ).toString()
+		);
+	}
+
 	private onHost( host: MatrixHost, path: string ): string {
 		const url = new URL( path, this.baseURL );
 		url.hostname = host;

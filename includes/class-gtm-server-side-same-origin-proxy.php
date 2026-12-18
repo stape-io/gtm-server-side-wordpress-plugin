@@ -262,9 +262,10 @@ class GTM_Server_Side_Same_Origin_Proxy {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$test_uid = isset( $_GET['test-uid'] ) ? sanitize_text_field( wp_unslash( $_GET['test-uid'] ) ) : '';
 		if ( '' !== $test_uid ) {
-			header( 'Content-Type: text/plain; charset=utf-8' );
-			header( 'Cache-Control: no-store' );
-			header( 'X-Content-Type-Options: nosniff' );
+			foreach ( $this->get_test_echo_headers() as $name => $value ) {
+				// Vary is added to what the site already varies on.
+				header( $name . ': ' . $value, 'Vary' !== $name );
+			}
 			echo esc_html( $test_uid );
 			exit;
 		}
@@ -360,6 +361,59 @@ class GTM_Server_Side_Same_Origin_Proxy {
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo $body;
 		exit;
+	}
+
+	/**
+	 * The headers of the connection test's echo. With multiple domains on,
+	 * the settings page tests every listed domain from one wp-admin page, so
+	 * the echo lets that page read it cross-origin.
+	 *
+	 * @return array<string,string>
+	 */
+	private function get_test_echo_headers() {
+		$headers = array(
+			'Content-Type'           => 'text/plain; charset=utf-8',
+			'Cache-Control'          => 'no-store',
+			'X-Content-Type-Options' => 'nosniff',
+		);
+
+		if ( GTM_SERVER_SIDE_FIELD_VALUE_YES !== GTM_Server_Side_Helpers::get_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ) ) {
+			return $headers;
+		}
+
+		$headers['Vary'] = 'Origin';
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$origin = isset( $_SERVER['HTTP_ORIGIN'] ) ? (string) wp_unslash( $_SERVER['HTTP_ORIGIN'] ) : '';
+		if ( $this->can_read_test_echo( $origin ) ) {
+			$headers['Access-Control-Allow-Origin'] = $origin;
+		}
+
+		return $headers;
+	}
+
+	/**
+	 * Whether a page on `$origin` may read the connection test's echo: a
+	 * listed domain, where WPML can open wp-admin, or wp-admin's own host.
+	 *
+	 * The stored WordPress Address counts too, since Polylang points
+	 * admin_url() at the requested domain, here the one being tested.
+	 *
+	 * @param  string $origin The request's Origin header.
+	 * @return bool
+	 */
+	private function can_read_test_echo( $origin ) {
+		if ( ! preg_match( '#^https?://[^/?\#@\\\\\s]+\z#i', $origin ) ) {
+			return false;
+		}
+
+		$host        = GTM_Server_Side_Domain_Rows::normalise_host( $origin );
+		$admin_hosts = array_map(
+			array( GTM_Server_Side_Domain_Rows::class, 'normalise_host' ),
+			array( admin_url(), (string) get_option( 'siteurl' ) )
+		);
+
+		return in_array( $host, $admin_hosts, true ) || GTM_Server_Side_Domain_Rows::is_listed( $host );
 	}
 
 	/**
