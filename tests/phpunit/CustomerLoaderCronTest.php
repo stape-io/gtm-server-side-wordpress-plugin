@@ -62,6 +62,22 @@ class CustomerLoaderCronTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A retry still scheduled after a save fetched every loader clears
+	 * itself on its next run.
+	 */
+	public function test_a_scheduled_retry_clears_itself_once_every_loader_exists(): void {
+		update_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API, '<script>default loader</script>' );
+		wp_schedule_event( time(), 'hourly', GTM_Server_Side_Customer_Loader_Cron::HOOK );
+		remove_all_actions( GTM_Server_Side_Customer_Loader_Cron::HOOK );
+		$this->booted_cron();
+
+		$this->assertNotFalse( wp_next_scheduled( GTM_Server_Side_Customer_Loader_Cron::HOOK ) );
+		do_action( GTM_Server_Side_Customer_Loader_Cron::HOOK );
+
+		$this->assertFalse( wp_next_scheduled( GTM_Server_Side_Customer_Loader_Cron::HOOK ) );
+	}
+
+	/**
 	 * The cron, booted again as on a new request.
 	 *
 	 * @return GTM_Server_Side_Customer_Loader_Cron

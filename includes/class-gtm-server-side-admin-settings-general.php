@@ -610,6 +610,15 @@ class GTM_Server_Side_Admin_Settings_General {
 					aria-label="<?php echo esc_attr( sprintf( __( 'Stape container ID for %s', 'gtm-server-side' ), $host ) ); ?>"
 					placeholder="<?php esc_attr_e( 'Stape container ID', 'gtm-server-side' ); ?>"
 					value="<?php echo esc_attr( $row['web_identifier'] ); ?>">
+				<?php $loader_error = GTM_Server_Side_Domain_Loaders::error_for( $host ); ?>
+				<?php if ( '' !== $loader_error ) : ?>
+					<p class="error gtm-md-row-error gtm-md-loader-error">
+						<?php
+						/* translators: %s: error returned when fetching the loader. */
+						echo esc_html( sprintf( __( 'Custom loader not fetched, retried every 3 hours: %s', 'gtm-server-side' ), $loader_error ) );
+						?>
+					</p>
+				<?php endif; ?>
 			</td>
 			<td class="gtm-md-col-direct">
 				<input

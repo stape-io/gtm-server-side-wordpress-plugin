@@ -115,6 +115,19 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
+	 * Send the response to the browser now, where PHP-FPM allows it, so that
+	 * work left for shutdown, such as fetching the domain rows' loaders,
+	 * doesn't keep the admin waiting.
+	 *
+	 * @return void
+	 */
+	public static function finish_response() {
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
+		}
+	}
+
+	/**
 	 * Return why the last attempt to fetch the custom loader from the API failed.
 	 *
 	 * @return string  Empty string when it did not fail.

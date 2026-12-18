@@ -342,8 +342,9 @@ class DomainResolverTest extends WP_UnitTestCase {
 			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
 			array(
 				'fr.localhost' => array(
-					'js'    => '<script>fr loader</script>',
-					'error' => '',
+					'js'     => '<script>fr loader</script>',
+					'error'  => '',
+					'inputs' => self::FR_ROW,
 				),
 			)
 		);
@@ -354,6 +355,28 @@ class DomainResolverTest extends WP_UnitTestCase {
 		$this->assertSame( 'frstape', GTM_Server_Side_Helpers::get_raw_gtm_container_identifier() );
 		$this->assertTrue( GTM_Server_Side_Helpers::is_enable_cookie_keeper() );
 		$this->assertSame( '<script>fr loader</script>', GTM_Server_Side_Helpers::get_gtm_custom_loader_from_api() );
+	}
+
+	/**
+	 * Same Origin, set up after a row's loader was fetched, keeps that
+	 * loader off the row: the row no longer needs one.
+	 */
+	public function test_a_rows_stored_loader_is_not_used_once_same_origin_is_set_up(): void {
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
+			array(
+				'fr.localhost' => array(
+					'js'     => '<script>fr loader</script>',
+					'error'  => '',
+					'inputs' => self::FR_ROW,
+				),
+			)
+		);
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/metrics' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'test-key' );
+
+		$this->assertSame( '', $this->setup_for( 'fr.localhost' )['custom_loader'] );
 	}
 
 	/**
