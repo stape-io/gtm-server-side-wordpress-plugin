@@ -127,6 +127,7 @@ function loadPlugin( { ajaxAddToCart = false, customEventName = false } = {} ) {
 		dataLayer: [],
 		varGtmServerSide: {
 			currency: 'USD',
+			security: 'test-nonce',
 			is_custom_event_name: customEventName ? 'yes' : 'no',
 			DATA_LAYER_CUSTOM_EVENT_NAME: '_stape',
 			user_data: false,
@@ -281,6 +282,21 @@ describe( 'flushPendingAddToCart() token cookie (DEV-13298)', () => {
 		expect( sandbox.document.cookie ).toBe( '' );
 	} );
 
+	it( 'on a shared page, pushes the suffixed event without waiting for cart state', () => {
+		const sandbox = loadPlugin( { customEventName: true } );
+		sandbox.varGtmServerSide.security = '';
+		holdFormCartAdd( sandbox );
+
+		sandbox.pluginGtmServerSide.flushPendingAddToCart();
+		sandbox.runTimers();
+		sandbox.respondToPosts( { success: true, data: { items: [] } } );
+
+		const events = sandbox.dataLayer.filter( ( e ) => e.event === 'add_to_cart_stape' );
+		expect( events ).toHaveLength( 1 );
+		expect( events[ 0 ] ).not.toHaveProperty( 'cart_state' );
+		expect( sandbox.document.cookie ).toBe( DELETE_COOKIE );
+	} );
+
 	it( 'with custom event names, deletes the cookie only once the cart state response pushes the event', () => {
 		const sandbox = loadPlugin( { customEventName: true } );
 		holdFormCartAdd( sandbox );
@@ -295,6 +311,21 @@ describe( 'flushPendingAddToCart() token cookie (DEV-13298)', () => {
 
 		expect( sandbox.dataLayer.filter( ( e ) => e.event === 'add_to_cart_stape' ) ).toHaveLength( 1 );
 		expect( sandbox.document.cookie ).toBe( DELETE_COOKIE );
+	} );
+} );
+
+describe( 'catalog and cart events on shared pages', () => {
+	it( 'keeps custom event names and skips the cart request when the nonce is empty', () => {
+		const sandbox = loadPlugin( { customEventName: true } );
+		sandbox.varGtmServerSide.security = '';
+		sandbox.jQuery.post = () => { throw new Error( 'Unexpected cart request' ); };
+
+		sandbox.pluginGtmServerSide.pushViewItem( { item_id: '8', price: '20.00' } );
+		sandbox.pluginGtmServerSide.removeFromCart( { item_id: '8', price: '20.00' } );
+		sandbox.runTimers();
+
+		const events = sandbox.dataLayer.filter( ( entry ) => entry.event );
+		expect( events.map( ( entry ) => entry.event ) ).toEqual( [ 'view_item_stape', 'remove_from_cart_stape' ] );
 	} );
 } );
 

@@ -77,6 +77,7 @@ const OPTION_WRITES_COOKIE = 'gtm_e2e_option_writes';
 /** Read by the test plugins in mu-plugins/ behind the testPlugins fixture; each names its own on the PHP side. */
 const FLAT_RATE_COOKIE = 'gtm_e2e_flat_rate';
 const CONFIRMATION_PAGE_COOKIE = 'gtm_e2e_order_confirmation_page';
+const PAGE_CACHE_COOKIE = 'gtm_e2e_page_cache';
 const NO_EMAIL_VERIFICATION_GRACE_COOKIE = 'gtm_e2e_no_email_verification_grace';
 const CONSENT_PLATFORM_COOKIE = 'gtm_e2e_consent_platform';
 const CMP_STAND_IN_COOKIE = 'gtm_e2e_cmp_stand_in';
@@ -189,6 +190,8 @@ type TestPlugins = {
 	 * its own thank-you page does (order-confirmation-page.php).
 	 */
 	markOrderConfirmationPage: ( page: CreatedPage ) => Promise< void >;
+	/** Marks subsequent pages as cacheable through gtm_server_side_is_page_cached. */
+	enablePageCache: () => Promise< void >;
 	/**
 	 * Ends WooCommerce's 10-minute grace period for guest orders, so a new
 	 * session asks for the order's email at once, as it does for the link in
@@ -598,6 +601,7 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 		await use( {
 			flatRateShipping: ( cost ) => setCookie( FLAT_RATE_COOKIE, cost ),
 			markOrderConfirmationPage: ( created ) => setCookie( CONFIRMATION_PAGE_COOKIE, String( created.id ) ),
+			enablePageCache: () => setCookie( PAGE_CACHE_COOKIE, '1' ),
 			endEmailVerificationGrace: () => setCookie( NO_EMAIL_VERIFICATION_GRACE_COOKIE, '1' ),
 			consentPlatform: ( choice ) => setCookie( CONSENT_PLATFORM_COOKIE, choice ),
 			cmpStandIn: ( choice ) => setCookie( CMP_STAND_IN_COOKIE, choice ),

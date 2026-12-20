@@ -508,6 +508,23 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
+	 * Whether the current page's HTML may be shared between visitors.
+	 *
+	 * @return bool
+	 */
+	public static function is_page_cached() {
+		/**
+		 * Filters whether to omit visitor-specific data when rendering this page.
+		 *
+		 * Return true on cacheable requests, including the first render that
+		 * fills the cache. The site can use conditional tags at render time.
+		 *
+		 * @param bool $cached Whether the page can be served to other visitors.
+		 */
+		return (bool) apply_filters( 'gtm_server_side_is_page_cached', false );
+	}
+
+	/**
 	 * Enable or disable data layer ecommerce.
 	 *
 	 * @return bool

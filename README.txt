@@ -56,6 +56,12 @@ Please refer to blog post <a href="https://stape.io/blog/how-to-set-up-google-ta
 
 Yes, please refer to the blog post on how to setup <a href="https://stape.io/blog/how-to-add-google-analytics-and-facebook-pixels-to-wordpress-using-google-tag-manager-server-container">server side Tagging For WordPress with WooCommerce</a>.
 
+= How do I keep customer data out of shared page caches? =
+
+Return `true` from the `gtm_server_side_is_page_cached` filter on every page your site may serve to multiple visitors, including the request that fills the cache. The default is `false`. The plugin keeps the GTM loader and catalog events, omits login state, user data and cart state, and skips visitor-specific footer events on those pages.
+
+Purge existing cached pages after enabling the filter. Keep cart, checkout, account and order confirmation pages out of shared caches, as WooCommerce and other plugins may still render customer details.
+
 = Can I integrate Facebook Conversion API with Google Tag Manager server side? =
 
 Yes. <a href="https://stape.io/blog/how-to-set-up-facebook-conversion-api">How to Setup Facebook Conversion API</a>.
