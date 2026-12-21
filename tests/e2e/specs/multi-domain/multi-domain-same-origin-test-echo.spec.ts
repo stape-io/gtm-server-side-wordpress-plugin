@@ -23,7 +23,7 @@ const SAME_ORIGIN = {
 
 const ECHO = '/metrics?test-uid=e2euid1';
 
-test( 'A page in wp-admin on the main domain reads the connection test of every listed domain @T00000000', MULTI_DOMAIN, async ( {
+test( 'A page in wp-admin on the main domain reads the connection test of every listed domain @Ta44d3926', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	loginAsAdmin,
 	adminSettingsPage,
@@ -39,7 +39,7 @@ test( 'A page in wp-admin on the main domain reads the connection test of every 
 	}
 } );
 
-test( 'A page on a listed domain reads the connection test of the other domains, a page on an unlisted one does not @T00000000', MULTI_DOMAIN, async ( {
+test( 'A page on a listed domain reads the connection test of the other domains, a page on an unlisted one does not @T193a8209', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
@@ -54,7 +54,7 @@ test( 'A page on a listed domain reads the connection test of the other domains,
 	expect( await storefrontPage.fetchText( ECHO, { host: MATRIX_HOSTS.fr } ) ).toBeUndefined();
 } );
 
-test( 'The connection test names the one origin it allows, and never allows credentials @T00000000', MULTI_DOMAIN, async ( {
+test( 'The connection test names the one origin it allows, and never allows credentials @Tabfa8272', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	sameOriginProxy,
 	baseURL,
@@ -76,7 +76,7 @@ test( 'The connection test names the one origin it allows, and never allows cred
 	}
 } );
 
-test( 'With the toggle off, the connection test answers without any cross-origin header @T00000000', MULTI_DOMAIN, async ( {
+test( 'With the toggle off, the connection test answers without any cross-origin header @T6a0a5d86', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	sameOriginProxy,
 	baseURL,

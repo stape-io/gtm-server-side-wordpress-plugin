@@ -27,7 +27,7 @@ const EVERY_HOST = [ undefined, MATRIX_HOSTS.fr, MATRIX_HOSTS.de, MATRIX_HOSTS.o
 
 const DEFAULT_GTM_JS = `${ SGTM_URL }/gtm.js?id=GTM-DEFAULT`;
 
-test( 'A filled row loads its own Web GTM ID from its own Server GTM container URL on its domain, while the main domain keeps the default setup @T00000000', MULTI_DOMAIN, async ( {
+test( 'A filled row loads its own Web GTM ID from its own Server GTM container URL on its domain, while the main domain keeps the default setup @T8661257e', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
@@ -45,7 +45,7 @@ test( 'A filled row loads its own Web GTM ID from its own Server GTM container U
 	expect( storefrontPage.requestedUrls( 'gtm.js' ) ).toEqual( [ DEFAULT_GTM_JS ] );
 } );
 
-test( 'A visitor moving from fr to de gets each domain\'s own Web GTM ID and Server GTM container URL @T00000000', MULTI_DOMAIN, async ( {
+test( 'A visitor moving from fr to de gets each domain\'s own Web GTM ID and Server GTM container URL @Td1d5f6da', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
@@ -59,7 +59,7 @@ test( 'A visitor moving from fr to de gets each domain\'s own Web GTM ID and Ser
 	expect( await storefrontPage.source() ).not.toContain( 'GTM-FRROW1' );
 } );
 
-test( 'The www. spelling of a listed domain gets that domain\'s row @T00000000', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
+test( 'The www. spelling of a listed domain gets that domain\'s row @Tdf3bf7b7', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
 	await writeStoredOptions( { ...DEFAULT_SETUP, [ TOGGLE ]: 'yes', [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: FR_ROW, [ MATRIX_HOSTS.de ]: EMPTY_ROW } } );
 
 	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.wwwFr } );
@@ -67,7 +67,7 @@ test( 'The www. spelling of a listed domain gets that domain\'s row @T00000000',
 	expect( storefrontPage.requestedUrls( 'gtm.js' ) ).toEqual( [ `${ SGTM_URL }/fr/gtm.js?id=GTM-FRROW1` ] );
 } );
 
-test( 'A host no row lists gets the default setup @T00000000', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
+test( 'A host no row lists gets the default setup @T6f211bb9', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
 	await writeStoredOptions( { ...DEFAULT_SETUP, [ TOGGLE ]: 'yes', [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: FR_ROW, [ MATRIX_HOSTS.de ]: DE_ROW } } );
 
 	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.other } );
@@ -76,7 +76,7 @@ test( 'A host no row lists gets the default setup @T00000000', MULTI_DOMAIN, asy
 	expect( await storefrontPage.source() ).not.toMatch( /GTM-FRROW1|GTM-DEROW1/ );
 } );
 
-test( 'A listed domain with an empty row gets the default setup @T00000000', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
+test( 'A listed domain with an empty row gets the default setup @T9a9552ad', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
 	await writeStoredOptions( { ...DEFAULT_SETUP, [ TOGGLE ]: 'yes', [ DOMAINS ]: { [ MATRIX_HOSTS.fr ]: FR_ROW, [ MATRIX_HOSTS.de ]: EMPTY_ROW } } );
 
 	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.de } );
@@ -84,7 +84,7 @@ test( 'A listed domain with an empty row gets the default setup @T00000000', MUL
 	expect( storefrontPage.requestedUrls( 'gtm.js' ) ).toEqual( [ DEFAULT_GTM_JS ] );
 } );
 
-test( 'With the toggle on and every row empty, each host\'s GTM snippet block is byte-identical to the toggle off @T00000000', MULTI_DOMAIN, async ( {
+test( 'With the toggle on and every row empty, each host\'s GTM snippet block is byte-identical to the toggle off @T2232e3eb', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
@@ -106,7 +106,7 @@ test( 'With the toggle on and every row empty, each host\'s GTM snippet block is
 	expect( on ).toEqual( off );
 } );
 
-test( 'With the toggle off, filled rows are ignored and every host gets the default setup @T00000000', MULTI_DOMAIN, async ( {
+test( 'With the toggle off, filled rows are ignored and every host gets the default setup @T74a69002', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
@@ -118,7 +118,7 @@ test( 'With the toggle off, filled rows are ignored and every host gets the defa
 	}
 } );
 
-test( 'A filled row without a Stape container ID loads the standard gtm.js path, with no Stape container ID from the default setup @T00000000', MULTI_DOMAIN, async ( {
+test( 'A filled row without a Stape container ID loads the standard gtm.js path, with no Stape container ID from the default setup @T56ad6e4a', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
@@ -132,7 +132,7 @@ test( 'A filled row without a Stape container ID loads the standard gtm.js path,
 	expect( storefrontPage.requestedUrls( 'gtm.js' ) ).toEqual( [ `${ SGTM_URL }/fr/gtm.js?id=GTM-FRROW1` ] );
 } );
 
-test( 'A filled row with only a Web GTM ID loads gtm.js from www.googletagmanager.com @T00000000', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
+test( 'A filled row with only a Web GTM ID loads gtm.js from www.googletagmanager.com @T998c6e9a', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
 	await writeStoredOptions( {
 		...DEFAULT_SETUP_WITH_STAPE_ID,
 		[ TOGGLE ]: 'yes',
@@ -145,7 +145,7 @@ test( 'A filled row with only a Web GTM ID loads gtm.js from www.googletagmanage
 	expect( storefrontPage.requestedUrls( 'sgtm.example.test' ) ).toEqual( [] );
 } );
 
-test( 'A filled row with its own Stape container ID loads from its own Server GTM container URL with that ID @T00000000', MULTI_DOMAIN, async ( {
+test( 'A filled row with its own Stape container ID loads from its own Server GTM container URL with that ID @T43633d16', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
@@ -164,7 +164,7 @@ test( 'A filled row with its own Stape container ID loads from its own Server GT
 	expect( source ).not.toContain( 'abcdefgh' );
 } );
 
-test( 'Two filled rows with their own Stape container IDs each print their own disguised Web GTM ID and identifier, the same on every visit @T00000000', MULTI_DOMAIN, async ( {
+test( 'Two filled rows with their own Stape container IDs each print their own disguised Web GTM ID and identifier, the same on every visit @T3cb4633d', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
@@ -193,7 +193,7 @@ test( 'Two filled rows with their own Stape container IDs each print their own d
 	expect( ( await storefrontPage.source() ).match( DISGUISED_SNIPPET )?.slice( 1 ) ).toEqual( [ deIdentifier, deId ] );
 } );
 
-test( 'A filled row with a fetched custom loader prints that loader on its domain, while the main domain and an empty row print the default loader @T00000000', MULTI_DOMAIN, async ( {
+test( 'A filled row with a fetched custom loader prints that loader on its domain, while the main domain and an empty row print the default loader @Teafc77a6', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
 } ) => {
@@ -217,7 +217,7 @@ test( 'A filled row with a fetched custom loader prints that loader on its domai
 	}
 } );
 
-test( 'Placement "Disable" prints no GTM snippet on a listed domain with its own setup @T00000000', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
+test( 'Placement "Disable" prints no GTM snippet on a listed domain with its own setup @T68adaa8e', MULTI_DOMAIN, async ( { writeStoredOptions, storefrontPage } ) => {
 	await writeStoredOptions( {
 		...DEFAULT_SETUP,
 		gtm_server_side_placement: 'disable',
@@ -232,7 +232,7 @@ test( 'Placement "Disable" prints no GTM snippet on a listed domain with its own
 	expect( storefrontPage.requestedUrls( 'gtm.js' ) ).toEqual( [] );
 } );
 
-test( 'An excluded user role gets no GTM snippet on a listed domain with its own setup @T00000000', MULTI_DOMAIN, async ( {
+test( 'An excluded user role gets no GTM snippet on a listed domain with its own setup @Tb8917002', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	loginAsAdmin,
 	storefrontPage,
@@ -255,7 +255,7 @@ test( 'An excluded user role gets no GTM snippet on a listed domain with its own
 	expect( storefrontPage.requestedUrls( 'gtm.js' ) ).toEqual( [] );
 } );
 
-test( 'Cookie Keeper on for fr and off for de sets `_sbp` for .fr.localhost on fr, and neither sets nor deletes it on de @T00000000', MULTI_DOMAIN, async ( {
+test( 'Cookie Keeper on for fr and off for de sets `_sbp` for .fr.localhost on fr, and neither sets nor deletes it on de @Teeb9c59e', MULTI_DOMAIN, async ( {
 	writeStoredOptions,
 	storefrontPage,
 } ) => {

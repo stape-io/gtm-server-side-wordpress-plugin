@@ -7,7 +7,7 @@ const DOMAINS = 'gtm_server_side_domains';
 const EMPTY_ROW = emptyDomainRow();
 
 // The Delete link is DEV-14659's, so these tests post its field straight to the server.
-test( 'A domain its plugin still serves is not deleted by a save that asks to delete it @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'A domain its plugin still serves is not deleted by a save that asks to delete it @T48c3f03d', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	loginAsAdmin,
 	adminSettingsPage,
 	storedArrayOption,
@@ -24,7 +24,7 @@ test( 'A domain its plugin still serves is not deleted by a save that asks to de
 	} );
 } );
 
-test( 'A domain whose plugin is deactivated stays listed with its settings, and deleting it removes only its row @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'A domain whose plugin is deactivated stays listed with its settings, and deleting it removes only its row @Tf6ed85a9', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	loginAsAdmin,
 	adminSettingsPage,
 	requestUtils,
