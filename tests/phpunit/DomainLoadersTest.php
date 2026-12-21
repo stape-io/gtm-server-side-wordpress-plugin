@@ -855,12 +855,22 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	 * @return array{0: resource, 1: int} The server process and its port.
 	 */
 	private function start_stape_api( $fixture ) {
+		return $this->start_stand_in( array( PHP_BINARY, '-S', '127.0.0.1:%port%', __DIR__ . '/fixtures/' . $fixture ) );
+	}
+
+	/**
+	 * Starts a local stand-in on a free port and waits until it listens.
+	 *
+	 * @param string[] $command The command, with `%port%` for the port.
+	 * @return array{0: resource, 1: int} The process and its port.
+	 */
+	private function start_stand_in( array $command ) {
 		$socket = stream_socket_server( 'tcp://127.0.0.1:0' );
 		$port   = (int) substr( strrchr( stream_socket_get_name( $socket, false ), ':' ), 1 );
 		fclose( $socket );
 
 		$server = proc_open(
-			array( PHP_BINARY, '-S', '127.0.0.1:' . $port, __DIR__ . '/fixtures/' . $fixture ),
+			str_replace( '%port%', (string) $port, $command ),
 			array(
 				1 => array( 'file', '/dev/null', 'w' ),
 				2 => array( 'file', '/dev/null', 'w' ),
@@ -936,5 +946,107 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		proc_terminate( $server );
 
 		$this->assertSame( 'session=abc | token', $this->loaders()['fr.localhost']['js'] ?? null );
+	}
+
+	/**
+	 * Skips a test that sends the batch over the network, without cURL's
+	 * parallel requests.
+	 */
+	private function needs_curl_multi(): void {
+		if ( ! function_exists( 'curl_multi_init' ) ) {
+			$this->markTestSkipped( 'Sends the batch through cURL to a local stand-in.' );
+		}
+		remove_filter( 'pre_http_request', array( $this, 'answer_stape_api' ), 10 );
+	}
+
+	/**
+	 * Starts the HTTPS Stape API stand-in and sends every Stape API request
+	 * there, as cURL resolves it.
+	 *
+	 * @return array{0: resource, 1: string} The server process and its self-signed certificate.
+	 */
+	private function start_self_signed_stape_api() {
+		$certificate         = tempnam( sys_get_temp_dir(), 'crt' );
+		list( $server, $port ) = $this->start_stand_in( array( PHP_BINARY, __DIR__ . '/fixtures/self-signed-stape-api.php', '%port%', $certificate ) );
+		add_action(
+			'requests-curl.before_request',
+			static function ( $handle ) use ( $port ) {
+				curl_setopt( $handle, CURLOPT_CONNECT_TO, array( 'api.app.stape.io:443:127.0.0.1:' . $port ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt
+			}
+		);
+		return array( $server, $certificate );
+	}
+
+	/**
+	 * A row's request goes through the proxy WordPress is set up with, as the
+	 * default setup's does.
+	 *
+	 * @runInSeparateProcess
+	 * @preserveGlobalState disabled
+	 */
+	public function test_a_rows_loader_request_goes_through_the_wordpress_proxy(): void {
+		$this->needs_curl_multi();
+		$log                  = tempnam( sys_get_temp_dir(), 'proxy' );
+		list( $proxy, $port ) = $this->start_stand_in( array( PHP_BINARY, __DIR__ . '/fixtures/logging-proxy.php', '%port%', $log ) );
+		define( 'WP_PROXY_HOST', '127.0.0.1' );
+		define( 'WP_PROXY_PORT', (string) $port );
+		// A request that skips the proxy reaches a closed local port, not the real API.
+		add_action(
+			'requests-curl.before_request',
+			static function ( $handle ) {
+				curl_setopt( $handle, CURLOPT_RESOLVE, array( 'api.app.stape.io:443:127.0.0.1' ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.curl_curl_setopt
+			}
+		);
+
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		proc_terminate( $proxy );
+
+		// The stand-in's readiness check logs an empty line.
+		$this->assertSame( array( 'CONNECT api.app.stape.io:443 HTTP/1.1' ), array_values( array_filter( file( $log, FILE_IGNORE_NEW_LINES ) ) ) );
+	}
+
+	public function test_a_rows_loader_request_skips_certificate_checks_when_http_request_args_turns_sslverify_off(): void {
+		$this->needs_curl_multi();
+		list( $server ) = $this->start_self_signed_stape_api();
+		add_filter(
+			'http_request_args',
+			static function ( $args ) {
+				$args['sslverify'] = false;
+				return $args;
+			}
+		);
+
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		proc_terminate( $server );
+
+		$this->assertSame( 'loader of GTM-FR', $this->loaders()['fr.localhost']['js'] ?? null, $this->loaders()['fr.localhost']['error'] ?? '' );
+	}
+
+	public function test_a_rows_loader_request_trusts_the_certificates_of_wordpress_ca_bundle(): void {
+		$this->needs_curl_multi();
+		list( $server, $certificate ) = $this->start_self_signed_stape_api();
+		add_filter(
+			'http_request_args',
+			static function ( $args ) use ( $certificate ) {
+				$args['sslcertificates'] = $certificate;
+				return $args;
+			}
+		);
+
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		proc_terminate( $server );
+
+		$this->assertSame( 'loader of GTM-FR', $this->loaders()['fr.localhost']['js'] ?? null, $this->loaders()['fr.localhost']['error'] ?? '' );
+	}
+
+	public function test_a_rows_loader_request_still_rejects_a_certificate_wordpress_does_not_trust(): void {
+		$this->needs_curl_multi();
+		list( $server ) = $this->start_self_signed_stape_api();
+
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		proc_terminate( $server );
+
+		$this->assertSame( '', $this->loaders()['fr.localhost']['js'] ?? null );
+		$this->assertStringContainsString( 'SSL certificate problem', $this->loaders()['fr.localhost']['error'] ?? '' );
 	}
 }

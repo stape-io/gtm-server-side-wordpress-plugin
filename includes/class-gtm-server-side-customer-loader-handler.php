@@ -279,6 +279,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 			$options['verifyname'] = false;
 		}
 		$options['hooks']->register( 'requests.before_redirect', array( 'WP_Http', 'browser_redirect_compatibility' ) );
+		$options['hooks']->register( 'curl.before_multi_add', self::before_send( $options ) );
 
 		$proxy = new WP_HTTP_Proxy();
 		if ( $proxy->is_enabled() && $proxy->send_through_proxy( $url ) ) {
@@ -292,6 +293,35 @@ class GTM_Server_Side_Customer_Loader_Handler {
 		}
 
 		return $options;
+	}
+
+	/**
+	 * What cURL's single request does to its handle before sending it, and
+	 * request_multiple() leaves out: the `curl.before_send` hook, where the
+	 * proxy is set, then `verify` and `verifyname`. See Curl::request() and
+	 * Curl::get_subrequest_handle() in Requests.
+	 *
+	 * @param array $options The request's Requests options; `proxy` registers on its hooks later.
+	 * @return Closure A `curl.before_multi_add` callback.
+	 */
+	private static function before_send( $options ) {
+		$hooks      = $options['hooks'];
+		$verify     = $options['verify'];
+		$verifyname = $options['verifyname'] ?? true;
+		return static function ( &$handle ) use ( $hooks, $verify, $verifyname ) {
+			$hooks->dispatch( 'curl.before_send', array( &$handle ) );
+			// phpcs:disable WordPress.WP.AlternativeFunctions.curl_curl_setopt
+			if ( false === $verify ) {
+				curl_setopt( $handle, CURLOPT_SSL_VERIFYHOST, 0 );
+				curl_setopt( $handle, CURLOPT_SSL_VERIFYPEER, 0 );
+			} elseif ( is_string( $verify ) ) {
+				curl_setopt( $handle, CURLOPT_CAINFO, $verify );
+			}
+			if ( false === $verifyname ) {
+				curl_setopt( $handle, CURLOPT_SSL_VERIFYHOST, 0 );
+			}
+			// phpcs:enable
+		};
 	}
 
 	/**
