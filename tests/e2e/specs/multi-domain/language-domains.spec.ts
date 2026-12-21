@@ -1,7 +1,7 @@
 import { expect, test } from '../../fixtures';
 import { MATRIX_HOSTS, MULTI_DOMAIN } from '../../fixtures/multi-domain';
 
-test( 'A language domain serves its language on its own host @T00000000', MULTI_DOMAIN, async ( { storefrontPage } ) => {
+test( 'A language domain serves its language on its own host @T6a7388d3', MULTI_DOMAIN, async ( { storefrontPage } ) => {
 	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.fr } );
 	expect( await storefrontPage.language() ).toBe( 'fr-FR' );
 

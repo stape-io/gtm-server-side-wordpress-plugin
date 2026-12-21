@@ -15,7 +15,7 @@ const EMPTY_ROW = emptyDomainRow();
 // left that plugin looks to the settings page.
 const LEFT_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-LEFT123' };
 
-test( 'Use multiple domains is off by default @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
+test( 'Use multiple domains is off by default @T0b3f2148', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 
@@ -25,7 +25,7 @@ test( 'Use multiple domains is off by default @T00000000', MULTI_DOMAIN, async (
 	await expect( adminSettingsPage.webContainerIdInput ).toBeVisible();
 } );
 
-test( 'Turning on Use multiple domains lists the default domain first, then the plugin\'s domains @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, baseURL } ) => {
+test( 'Turning on Use multiple domains lists the default domain first, then the plugin\'s domains @T6d7a93a4', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, baseURL } ) => {
 	const source = multiDomainSourceLabel();
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
@@ -49,7 +49,7 @@ test( 'Turning on Use multiple domains lists the default domain first, then the 
 	await expect( adminSettingsPage.defaultDomainRowFields ).toHaveCount( 4 );
 } );
 
-test( 'With the same-origin proxy on, the domains table shows only Domain, Web GTM ID and Same Origin @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
+test( 'With the same-origin proxy on, the domains table shows only Domain, Web GTM ID and Same Origin @Tc24a99e8', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -62,7 +62,7 @@ test( 'With the same-origin proxy on, the domains table shows only Domain, Web G
 	await expect( adminSettingsPage.defaultDomainRowFields ).toHaveCount( 4 );
 } );
 
-test( 'A domain row that fails validation shows its messages on that row @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin, storedOption } ) => {
+test( 'A domain row that fails validation shows its messages on that row @Tcd3f7379', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin, storedOption } ) => {
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -79,7 +79,7 @@ test( 'A domain row that fails validation shows its messages on that row @T00000
 	expect( await storedOption( 'gtm_server_side_domains' ) ).toBeUndefined();
 } );
 
-test( 'A domain\'s Cookie Keeper can be ticked only with its own Server GTM container URL and Stape container ID @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
+test( 'A domain\'s Cookie Keeper can be ticked only with its own Server GTM container URL and Stape container ID @T3982049f', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -99,7 +99,7 @@ test( 'A domain\'s Cookie Keeper can be ticked only with its own Server GTM cont
 	await expect( adminSettingsPage.domainCookieKeeper( MATRIX_HOSTS.de ) ).toBeDisabled();
 } );
 
-test( 'Turning Use multiple domains off and on again keeps the domain rows @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin } ) => {
+test( 'Turning Use multiple domains off and on again keeps the domain rows @Te1533316', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin } ) => {
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -115,7 +115,7 @@ test( 'Turning Use multiple domains off and on again keeps the domain rows @T000
 	await expect( adminSettingsPage.domainField( MATRIX_HOSTS.fr, 'Web GTM ID' ) ).toHaveValue( 'GTM-FR12345' );
 } );
 
-test( 'Empty domain fields show placeholders of the format they expect @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
+test( 'Empty domain fields show placeholders of the format they expect @Tf029b41c', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -132,7 +132,7 @@ test( 'Empty domain fields show placeholders of the format they expect @T0000000
 	await expect( adminSettingsPage.webContainerIdInput ).not.toHaveAttribute( 'placeholder' );
 } );
 
-test( 'The default domain\'s validation message moves with its field into the domains table @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin } ) => {
+test( 'The default domain\'s validation message moves with its field into the domains table @T46e00922', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin } ) => {
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -145,7 +145,7 @@ test( 'The default domain\'s validation message moves with its field into the do
 	await expect( adminSettingsPage.validationError( 'gtm_server_side_web_container_id' ) ).toBeVisible();
 } );
 
-test( 'A domain that left its source plugin shows No longer in that plugin with its settings, and only its row has Delete @T00000000', MULTI_DOMAIN, async ( {
+test( 'A domain that left its source plugin shows No longer in that plugin with its settings, and only its row has Delete @Tc1f18d63', MULTI_DOMAIN, async ( {
 	adminSettingsPage,
 	loginAsAdmin,
 	writeStoredOptions,
@@ -169,7 +169,7 @@ test( 'A domain that left its source plugin shows No longer in that plugin with 
 	await expect( adminSettingsPage.domainsFoundPill ).toHaveText( `2 domains found in ${ source }` );
 } );
 
-test( 'Delete removes a domain that left its source plugin, without asking, when the settings are saved @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'Delete removes a domain that left its source plugin, without asking, when the settings are saved @T5d5e2b60', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	adminSettingsPage,
 	loginAsAdmin,
 	storedArrayOption,
@@ -190,7 +190,7 @@ test( 'Delete removes a domain that left its source plugin, without asking, when
 	await expect( adminSettingsPage.domainDeleteButtons ).toHaveCount( 0 );
 } );
 
-test( 'When the source plugin is deactivated, all its domains show as having left it @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'When the source plugin is deactivated, all its domains show as having left it @Tdef9a634', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	adminSettingsPage,
 	loginAsAdmin,
 	requestUtils,
@@ -213,7 +213,7 @@ test( 'When the source plugin is deactivated, all its domains show as having lef
 	await expect( adminSettingsPage.domainsFoundPill ).toHaveText( 'No domains found in WPML, Polylang or TranslatePress' );
 } );
 
-test( 'A domain whose custom loader fails shows why in its own row under Stape container ID, and no other row does @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin } ) => {
+test( 'A domain whose custom loader fails shows why in its own row under Stape container ID, and no other row does @T81e9da84', MULTI_DOMAIN_EXCLUSIVE, async ( { adminSettingsPage, loginAsAdmin } ) => {
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setSameOriginProxy( false );
@@ -236,7 +236,7 @@ test( 'A domain whose custom loader fails shows why in its own row under Stape c
 	await expect( adminSettingsPage.domainLoaderError( MATRIX_HOSTS.de ) ).toHaveCount( 0 );
 } );
 
-test( 'With the same-origin proxy on, a domain whose custom loader failed shows why under Web GTM ID @T00000000', MULTI_DOMAIN, async ( {
+test( 'With the same-origin proxy on, a domain whose custom loader failed shows why under Web GTM ID @Tce913db8', MULTI_DOMAIN, async ( {
 	adminSettingsPage,
 	loginAsAdmin,
 	writeStoredOptions,

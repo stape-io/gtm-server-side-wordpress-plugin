@@ -7,7 +7,7 @@ const DOMAINS = 'gtm_server_side_domains';
 // The domains table is DEV-14652's, so these tests post its fields straight to the server.
 const EMPTY_ROW = emptyDomainRow();
 
-test( 'A site that never turned multiple domains on stores what it stored before, plus the toggle, off, when the General tab is saved @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'A site that never turned multiple domains on stores what it stored before, plus the toggle, off, when the General tab is saved @T8a2afa4d', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	loginAsAdmin,
 	adminSettingsPage,
 	storedOptions,
@@ -27,7 +27,7 @@ test( 'A site that never turned multiple domains on stores what it stored before
 	expect( await storedOptions() ).toEqual( { ...before, [ TOGGLE ]: '' } );
 } );
 
-test( 'A filled row is stored under its host with only its own fields; the main domain and unlisted hosts get no row @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'A filled row is stored under its host with only its own fields; the main domain and unlisted hosts get no row @Tca488af1', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	loginAsAdmin,
 	adminSettingsPage,
 	storedOption,
@@ -57,7 +57,7 @@ test( 'A filled row is stored under its host with only its own fields; the main 
 	expect( await storedOptionAutoload( DOMAINS ) ).not.toBe( 'off' );
 } );
 
-test( 'A filled row without a Web GTM ID is refused and keeps what it had, while the other rows save @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'A filled row without a Web GTM ID is refused and keeps what it had, while the other rows save @T64aa3eef', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	loginAsAdmin,
 	adminSettingsPage,
 	storedArrayOption,
@@ -79,7 +79,7 @@ test( 'A filled row without a Web GTM ID is refused and keeps what it had, while
 	} );
 } );
 
-test( 'A row with a Stape container ID but no Server GTM container URL of its own is refused @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'A row with a Stape container ID but no Server GTM container URL of its own is refused @T9803775d', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	loginAsAdmin,
 	adminSettingsPage,
 	storedArrayOption,
@@ -96,7 +96,7 @@ test( 'A row with a Stape container ID but no Server GTM container URL of its ow
 	expect( await storedArrayOption( DOMAINS ) ).toEqual( { [ MATRIX_HOSTS.de ]: EMPTY_ROW, [ MATRIX_HOSTS.fr ]: EMPTY_ROW } );
 } );
 
-test( 'Cookie Keeper on a row without its own Server GTM container URL and Stape container ID is refused @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'Cookie Keeper on a row without its own Server GTM container URL and Stape container ID is refused @Tae9024de', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	loginAsAdmin,
 	adminSettingsPage,
 	storedArrayOption,
@@ -133,7 +133,7 @@ test( 'Cookie Keeper on a row without its own Server GTM container URL and Stape
 	} );
 } );
 
-test( 'Turning multiple domains off keeps the rows, and turning it back on brings them back unchanged @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'Turning multiple domains off keeps the rows, and turning it back on brings them back unchanged @T8fd89563', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	loginAsAdmin,
 	adminSettingsPage,
 	storedOption,

@@ -6,7 +6,7 @@ const TOGGLE = 'gtm_server_side_multi_domain_enable';
 const STAND_IN = 'gtm_server_side_e2e_page_cache_stand_in';
 const PURGES = 'gtm_server_side_e2e_page_cache_purges';
 
-test( 'Saving a domain row purges every active page cache, with every listed domain in WP Rocket\'s purge @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'Saving a domain row purges every active page cache, with every listed domain in WP Rocket\'s purge @T3cccd2b5', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	baseURL,
 	writeStoredOptions,
 	loginAsAdmin,
@@ -28,7 +28,7 @@ test( 'Saving a domain row purges every active page cache, with every listed dom
 	] );
 } );
 
-test( 'A save that changes only the DEFAULT setup purges no page cache @T00000000', MULTI_DOMAIN_EXCLUSIVE, async ( {
+test( 'A save that changes only the DEFAULT setup purges no page cache @Ta9b73d52', MULTI_DOMAIN_EXCLUSIVE, async ( {
 	writeStoredOptions,
 	loginAsAdmin,
 	adminSettingsPage,

@@ -59,7 +59,7 @@ const TABLE_HOSTS = [ 'localhost', MATRIX_HOSTS.de, MATRIX_HOSTS.fr ];
 /** What the proxy answered to the loader request of the page goto() opened. */
 const LOADER_REQUEST = '/metrics/';
 
-test( 'Two listed domains with their own Web GTM IDs load GTM through the proxy on their own host, which forwards that host as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+test( 'Two listed domains with their own Web GTM IDs load GTM through the proxy on their own host, which forwards that host as x-stape-host @T700a0a6d', MULTI_DOMAIN, async ( {
 	baseURL,
 	writeStoredOptions,
 	storefrontPage,
@@ -83,7 +83,7 @@ test( 'Two listed domains with their own Web GTM IDs load GTM through the proxy 
 
 // Polylang sends a page on www.fr.localhost to fr.localhost itself, so the
 // www. spelling is checked on the proxy, which answers before it.
-test( 'The proxy on the www. spelling of a listed domain forwards that spelling as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+test( 'The proxy on the www. spelling of a listed domain forwards that spelling as x-stape-host @T94c1762a', MULTI_DOMAIN, async ( {
 	baseURL,
 	writeStoredOptions,
 	sameOriginProxy,
@@ -96,7 +96,7 @@ test( 'The proxy on the www. spelling of a listed domain forwards that spelling 
 	expect( response.headers()[ 'x-e2e-stape-host' ] ).toBe( MATRIX_HOSTS.wwwFr );
 } );
 
-test( 'With Same Origin on, the main domain and a host no row lists keep the default loader and the main domain as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+test( 'With Same Origin on, the main domain and a host no row lists keep the default loader and the main domain as x-stape-host @Tc9e0d095', MULTI_DOMAIN, async ( {
 	baseURL,
 	writeStoredOptions,
 	storefrontPage,
@@ -114,7 +114,7 @@ test( 'With Same Origin on, the main domain and a host no row lists keep the def
 
 // As before multiple domains: the main domain, unless the multilingual plugin
 // filters home_url() to the visitor's, as TranslatePress's real add-on does.
-test( 'With the toggle off, every host keeps the default loader and the host of its home_url() as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+test( 'With the toggle off, every host keeps the default loader and the host of its home_url() as x-stape-host @T14d157ef', MULTI_DOMAIN, async ( {
 	baseURL,
 	writeStoredOptions,
 	storefrontPage,
@@ -132,7 +132,7 @@ test( 'With the toggle off, every host keeps the default loader and the host of 
 	}
 } );
 
-test( 'With Same Origin on, every row of the domains table, DEFAULT and an empty one included, passes its own Same Origin test @T00000000', MULTI_DOMAIN, async ( {
+test( 'With Same Origin on, every row of the domains table, DEFAULT and an empty one included, passes its own Same Origin test @Tfc510105', MULTI_DOMAIN, async ( {
 	adminSettingsPage,
 	loginAsAdmin,
 	writeStoredOptions,
@@ -147,7 +147,7 @@ test( 'With Same Origin on, every row of the domains table, DEFAULT and an empty
 	}
 } );
 
-test( 'A domain whose Proxy path does not answer fails in its own row only, and the Same Origin card\'s own test still passes @T00000000', MULTI_DOMAIN, async ( {
+test( 'A domain whose Proxy path does not answer fails in its own row only, and the Same Origin card\'s own test still passes @Td0df503d', MULTI_DOMAIN, async ( {
 	adminSettingsPage,
 	loginAsAdmin,
 	writeStoredOptions,
@@ -166,7 +166,7 @@ test( 'A domain whose Proxy path does not answer fails in its own row only, and 
 	await expect( adminSettingsPage.testConnectionMessage ).toHaveText( 'Connection successful!' );
 } );
 
-test( 'A domain that answers the test with an empty response fails in its row @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, writeStoredOptions } ) => {
+test( 'A domain that answers the test with an empty response fails in its row @Tc9fd8ab9', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, writeStoredOptions } ) => {
 	await writeStoredOptions( { [ TOGGLE ]: 'yes', [ DOMAINS ]: FR_FILLED } );
 	await loginAsAdmin();
 	await adminSettingsPage.answerSameOriginTestsWithNoContent( MATRIX_HOSTS.fr );
@@ -176,7 +176,7 @@ test( 'A domain that answers the test with an empty response fails in its row @T
 	await expect( adminSettingsPage.domainSameOriginTest( MATRIX_HOSTS.de ) ).toHaveText( 'Connected' );
 } );
 
-test( 'The Test connection button runs every row\'s Same Origin test again @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, writeStoredOptions } ) => {
+test( 'The Test connection button runs every row\'s Same Origin test again @Tcc92a364', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, writeStoredOptions } ) => {
 	await writeStoredOptions( { [ TOGGLE ]: 'yes', [ DOMAINS ]: FR_FILLED } );
 	await loginAsAdmin();
 	const unblock = await adminSettingsPage.blockSameOriginTests();
@@ -193,7 +193,7 @@ test( 'The Test connection button runs every row\'s Same Origin test again @T000
 	}
 } );
 
-test( 'With Same Origin off, the domains table has no Same Origin column @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, writeStoredOptions } ) => {
+test( 'With Same Origin off, the domains table has no Same Origin column @T73e05f63', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin, writeStoredOptions } ) => {
 	await writeStoredOptions( { gtm_server_side_same_origin_enable: '', [ TOGGLE ]: 'yes', [ DOMAINS ]: FR_FILLED } );
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
@@ -204,7 +204,7 @@ test( 'With Same Origin off, the domains table has no Same Origin column @T00000
 
 // The proxy lets the settings page read another domain's answer only once the
 // toggle is stored, so a test before the save would fail on every domain.
-test( 'Before Use multiple domains is saved, the Same Origin column asks to save instead of testing @T00000000', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
+test( 'Before Use multiple domains is saved, the Same Origin column asks to save instead of testing @Tbe65ae55', MULTI_DOMAIN, async ( { adminSettingsPage, loginAsAdmin } ) => {
 	await loginAsAdmin();
 	await adminSettingsPage.goto( 'general' );
 	await adminSettingsPage.setMultipleDomains( true );
