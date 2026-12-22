@@ -150,6 +150,20 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
+	 * The port the site is served on at `$host`, or its `www.` spelling: the
+	 * one its source gives, otherwise the stored Site Address's, as url_on()
+	 * picks them.
+	 *
+	 * @param string $host A normalised host.
+	 * @return string Empty for the scheme's default port.
+	 */
+	public static function port_on( $host ) {
+		$listed = array_column( self::source_entries(), 'host', 'host' );
+		$host   = isset( $listed[ $host ] ) ? $host : self::other_spelling( $host );
+		return (string) wp_parse_url( self::url_on( $host, (string) get_option( 'home' ) ), PHP_URL_PORT );
+	}
+
+	/**
 	 * The part of a per-domain transient's name that stands for `$host`:
 	 * the first 12 hex characters of its md5, so that a long host keeps the
 	 * name within WordPress's limit.

@@ -134,7 +134,7 @@ class GTM_Server_Side_Domain_Loaders {
 			$old_owner = $old_owners[ $spelling ] ?? '';
 			// A removed www. row hands its spelling to the other row, and a General-tab save has deleted its loader by now.
 			$moved = $old_owner !== $host && '' === self::stored_loader( $spelling, $rows[ $host ] );
-			if ( $fetch_all || $moved || self::loader_inputs( $old_rows[ $old_owner ] ?? array() ) !== self::loader_inputs( $rows[ $host ] ) ) {
+			if ( $fetch_all || $moved || self::loader_inputs( $old_rows[ $old_owner ] ?? array(), $spelling ) !== self::loader_inputs( $rows[ $host ], $spelling ) ) {
 				$hosts[] = $spelling;
 			}
 		}
@@ -195,7 +195,7 @@ class GTM_Server_Side_Domain_Loaders {
 			if ( maybe_serialize( $handler->get_row_request_context( $row, $host ) ) !== maybe_serialize( $contexts[ $host ] ) ) {
 				continue;
 			}
-			$entry  = $handler->loader_entry( $result ) + array( 'inputs' => self::loader_inputs( $row ) );
+			$entry  = $handler->loader_entry( $result ) + array( 'inputs' => self::loader_inputs( $row, $host ) );
 			$stored = $loaders[ $host ] ?? array();
 			if ( '' === $entry['js'] && '' !== (string) ( $stored['js'] ?? '' ) && ( $before[ $host ] ?? array() ) !== $stored ) {
 				continue;
@@ -309,7 +309,7 @@ class GTM_Server_Side_Domain_Loaders {
 	 */
 	private static function stored_loader( $spelling, $row ) {
 		$entry = self::stored()[ $spelling ] ?? array();
-		if ( ! is_array( $entry['inputs'] ?? null ) || self::stored_inputs( $entry['inputs'] ) !== self::loader_inputs( $row ) ) {
+		if ( ! is_array( $entry['inputs'] ?? null ) || self::stored_inputs( $entry['inputs'] ) !== self::loader_inputs( $row, $spelling ) ) {
 			return '';
 		}
 		return (string) ( $entry['js'] ?? '' );
@@ -385,13 +385,14 @@ class GTM_Server_Side_Domain_Loaders {
 
 	/**
 	 * What a row's loader is built from: its fields, and while Same Origin
-	 * is on, the Proxy path under the Site Address, the Site Address's port
-	 * and the Container API key's container.
+	 * is on, the Proxy path under the Site Address, the port the site is
+	 * served on at `$spelling` and the Container API key's container.
 	 *
-	 * @param array<string, string> $row A stored row.
+	 * @param array<string, string> $row      A stored row.
+	 * @param string                $spelling The host its loader is for, as spellings() keys it.
 	 * @return array<string, string>
 	 */
-	private static function loader_inputs( $row ) {
+	private static function loader_inputs( $row, $spelling ) {
 		$inputs = array();
 		foreach ( GTM_Server_Side_Domain_Rows::FIELDS as $field ) {
 			$inputs[ $field ] = (string) ( $row[ $field ] ?? '' );
@@ -399,7 +400,7 @@ class GTM_Server_Side_Domain_Loaders {
 		if ( GTM_Server_Side_Helpers::has_same_origin_settings() ) {
 			$key                             = GTM_Server_Side_Helpers::parse_stape_api_key( GTM_Server_Side_Helpers::get_same_origin_api_key() );
 			$inputs['same_origin_path']      = GTM_Server_Side_Helpers::get_same_origin_base_path();
-			$inputs['same_origin_port']      = GTM_Server_Side_Helpers::get_home_port();
+			$inputs['same_origin_port']      = GTM_Server_Side_Domain_Rows::port_on( $spelling );
 			$inputs['same_origin_container'] = null === $key ? '' : (string) $key[1];
 		}
 		return $inputs;

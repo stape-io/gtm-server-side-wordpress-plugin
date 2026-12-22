@@ -384,7 +384,7 @@ class GTM_Server_Side_Customer_Loader_Handler {
 	 */
 	public function get_row_request_context( $row, $host ) {
 		if ( GTM_Server_Side_Helpers::has_same_origin_settings() ) {
-			return $this->get_proxy_request_context( (string) ( $row['web_container_id'] ?? '' ), self::with_home_port( $host ) );
+			return $this->get_proxy_request_context( (string) ( $row['web_container_id'] ?? '' ), self::with_port( $host ) );
 		}
 
 		return $this->get_direct_request_context(
@@ -458,18 +458,18 @@ class GTM_Server_Side_Customer_Loader_Handler {
 	private function get_same_origin_request_context() {
 		$host = (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_HOST );
 
-		return $this->get_proxy_request_context( GTM_Server_Side_Helpers::get_raw_gtm_container_id(), '' === $host ? '' : self::with_home_port( $host ) );
+		return $this->get_proxy_request_context( GTM_Server_Side_Helpers::get_raw_gtm_container_id(), '' === $host ? '' : self::with_port( $host ) );
 	}
 
 	/**
 	 * A host as the Stape API takes it for the loader's domain: with the
-	 * Site Address's port, which every listed domain is served on.
+	 * port the site is served on there.
 	 *
 	 * @param string $host A host without a port.
 	 * @return string
 	 */
-	private static function with_home_port( $host ) {
-		$port = GTM_Server_Side_Helpers::get_home_port();
+	private static function with_port( $host ) {
+		$port = GTM_Server_Side_Domain_Rows::port_on( $host );
 		return '' === $port ? $host : $host . ':' . $port;
 	}
 

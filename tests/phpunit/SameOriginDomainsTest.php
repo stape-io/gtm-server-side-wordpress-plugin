@@ -251,6 +251,41 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'GTM-FR', $this->head() );
 	}
 
+	/**
+	 * A domain its source lists on its own port gets a loader for that
+	 * port, and a loader fetched for the Site Address's port is stale there.
+	 */
+	public function test_a_domain_its_source_lists_on_another_port_gets_a_loader_for_that_port(): void {
+		add_filter(
+			'wpml_setting',
+			static function ( $value, $key ) {
+				$settings = array(
+					'language_negotiation_type' => 2,
+					'language_domains'          => array( 'fr' => 'fr.localhost:8443' ),
+				);
+				return $settings[ $key ] ?? $value;
+			},
+			10,
+			2
+		);
+		$GLOBALS['sitepress'] = new class() {
+			/**
+			 * @return array<string, array<string, string>>
+			 */
+			public function get_active_languages() {
+				return array( 'fr' => array( 'code' => 'fr' ) );
+			}
+		};
+
+		$context = GTM_Server_Side_Customer_Loader_Handler::instance()->get_row_request_context( self::FR_ROW, 'www.fr.localhost' );
+		$this->visit( 'fr.localhost' );
+		$loader = GTM_Server_Side_Domain_Resolver::setup()['custom_loader'];
+		unset( $GLOBALS['sitepress'] );
+
+		$this->assertSame( 'www.fr.localhost:8443', $context['data']['domain'] );
+		$this->assertSame( '', $loader, 'a loader fetched for port 8889 is stale' );
+	}
+
 	public function test_the_toggle_off_keeps_todays_same_origin(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
 
