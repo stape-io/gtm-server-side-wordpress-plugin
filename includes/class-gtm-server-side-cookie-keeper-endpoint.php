@@ -15,9 +15,9 @@ defined( 'ABSPATH' ) || exit;
  * variable rather than a path of its own, so it needs no rewrite rule and
  * works with plain permalinks.
  *
- * It runs on plugins_loaded, where a page view sets `_sbp` too: a
- * multilingual plugin that filters home_url() later in the request could
- * give the cookie another domain.
+ * It runs on plugins_loaded, where a page view sets `_sbp` too, so both give
+ * the cookie the same domain. That is also before a multilingual plugin can
+ * redirect the home page to a language: a redirected POST arrives as a GET.
  */
 class GTM_Server_Side_Cookie_Keeper_Endpoint {
 	use GTM_Server_Side_Singleton;
