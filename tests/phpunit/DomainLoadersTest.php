@@ -550,6 +550,50 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * Removing the row of a www. spelling hands that spelling to the row of
+	 * its other spelling, whose own inputs did not change: the loader left
+	 * behind was fetched for the removed row, so it is fetched again.
+	 */
+	public function test_removing_the_row_of_a_www_spelling_refetches_that_spelling_for_the_remaining_row(): void {
+		$this->turn_same_origin_on();
+		$this->save_rows(
+			array(
+				'fr.localhost'     => $this->row( 'GTM-FR' ),
+				'www.fr.localhost' => $this->row( 'GTM-WWW' ),
+			)
+		);
+		$this->api_calls   = array();
+		$this->api_answers = array( 'GTM-FR' => 'www fr loader' );
+
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+
+		$this->assertSame( array( 'GTM-FR' ), $this->fetched_ids() );
+		$this->assertSame( 'www.fr.localhost', preg_replace( '/:\d+$/', '', $this->fetched_domains()[0] ?? '' ) );
+		$this->assertSame( 'www fr loader', $this->loaders()['www.fr.localhost']['js'] ?? null );
+	}
+
+	/**
+	 * With the same settings on both rows the loader left behind is still
+	 * the one the remaining row would get, so nothing is fetched.
+	 */
+	public function test_removing_the_row_of_a_www_spelling_with_the_same_settings_keeps_its_loader(): void {
+		$this->turn_same_origin_on();
+		$this->api_answers = array( 'GTM-FR' => 'a loader' );
+		$this->save_rows(
+			array(
+				'fr.localhost'     => $this->row( 'GTM-FR' ),
+				'www.fr.localhost' => $this->row( 'GTM-FR' ),
+			)
+		);
+		$this->api_calls = array();
+
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+
+		$this->assertSame( array(), $this->api_calls );
+		$this->assertSame( 'a loader', $this->loaders()['www.fr.localhost']['js'] ?? null );
+	}
+
 	public function test_without_same_origin_a_row_gets_one_loader_for_both_spellings(): void {
 		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
 

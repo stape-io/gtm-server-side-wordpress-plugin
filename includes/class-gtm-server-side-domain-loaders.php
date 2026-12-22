@@ -125,12 +125,14 @@ class GTM_Server_Side_Domain_Loaders {
 			return;
 		}
 
-		$fetch_all = ! self::was_on( $before ) || self::had_same_origin( $before ) || ( self::saved_same_origin( $before ) && GTM_Server_Side_Helpers::has_same_origin_settings() );
-		$old_rows  = array_key_exists( GTM_SERVER_SIDE_FIELD_DOMAINS, $before ) ? $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] : $rows;
-		$old_rows  = is_array( $old_rows ) ? $old_rows : array();
-		$hosts     = array();
+		$fetch_all  = ! self::was_on( $before ) || self::had_same_origin( $before ) || ( self::saved_same_origin( $before ) && GTM_Server_Side_Helpers::has_same_origin_settings() );
+		$old_rows   = array_key_exists( GTM_SERVER_SIDE_FIELD_DOMAINS, $before ) ? $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] : $rows;
+		$old_rows   = is_array( $old_rows ) ? $old_rows : array();
+		$old_owners = self::spellings( $old_rows );
+		$hosts      = array();
+		// A spelling can change rows (a removed www. row hands its spelling to the other row), so compare it with the row it had.
 		foreach ( self::spellings( $rows ) as $spelling => $host ) {
-			if ( $fetch_all || self::loader_inputs( $old_rows[ $host ] ?? array() ) !== self::loader_inputs( $rows[ $host ] ) ) {
+			if ( $fetch_all || self::loader_inputs( $old_rows[ $old_owners[ $spelling ] ?? '' ] ?? array() ) !== self::loader_inputs( $rows[ $host ] ) ) {
 				$hosts[] = $spelling;
 			}
 		}
