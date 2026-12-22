@@ -313,7 +313,6 @@
 	display: none;
 }
 
-/* "Wait for marketing consent" follows Cookie Keeper: the default setup's, or any domain row's while the rows are in use. */
 #gtm-server-side-wait-for-marketing-consent {
 	display: none;
 	margin-top: 12px;

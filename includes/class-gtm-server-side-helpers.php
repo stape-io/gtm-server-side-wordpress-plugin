@@ -590,8 +590,7 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Whether `_sbp` waits for marketing consent on the current domain:
-	 * Cookie Keeper applies there and the site-wide option is on.
+	 * Whether `_sbp` waits for marketing consent on the current domain.
 	 *
 	 * @return bool
 	 */

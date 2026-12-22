@@ -102,25 +102,4 @@ class WaitForMarketingConsentSettingTest extends WP_UnitTestCase {
 
 		$this->assertTrue( $this->checkboxes()->item( 0 )->hasAttribute( 'checked' ) );
 	}
-
-	public function test_a_listed_domain_without_a_setup_is_still_not_set_up_with_the_option_on(): void {
-		$empty_row = array(
-			'source'            => 'polylang',
-			'web_container_id'  => '',
-			'web_container_url' => '',
-			'web_identifier'    => '',
-			'cookie_keeper'     => '',
-		);
-		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-DEFAULT' );
-		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, 'yes' );
-		update_option( self::OPTION, 'yes' );
-		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'es.localhost' => $empty_row ) );
-		$_SERVER['HTTP_HOST'] = 'es.localhost';
-		GTM_Server_Side_Domain_Resolver::reset();
-
-		$this->assertSame( 'GTM-DEFAULT', GTM_Server_Side_Helpers::get_raw_gtm_container_id() );
-
-		unset( $_SERVER['HTTP_HOST'] );
-		GTM_Server_Side_Domain_Resolver::reset();
-	}
 }

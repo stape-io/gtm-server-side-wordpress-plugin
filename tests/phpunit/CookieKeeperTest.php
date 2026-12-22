@@ -460,4 +460,15 @@ class CookieKeeperTest extends WP_UnitTestCase {
 
 		$this->assertFalse( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() );
 	}
+
+	/**
+	 * The option is not part of a row, so an empty row still gets the default setup.
+	 */
+	public function test_a_listed_domain_without_a_setup_is_still_not_set_up_with_the_option_on(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-DEFAULT' );
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, 'yes' );
+		$this->visit( 'es.localhost' );
+
+		$this->assertSame( 'GTM-DEFAULT', GTM_Server_Side_Helpers::get_raw_gtm_container_id() );
+	}
 }

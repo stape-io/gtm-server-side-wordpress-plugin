@@ -13,10 +13,7 @@ defined( 'ABSPATH' ) || exit;
  * Admin settings, tab: General.
  */
 class GTM_Server_Side_Admin_Settings_General {
-	/**
-	 * Id of the block that holds the "Wait for marketing consent" option.
-	 */
-	const WAIT_FOR_CONSENT_BLOCK = 'gtm-server-side-wait-for-marketing-consent';
+	const WAIT_FOR_CONSENT_BLOCK_ID = 'gtm-server-side-wait-for-marketing-consent';
 
 	/**
 	 * Tab.
@@ -353,15 +350,14 @@ class GTM_Server_Side_Admin_Settings_General {
 	}
 
 	/**
-	 * Render the "Wait for marketing consent" option of Cookie Keeper. The admin
-	 * script moves it under the domains table while "Use multiple domains" is on.
+	 * Render the "Wait for marketing consent" option of Cookie Keeper.
 	 *
 	 * @return void
 	 */
 	private static function render_wait_for_marketing_consent() {
 		$field = GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT;
 		?>
-		<div id="<?php echo esc_attr( self::WAIT_FOR_CONSENT_BLOCK ); ?>">
+		<div id="<?php echo esc_attr( self::WAIT_FOR_CONSENT_BLOCK_ID ); ?>">
 			<label>
 				<input
 					type="checkbox"
@@ -603,7 +599,7 @@ class GTM_Server_Side_Admin_Settings_General {
 				</table>
 				<p class="description"><?php esc_html_e( 'Not set up: this domain falls back to the default setup.', 'gtm-server-side' ); ?></p>
 				<p class="description"><?php esc_html_e( 'Cookie Keeper: extends first-party cookie lifetime for this domain. Requires Stape Cookie Keeper power-up, and the domain\'s own server URL and Stape container ID.', 'gtm-server-side' ); ?></p>
-				<div class="js-gtm-server-side-alternative-scenario js-gtm-md-default-slot" data-field="<?php echo esc_attr( self::WAIT_FOR_CONSENT_BLOCK ); ?>"></div>
+				<div class="js-gtm-server-side-alternative-scenario js-gtm-md-default-slot" data-field="<?php echo esc_attr( self::WAIT_FOR_CONSENT_BLOCK_ID ); ?>"></div>
 			</div>
 		</div>
 		<?php
