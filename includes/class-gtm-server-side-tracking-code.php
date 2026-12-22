@@ -240,16 +240,10 @@ class GTM_Server_Side_Tracking_Code {
 			return;
 		}
 
-		if ( ! empty( $_COOKIE[ GTM_SERVER_SIDE_COOKIE_KEEPER_NAME ] ) ) {
+		if ( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() ) {
 			return;
 		}
 
-		GTM_Server_Side_Helpers::set_cookie(
-			array(
-				'name'    => GTM_SERVER_SIDE_COOKIE_KEEPER_NAME,
-				'value'   => md5( wp_rand( PHP_INT_MIN, PHP_INT_MAX ) . '|' . filter_input( INPUT_SERVER, 'HTTP_USER_AGENT', FILTER_DEFAULT ) . '|' . time() ),
-				'expires' => time() + ( YEAR_IN_SECONDS * 2 ),
-			)
-		);
+		GTM_Server_Side_Helpers::add_cookie_keeper_cookie();
 	}
 }

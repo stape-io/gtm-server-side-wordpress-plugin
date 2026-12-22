@@ -789,6 +789,26 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
+	 * Give the visitor a `_sbp` cookie for two years. One they already have
+	 * stays as it is, its expiry included.
+	 *
+	 * @return void
+	 */
+	public static function add_cookie_keeper_cookie() {
+		if ( ! empty( $_COOKIE[ GTM_SERVER_SIDE_COOKIE_KEEPER_NAME ] ) ) {
+			return;
+		}
+
+		self::set_cookie(
+			array(
+				'name'    => GTM_SERVER_SIDE_COOKIE_KEEPER_NAME,
+				'value'   => md5( wp_rand( PHP_INT_MIN, PHP_INT_MAX ) . '|' . filter_input( INPUT_SERVER, 'HTTP_USER_AGENT', FILTER_DEFAULT ) . '|' . time() ),
+				'expires' => time() + ( YEAR_IN_SECONDS * 2 ),
+			)
+		);
+	}
+
+	/**
 	 * `$domain` and each domain above it, down to two labels: `.www.fr.shop.com`,
 	 * `.fr.shop.com`, `.shop.com`.
 	 *
