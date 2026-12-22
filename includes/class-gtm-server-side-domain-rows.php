@@ -387,12 +387,13 @@ class GTM_Server_Side_Domain_Rows {
 
 	/**
 	 * TranslatePress's language domains, from its Multiple Domains add-on's
-	 * `trp-multiple-domains` setting, while TranslatePress is active.
+	 * `trp-multiple-domains` setting, while TranslatePress and that add-on
+	 * are active: turning the add-on off keeps the setting.
 	 *
 	 * @return string[] Domains, as it stores them.
 	 */
 	private static function translatepress_domains() {
-		if ( ! class_exists( 'TRP_Translate_Press' ) ) {
+		if ( ! class_exists( 'TRP_Translate_Press' ) || ! class_exists( 'TRP_Multiple_Domains' ) ) {
 			return array();
 		}
 		$settings = get_option( 'trp_settings' );
