@@ -635,6 +635,47 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A failed loader of a spelling shows on the row that spelling belongs
+	 * to only.
+	 */
+	public function test_a_failed_loader_of_a_spelling_two_rows_could_claim_shows_only_on_its_rows_row(): void {
+		$this->set_home( 'http://localhost' );
+		$this->turn_same_origin_on();
+		$this->api_answers = array(
+			'GTM-FR@fr.localhost'          => 'fr loader',
+			'GTM-FR@www.fr.localhost'      => 500,
+			'GTM-WWW@www.www.fr.localhost' => 'www www loader',
+		);
+
+		$this->save_rows(
+			array(
+				'fr.localhost'         => $this->row( 'GTM-FR' ),
+				'www.www.fr.localhost' => $this->row( 'GTM-WWW' ),
+			)
+		);
+
+		$this->assertStringStartsWith( 'www.fr.localhost: ', GTM_Server_Side_Domain_Loaders::error_for( 'fr.localhost' ) );
+		$this->assertSame( '', GTM_Server_Side_Domain_Loaders::error_for( 'www.www.fr.localhost' ) );
+	}
+
+	/**
+	 * A www. row also matches its host with one more www., a spelling no
+	 * loader is fetched for: that visitor loads from Google, never through
+	 * another origin's proxy.
+	 */
+	public function test_a_visitor_on_a_spelling_without_its_own_loader_loads_from_google(): void {
+		$this->turn_same_origin_on();
+		$this->api_answers = array( 'GTM-WWW' => 'www fr loader' );
+		$this->save_rows( array( 'www.fr.localhost' => $this->row( 'GTM-WWW' ) ) );
+
+		$this->visit_for_loader( 'www.fr.localhost' );
+		$this->assertSame( 'www fr loader', GTM_Server_Side_Domain_Resolver::setup()['custom_loader'] );
+
+		$this->visit_for_loader( 'www.www.fr.localhost' );
+		$this->assertSame( '', GTM_Server_Side_Domain_Resolver::setup()['custom_loader'] );
+	}
+
+	/**
 	 * Starts a visitor request on `$host`.
 	 *
 	 * @param string $host The request's Host header.

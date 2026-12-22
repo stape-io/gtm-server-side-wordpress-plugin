@@ -277,22 +277,26 @@ class GTM_Server_Side_Domain_Loaders {
 	}
 
 	/**
-	 * The loader `$row` prints on `$host`, or, while Same Origin is on, on
-	 * the visitor's other spelling of it: empty while the row needs none, or
+	 * The loader `$row` prints on `$host`, or, while Same Origin is on, the
+	 * one fetched for the visitor's own host, empty when that host is not a
+	 * spelling of the row (spellings()): empty while the row needs none, or
 	 * while the stored loader was fetched for other inputs, which a write
 	 * lost to a concurrent one can leave behind.
 	 *
 	 * @param string                $host     A host, as GTM_Server_Side_Domain_Rows::listed() keys it.
 	 * @param array<string, string> $row      Its stored row.
-	 * @param string                $visitor  The visitor's spelling of `$host`, when it differs.
+	 * @param string                $visitor  The visitor's host, normalised, when a visitor's request asks.
 	 * @return string
 	 */
 	public static function loader_for( $host, $row, $visitor = '' ) {
 		if ( ! self::needs_loader( $row ) ) {
 			return '';
 		}
-		$spelling = GTM_Server_Side_Helpers::has_same_origin_settings() && GTM_Server_Side_Domain_Rows::other_spelling( $host ) === $visitor ? $visitor : $host;
-		return self::stored_loader( $spelling, $row );
+		if ( '' === $visitor || ! GTM_Server_Side_Helpers::has_same_origin_settings() ) {
+			return self::stored_loader( $host, $row );
+		}
+		// A Same Origin loader loads through the proxy on the host it was fetched for: only the visitor's own will do.
+		return ( self::spellings( self::rows() )[ $visitor ] ?? '' ) === $host ? self::stored_loader( $visitor, $row ) : '';
 	}
 
 	/**
@@ -314,7 +318,7 @@ class GTM_Server_Side_Domain_Loaders {
 	/**
 	 * Why the loader of `$host` could not be fetched, while its row has none;
 	 * otherwise why the loader of its other spelling could not be, named by
-	 * that spelling, unless the spelling has a row of its own.
+	 * that spelling, when that spelling belongs to this row (spellings()).
 	 *
 	 * @param string $host A host, as GTM_Server_Side_Domain_Rows::listed() keys it.
 	 * @return string Empty when the row has its loaders or never failed.
@@ -322,7 +326,7 @@ class GTM_Server_Side_Domain_Loaders {
 	public static function error_for( $host ) {
 		$error = self::stored_error( $host );
 		$other = GTM_Server_Side_Domain_Rows::other_spelling( $host );
-		if ( '' === $error && ! isset( self::rows()[ $other ] ) && '' !== self::stored_error( $other ) ) {
+		if ( '' === $error && ( self::spellings( self::rows() )[ $other ] ?? '' ) === $host && '' !== self::stored_error( $other ) ) {
 			$error = $other . ': ' . self::stored_error( $other );
 		}
 		return $error;
