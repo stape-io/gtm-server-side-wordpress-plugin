@@ -14,6 +14,9 @@ defined( 'ABSPATH' ) || exit;
  * `gtm_server_side_domain_loaders` (ADR 0001): which rows need one, what a
  * save of the General tab fetches, and what the cron retries. The default
  * setup's loader stays with GTM_Server_Side_Customer_Loader_Handler::refresh().
+ *
+ * It also purges the page caches after a save that changes what the pages
+ * print, a change of "Wait for marketing consent" included.
  */
 class GTM_Server_Side_Domain_Loaders {
 	/**
@@ -45,9 +48,9 @@ class GTM_Server_Side_Domain_Loaders {
 	 */
 	public static function watch_saves() {
 		self::$before_save = array();
-		foreach ( array_merge( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ), self::SAME_ORIGIN_OPTIONS ) as $option ) {
+		foreach ( array_merge( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT ), self::SAME_ORIGIN_OPTIONS ) as $option ) {
 			add_action( 'update_option_' . $option, array( self::class, 'remember_before_save' ), 10, 3 );
-			add_action( 'add_option_' . $option, array( self::class, 'remember_added' ) );
+			add_action( 'add_option_' . $option, array( self::class, 'remember_added' ), 10, 2 );
 		}
 		// After the default setup's refresh, which keeps today's timing.
 		add_action( 'shutdown', array( self::class, 'fetch_after_save' ), 20 );
@@ -70,20 +73,24 @@ class GTM_Server_Side_Domain_Loaders {
 
 	/**
 	 * Keeps that an option did not exist before the save, as its add_option
-	 * action.
+	 * action. An option first stored empty changes nothing: the first save
+	 * after an update stores every new one.
 	 *
 	 * @param string $option The option.
+	 * @param mixed  $value  Its first value.
 	 * @return void
 	 */
-	public static function remember_added( $option ) {
-		self::remember_before_save( false, null, $option );
+	public static function remember_added( $option, $value ) {
+		if ( ! empty( $value ) ) {
+			self::remember_before_save( false, $value, $option );
+		}
 	}
 
 	/**
 	 * Brings the rows' loaders up to date with a save that changed the
-	 * toggle, the rows or Same Origin, then purges the page caches unless
-	 * multiple domains were off before the save and still are, as the
-	 * shutdown action.
+	 * toggle, the rows or Same Origin, then purges the page caches, as the
+	 * shutdown action. While multiple domains were off before the save and
+	 * still are, only a change of "Wait for marketing consent" purges.
 	 *
 	 * @return void
 	 */
@@ -95,7 +102,7 @@ class GTM_Server_Side_Domain_Loaders {
 		self::$before_save = array();
 
 		self::fetch_changed( $before );
-		if ( self::is_on() || self::was_on( $before ) ) {
+		if ( self::is_on() || self::was_on( $before ) || array_key_exists( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, $before ) ) {
 			GTM_Server_Side_Helpers::finish_response();
 			$rows_before = $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] ?? array();
 			self::purge_page_caches( is_array( $rows_before ) ? array_keys( $rows_before ) : array() );

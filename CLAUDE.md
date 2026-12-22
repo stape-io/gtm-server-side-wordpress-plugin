@@ -19,7 +19,8 @@ dataLayer.
   (`.wp-env.phpunit.json`, port 8887, Docker). It starts that site when needed
   and runs `composer install` there; pass PHPUnit arguments after `--`, e.g.
   `npm run test:php -- --filter PluginTest`. Tests seed plugin options with
-  `update_option()`.
+  `update_option()`; `CookieKeeperEndpointTest` sends them in a header with each
+  request to the real site.
 
 ## Release flow
 
