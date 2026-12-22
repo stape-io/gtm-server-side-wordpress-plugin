@@ -47,6 +47,10 @@ class GTM_Server_Side_Tracking_Code {
 
 		$this->print_login_state( is_user_logged_in() );
 
+		if ( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() ) {
+			$this->print_consent_reader();
+		}
+
 		if ( GTM_Server_Side_Helpers::is_enable_placement_gtm_consent() ) {
 			$this->print_gtm_consent_loader();
 		}
@@ -94,6 +98,26 @@ class GTM_Server_Side_Tracking_Code {
 			window.dataLayer.push(<?php echo GTM_Server_Side_Helpers::array_to_json( $data_layer ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>);
 		</script>
 		<?php
+	}
+
+	/**
+	 * Print the script that sets `_sbp` once the visitor gives marketing
+	 * consent and deletes it when they refuse.
+	 *
+	 * It has a script element of its own, so an error in it cannot stop GTM.
+	 * A later script can wait for `_sbp` with whenSettled() of
+	 * `window.gtmServerSideConsentReader`.
+	 *
+	 * @return void
+	 */
+	private function print_consent_reader() {
+		$reader = file_get_contents( GTM_SERVER_SIDE_PATH . 'assets/js/consent-reader.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$config = array(
+			'endpoint'      => GTM_Server_Side_Cookie_Keeper_Endpoint::url(),
+			'cookieDomains' => GTM_Server_Side_Helpers::cookie_domain_and_parents(),
+		);
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo "<script>(function () {\n" . $reader . "\nwindow.gtmServerSideConsentReader = stapeConsentReader(" . wp_json_encode( $config, JSON_HEX_TAG ) . ");\n})();</script>\n";
 	}
 
 	/**
