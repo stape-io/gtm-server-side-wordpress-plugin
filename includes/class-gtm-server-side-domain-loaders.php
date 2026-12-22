@@ -314,7 +314,7 @@ class GTM_Server_Side_Domain_Loaders {
 	/**
 	 * Why the loader of `$host` could not be fetched, while its row has none;
 	 * otherwise why the loader of its other spelling could not be, named by
-	 * that spelling, unless the spelling has a row of its own.
+	 * that spelling, when that spelling belongs to this row (spellings()).
 	 *
 	 * @param string $host A host, as GTM_Server_Side_Domain_Rows::listed() keys it.
 	 * @return string Empty when the row has its loaders or never failed.
@@ -322,7 +322,7 @@ class GTM_Server_Side_Domain_Loaders {
 	public static function error_for( $host ) {
 		$error = self::stored_error( $host );
 		$other = GTM_Server_Side_Domain_Rows::other_spelling( $host );
-		if ( '' === $error && ! isset( self::rows()[ $other ] ) && '' !== self::stored_error( $other ) ) {
+		if ( '' === $error && ( self::spellings( self::rows() )[ $other ] ?? '' ) === $host && '' !== self::stored_error( $other ) ) {
 			$error = $other . ': ' . self::stored_error( $other );
 		}
 		return $error;

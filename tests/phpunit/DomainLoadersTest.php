@@ -635,6 +635,30 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A failed loader of a spelling shows on the row that spelling belongs
+	 * to only.
+	 */
+	public function test_a_failed_loader_of_a_spelling_two_rows_could_claim_shows_only_on_its_rows_row(): void {
+		$this->set_home( 'http://localhost' );
+		$this->turn_same_origin_on();
+		$this->api_answers = array(
+			'GTM-FR@fr.localhost'          => 'fr loader',
+			'GTM-FR@www.fr.localhost'      => 500,
+			'GTM-WWW@www.www.fr.localhost' => 'www www loader',
+		);
+
+		$this->save_rows(
+			array(
+				'fr.localhost'         => $this->row( 'GTM-FR' ),
+				'www.www.fr.localhost' => $this->row( 'GTM-WWW' ),
+			)
+		);
+
+		$this->assertStringStartsWith( 'www.fr.localhost: ', GTM_Server_Side_Domain_Loaders::error_for( 'fr.localhost' ) );
+		$this->assertSame( '', GTM_Server_Side_Domain_Loaders::error_for( 'www.www.fr.localhost' ) );
+	}
+
+	/**
 	 * Starts a visitor request on `$host`.
 	 *
 	 * @param string $host The request's Host header.
