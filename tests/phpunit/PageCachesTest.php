@@ -189,6 +189,19 @@ class PageCachesTest extends WP_UnitTestCase {
 		$this->assertContains( "$scheme://fr.example:8890/", $this->purge_of( 'wp-rocket' )['args'] );
 	}
 
+	public function test_wp_rocket_purges_the_site_address_when_a_plugin_moves_home_url_to_a_language_domain(): void {
+		$site     = trailingslashit( (string) get_option( 'home' ) );
+		$language = static function () {
+			return 'http://fr.localhost/';
+		};
+		add_filter( 'home_url', $language );
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		do_action( 'shutdown' );
+		remove_filter( 'home_url', $language );
+
+		$this->assertContains( $site, $this->purge_of( 'wp-rocket' )['args'] );
+	}
+
 	public function test_wp_rocket_purges_only_listed_hosts_after_a_save_that_adds_the_rows(): void {
 		delete_option( GTM_SERVER_SIDE_FIELD_DOMAINS );
 		GTM_Server_Side_Domain_Loaders::watch_saves();

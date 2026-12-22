@@ -17,7 +17,9 @@ defined( 'ABSPATH' ) || exit;
 class GTM_Server_Side_Page_Caches {
 	/**
 	 * Purges WP Super Cache, WP Rocket, LiteSpeed Cache and W3 Total Cache,
-	 * where active. WP Rocket purges `$hosts` as well as its own URLs.
+	 * where active. WP Rocket purges the stored Site Address and `$hosts` as
+	 * well as its own URLs, which follow a home_url() that a multilingual
+	 * plugin may have moved to a language domain.
 	 *
 	 * @param string[] $hosts Hosts of the listed domains.
 	 * @return void
@@ -29,7 +31,8 @@ class GTM_Server_Side_Page_Caches {
 
 		if ( function_exists( 'rocket_clean_domain' ) ) {
 			$add_hosts = static function ( $urls ) use ( $hosts ) {
-				return array_merge( (array) $urls, array_map( array( self::class, 'home_url_on' ), $hosts ) );
+				$site = trailingslashit( (string) get_option( 'home' ) );
+				return array_values( array_unique( array_merge( (array) $urls, array( $site ), array_map( array( self::class, 'home_url_on' ), $hosts ) ) ) );
 			};
 			add_filter( 'rocket_clean_domain_urls', $add_hosts );
 			rocket_clean_domain();
