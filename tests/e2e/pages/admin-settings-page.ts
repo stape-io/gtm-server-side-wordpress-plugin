@@ -159,6 +159,18 @@ export class AdminSettingsPage {
 		return this.page.locator( '#gtm_server_side_web_container_id' );
 	}
 
+	/** General tab: the same-origin proxy's "Proxy path", shown while the proxy is on. */
+	get sameOriginPathInput(): Locator {
+		// eslint-disable-next-line playwright/no-raw-locators -- no accessible name (see above); the id is the option the field saves.
+		return this.page.locator( '#gtm_server_side_same_origin_path' );
+	}
+
+	/** General tab: the same-origin proxy's "Container API key", shown while the proxy is on. */
+	get sameOriginApiKeyInput(): Locator {
+		// eslint-disable-next-line playwright/no-raw-locators -- no accessible name (see above); the id is the option the field saves.
+		return this.page.locator( '#gtm_server_side_same_origin_api_key' );
+	}
+
 	/** General tab: "Server GTM container URL", shown while the same-origin proxy is off. */
 	get webContainerUrlInput(): Locator {
 		// eslint-disable-next-line playwright/no-raw-locators -- no accessible name (see above); the id is the option the field saves.

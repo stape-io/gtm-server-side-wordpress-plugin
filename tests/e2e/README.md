@@ -623,7 +623,8 @@ when it is not the first.
    screen (`pluginsPage`), which runs the plugin's real hooks. Its
    `wp option delete` of one of the plugin's options is
    `deleteStoredOption( '<option>' )`, which refuses to run in a test without
-   `EXCLUSIVE`.
+   `EXCLUSIVE`. Its Settings → Permalinks → Save, which flushes the stored
+   rewrite rules, is `permalinksPage.save()`, exclusive-only too.
 
 ## Matrix sites
 

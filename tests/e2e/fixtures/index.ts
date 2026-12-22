@@ -17,6 +17,7 @@ import { ClassicLoopPage } from '../pages/classic-loop-page';
 import { CART_STATE_ACTION } from '../pages/product-listing';
 import { OrderReceivedPage } from '../pages/order-received-page';
 import { PluginsPage } from '../pages/plugins-page';
+import { PermalinksPage } from '../pages/permalinks-page';
 import { ProductPage } from '../pages/product-page';
 import { ProductSearchPage } from '../pages/product-search-page';
 import { ProductTagPage } from '../pages/product-tag-page';
@@ -312,6 +313,7 @@ type ShopFixtures = {
 	adminNewOrderPage: AdminNewOrderPage;
 	adminSettingsPage: AdminSettingsPage;
 	pluginsPage: PluginsPage;
+	permalinksPage: PermalinksPage;
 	productTagPage: ProductTagPage;
 	productSearchPage: ProductSearchPage;
 	storefrontPage: StorefrontPage;
@@ -621,6 +623,9 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 	},
 	pluginsPage: async ( { page }, use ) => {
 		await use( new PluginsPage( page ) );
+	},
+	permalinksPage: async ( { page }, use, testInfo ) => {
+		await use( new PermalinksPage( page, testInfo.tags.includes( EXCLUSIVE.tag ) ) );
 	},
 	productTagPage: async ( { page }, use ) => {
 		await use( new ProductTagPage( page ) );
