@@ -445,9 +445,8 @@ plugin's requests to Stape, recording what it sends - is a test plugin in
   of it ships.
 - **Inert unless the test asks.** Every spec runs with every test plugin
   loaded, so a test plugin changes nothing on a request that doesn't carry its
-  test's cookie or go to a test host (`*.stape.test`). The TranslatePress
-  stand-in acts only on a matrix site's language domain instead, a host no
-  other spec opens. One that changed the store for everyone would break the specs next to it.
+  test's cookie or go to a test host (`*.stape.test`). One that changed the
+  store for everyone would break the specs next to it.
 - **Local only, when a visitor could trigger it.** Anyone can set a cookie,
   so a plugin that acts on one does so only where `wp_get_environment_type()`
   is `local`, and only for what it lists.
@@ -656,12 +655,17 @@ MULTI_DOMAIN_SOURCE=polylang npm run test:e2e:multi-domain
   runs `bin/wp-env-configure.sh`, activates the plugin and sets its language
   domains through the plugin's own API (`bin/multi-domain/<plugin>.php`).
   Polylang runs for real, in its "different domains" mode.
-- **TranslatePress is the free plugin.** A domain per language comes from the
-  paid Multiple Domains add-on, so its list (`trp-multiple-domains` in
-  `trp_settings`, keyed by language code) is written in the shape the add-on
-  stores, and `mu-plugins/translatepress-multiple-domains-stand-in.php` serves
-  a listed host in its language, as the add-on does. Nothing else of the
-  add-on is there: links stay on the main domain. QA checks the real add-on.
+- **Paid plugins come from a private repository.** A domain per language on
+  TranslatePress is the Multiple Domains add-on, which ships in the paid
+  TranslatePress Developer plugin, installed beside the free one. Its zip is
+  in `stape-io/gtm-server-side-wordpress-plugin-ci`, which only Stape can
+  read; the plugin's licence keeps it out of this repository. The start
+  script runs `bin/fetch-matrix-plugins.sh`, which clones that repository
+  over SSH into `tests/e2e/matrix-plugins/.repo`, checks the zip against
+  `tests/e2e/matrix-plugins.sha256` and unzips it into
+  `tests/e2e/matrix-plugins/`. To move to a new version, add its zip to that
+  repository and change the line in the `.sha256` file. A licence key isn't
+  needed: the add-on runs without one.
 - **A multi-domain test passes `MULTI_DOMAIN`** (`fixtures/multi-domain.ts`)
   as its details, which tags it `@multi-domain`. `npm run test:e2e` leaves it
   out, and `npm run test:e2e:multi-domain` runs only those, with one worker.
@@ -700,9 +704,11 @@ MULTI_DOMAIN_SOURCE=polylang npm run test:e2e:multi-domain
   domain `pageErrors` judges those by their request's URL, as it does failed
   loads.
 
-CI's `e2e-multi-domain` job runs the matrix, one entry per plugin. The WPML
-entry is listed but off; it needs a licence key, a secret that pull requests
-from forks don't get, and such an entry is skipped for them.
+CI's `e2e-multi-domain` job runs the matrix, one entry per plugin. An entry
+with paid plugins checks the private repository out with a deploy key, the
+`CI_PLUGINS_DEPLOY_KEY` secret, which pull requests from forks don't get, so
+they skip that entry. The WPML entry is listed but off until WPML's zip is in
+that repository (DEV-15182).
 
 ## Testomat
 
