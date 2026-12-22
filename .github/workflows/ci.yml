@@ -191,11 +191,12 @@ jobs:
         include:
           - source: polylang
             enabled: true
-          # The free plugin, with the paid add-on's domain list in its settings.
+          # The free plugin and the paid TranslatePress Developer, which ships
+          # the Multiple Domains add-on.
           - source: translatepress
             enabled: true
-          # Paid: needs its licence key as a secret, which pull requests from
-          # forks don't get. Off until the key is in place (DEV-15182).
+            needs-secret: true
+          # Off until WPML's zip is in the paid plugins repository (DEV-15182).
           - source: wpml
             enabled: false
             needs-secret: true
@@ -221,6 +222,18 @@ jobs:
 
       - uses: actions/checkout@v4
         if: steps.gate.outputs.run == 'true'
+
+      # A secret-gated entry's paid plugins come from a private repository,
+      # read with a deploy key. The start script below checks each zip against
+      # tests/e2e/matrix-plugins.sha256 and unzips it (bin/fetch-matrix-plugins.sh).
+      - name: Check out the paid plugins
+        if: steps.gate.outputs.run == 'true' && matrix.needs-secret
+        uses: actions/checkout@v4
+        with:
+          repository: stape-io/gtm-server-side-wordpress-plugin-ci
+          ssh-key: ${{ secrets.CI_PLUGINS_DEPLOY_KEY }}
+          persist-credentials: false
+          path: tests/e2e/matrix-plugins/.repo
 
       - uses: actions/setup-node@v4
         if: steps.gate.outputs.run == 'true'
