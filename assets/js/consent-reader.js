@@ -125,8 +125,10 @@ function stapeConsentReader(config) {
   function readTcfConsent() {
     // The report is null when the TCF API failed. Outside the GDPR's reach the CMP asks for nothing.
     if (!tcfReport || tcfReport.gdprApplies === false) return NO_SIGNAL;
-    if (isTcfWindowOpen()) return PENDING;
-    return tcfReport.purpose.consents[1] ? GRANTED : REFUSED;
+    // A CMP may report before it knows the visitor's choice. Such a report has no purposes.
+    var purposeConsents = tcfReport.purpose && tcfReport.purpose.consents;
+    if (isTcfWindowOpen() || !purposeConsents) return PENDING;
+    return purposeConsents[1] ? GRANTED : REFUSED;
   }
 
   function isTcfWindowOpen() {
