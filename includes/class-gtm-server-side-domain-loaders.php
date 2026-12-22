@@ -14,6 +14,9 @@ defined( 'ABSPATH' ) || exit;
  * `gtm_server_side_domain_loaders` (ADR 0001): which rows need one, what a
  * save of the General tab fetches, and what the cron retries. The default
  * setup's loader stays with GTM_Server_Side_Customer_Loader_Handler::refresh().
+ *
+ * It also purges the page caches after a save that changes what the pages
+ * print, a change of "Wait for marketing consent" included.
  */
 class GTM_Server_Side_Domain_Loaders {
 	/**
