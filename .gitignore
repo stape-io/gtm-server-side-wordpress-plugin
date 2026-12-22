@@ -10,7 +10,7 @@ composer.lock
 /.wp-env.phpunit.override.json
 /.wp-env.e2e.*.override.json
 
-# The WPML plugin for its matrix site, downloaded with a licence key (paid).
+# The paid plugins of the matrix sites (bin/fetch-matrix-plugins.sh).
 /tests/e2e/matrix-plugins/
 
 # Playwright output; paths are pinned in playwright.config.ts.

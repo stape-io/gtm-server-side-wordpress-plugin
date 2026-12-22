@@ -6,6 +6,7 @@
   "plugins": [
     "https://downloads.wordpress.org/plugin/woocommerce.11.1.2.zip",
     "https://downloads.wordpress.org/plugin/translatepress-multilingual.3.4.2.zip",
+    "./tests/e2e/matrix-plugins/translatepress-developer",
     "."
   ],
   "themes": [
