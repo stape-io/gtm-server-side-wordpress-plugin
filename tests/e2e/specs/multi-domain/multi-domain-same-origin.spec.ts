@@ -18,9 +18,13 @@ const LOADERS = 'gtm_server_side_domain_loaders';
 
 const EMPTY_ROW = emptyDomainRow() as Record< string, string >;
 
-/** A loader that requests `<page origin>/metrics/<name>.load?id=<id>`, as Stape's does. */
-function loader( name: string, id: string ): string {
-	return `<script>(function(){var s=document.createElement('script');s.src='/metrics/${ name }.load?id=${ id }';document.head.appendChild(s);})();</script>`;
+/**
+ * A loader that requests `<origin>/metrics/<name>.load?id=<id>`: on the
+ * page's own origin, or on `origin` where given, as Stape's carries the
+ * domain it was fetched for.
+ */
+function loader( name: string, id: string, origin = '' ): string {
+	return `<script>(function(){var s=document.createElement('script');s.src='${ origin }/metrics/${ name }.load?id=${ id }';document.head.appendChild(s);})();</script>`;
 }
 
 const FR_ROW = { ...EMPTY_ROW, web_container_id: 'GTM-FRSAME1' };
@@ -94,6 +98,39 @@ test( 'The proxy on the www. spelling of a listed domain forwards that spelling 
 
 	expect( await response.text() ).toBe( 'https://proxy.e2e.stape.test/frloader.js?id=GTM-FRSAME1' );
 	expect( response.headers()[ 'x-e2e-stape-host' ] ).toBe( MATRIX_HOSTS.wwwFr );
+} );
+
+test( 'A visitor on the www. spelling of a listed domain loads GTM through the proxy on that www. host, which forwards it as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+	baseURL,
+	writeStoredOptions,
+	testPlugins,
+	storefrontPage,
+} ) => {
+	const port = new URL( baseURL ?? '' ).port;
+	const origin = ( host: string ) => `//${ host }:${ port }`;
+	const options = sameOrigin( baseURL );
+	await writeStoredOptions( {
+		...options,
+		[ LOADERS ]: {
+			...options[ LOADERS ],
+			[ MATRIX_HOSTS.fr ]: { js: loader( 'frloader', 'GTM-FRSAME1', origin( MATRIX_HOSTS.fr ) ), error: '', inputs: proxyInputs( FR_ROW, port ) },
+			[ MATRIX_HOSTS.wwwFr ]: { js: loader( 'wwwfrloader', 'GTM-FRSAME1', origin( MATRIX_HOSTS.wwwFr ) ), error: '', inputs: proxyInputs( FR_ROW, port ) },
+		},
+	} );
+	await testPlugins.wwwWithoutRedirect( MATRIX_HOSTS.wwwFr );
+
+	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.wwwFr } );
+	const response = await storefrontPage.responseTo( LOADER_REQUEST );
+
+	expect( new URL( response.url ).hostname ).toBe( MATRIX_HOSTS.wwwFr );
+	expect( new URL( response.url ).pathname ).toBe( '/metrics/wwwfrloader.load' );
+	expect( response.status ).toBe( 200 );
+	expect( response.headers[ 'x-e2e-stape-host' ] ).toBe( MATRIX_HOSTS.wwwFr );
+
+	await storefrontPage.goto( '/', { host: MATRIX_HOSTS.fr } );
+	const bare = await storefrontPage.responseTo( LOADER_REQUEST );
+	expect( new URL( bare.url ).hostname ).toBe( MATRIX_HOSTS.fr );
+	expect( new URL( bare.url ).pathname ).toBe( '/metrics/frloader.load' );
 } );
 
 test( 'With Same Origin on, the main domain and a host no row lists keep the default loader and the main domain as x-stape-host @Tc9e0d095', MULTI_DOMAIN, async ( {

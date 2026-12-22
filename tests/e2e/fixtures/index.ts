@@ -87,6 +87,7 @@ const CONFIRMATION_PAGE_COOKIE = 'gtm_e2e_order_confirmation_page';
 const NO_EMAIL_VERIFICATION_GRACE_COOKIE = 'gtm_e2e_no_email_verification_grace';
 const CONSENT_PLATFORM_COOKIE = 'gtm_e2e_consent_platform';
 const CMP_STAND_IN_COOKIE = 'gtm_e2e_cmp_stand_in';
+const WWW_WITHOUT_REDIRECT_COOKIE = 'gtm_e2e_www_without_redirect';
 
 /**
  * Whether a request belongs to the plugin: its own assets, or the admin-ajax
@@ -216,6 +217,12 @@ type TestPlugins = {
 	 * grant followed by an update denying both storages.
 	 */
 	cmpStandIn: ( choice: 'granted' | 'granted-denied' ) => Promise< void >;
+	/**
+	 * A page on the www. host `host` is served as it is, without the
+	 * redirect to the host without www. (mu-plugins/www-without-redirect.php).
+	 * The cookie is set for that host, which the store's cookies don't reach.
+	 */
+	wwwWithoutRedirect: ( host: string ) => Promise< void >;
 };
 
 /** Orders the guestBuyer fixture doesn't clean up, and what a case does to them as the store admin. */
@@ -648,6 +655,11 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 			endEmailVerificationGrace: () => setCookie( NO_EMAIL_VERIFICATION_GRACE_COOKIE, '1' ),
 			consentPlatform: ( choice ) => setCookie( CONSENT_PLATFORM_COOKIE, choice ),
 			cmpStandIn: ( choice ) => setCookie( CMP_STAND_IN_COOKIE, choice ),
+			wwwWithoutRedirect: async ( host ) => {
+				const url = new URL( baseURL ?? '' );
+				url.hostname = host;
+				await page.context().addCookies( [ { name: WWW_WITHOUT_REDIRECT_COOKIE, value: '1', url: url.origin } ] );
+			},
 		} );
 	},
 	newSession: async ( { page }, use ) => {
