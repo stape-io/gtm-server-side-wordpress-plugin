@@ -659,6 +659,23 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A www. row also matches its host with one more www., a spelling no
+	 * loader is fetched for: that visitor loads from Google, never through
+	 * another origin's proxy.
+	 */
+	public function test_a_visitor_on_a_spelling_without_its_own_loader_loads_from_google(): void {
+		$this->turn_same_origin_on();
+		$this->api_answers = array( 'GTM-WWW' => 'www fr loader' );
+		$this->save_rows( array( 'www.fr.localhost' => $this->row( 'GTM-WWW' ) ) );
+
+		$this->visit_for_loader( 'www.fr.localhost' );
+		$this->assertSame( 'www fr loader', GTM_Server_Side_Domain_Resolver::setup()['custom_loader'] );
+
+		$this->visit_for_loader( 'www.www.fr.localhost' );
+		$this->assertSame( '', GTM_Server_Side_Domain_Resolver::setup()['custom_loader'] );
+	}
+
+	/**
 	 * Starts a visitor request on `$host`.
 	 *
 	 * @param string $host The request's Host header.
