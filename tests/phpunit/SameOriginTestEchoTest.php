@@ -114,6 +114,23 @@ class SameOriginTestEchoTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * WPML, with a domain per language, rewrites the WordPress Address itself
+	 * to the requested domain, which here is the tested one, so only the
+	 * stored value still names the host wp-admin is open on.
+	 */
+	public function test_wp_admin_is_allowed_while_a_plugin_moves_the_wordpress_address_to_the_tested_domain(): void {
+		$to_tested = static function ( $url ) {
+			return str_replace( '//shop.example', '//shop.fr', $url );
+		};
+		add_filter( 'option_siteurl', $to_tested );
+		add_filter( 'site_url', $to_tested );
+
+		$headers = $this->echo_headers( 'https://shop.example' );
+
+		$this->assertSame( 'https://shop.example', $headers['Access-Control-Allow-Origin'] ?? null );
+	}
+
+	/**
 	 * Any other origin gets no permission, only the note that the answer
 	 * depends on it.
 	 *

@@ -2,14 +2,18 @@
 /**
  * TranslatePress's part of bin/wp-env-configure-multi-domain.sh, run with
  * `wp eval-file`: English, French and German, each language on its own
- * domain. A domain per language is the paid "Multiple Domains" add-on's; the
- * free plugin is installed, and its settings get `trp-multiple-domains` in the
- * shape the add-on stores, keyed by language code. The add-on's part of
- * serving a language on its domain is played by
- * tests/e2e/mu-plugins/translatepress-multiple-domains-stand-in.php.
+ * domain. A domain per language is the "Multiple Domains" add-on of the paid
+ * TranslatePress Developer plugin (bin/fetch-matrix-plugins.sh): this turns
+ * the add-on on and writes its list, `trp-multiple-domains` in the settings,
+ * keyed by language code. The add-on loads from the next request on.
  *
  * @package GTM_Server_Side
  */
+
+// What the add-ons screen of TranslatePress Developer saves.
+$add_ons = get_option( 'trp_add_ons_settings', array() );
+$add_ons['tp-add-on-multiple-domains/tp-multiple-domains.php'] = true;
+update_option( 'trp_add_ons_settings', $add_ons );
 
 $home = wp_parse_url( home_url() );
 $port = isset( $home['port'] ) ? ':' . $home['port'] : '';

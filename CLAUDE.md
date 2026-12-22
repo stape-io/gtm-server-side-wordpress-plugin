@@ -10,7 +10,7 @@ dataLayer.
 - `npm run test:e2e`, `npm run typecheck:e2e`, `npm run lint:e2e`: the
   Playwright suite in `tests/e2e/`. Its rules load from `tests/e2e/CLAUDE.md`
   when you work there.
-- `npm run env:e2e:<plugin>:start` (`polylang`, `translatepress`), then
+- `npm run env:e2e:<plugin>:start` (`polylang`, `translatepress`, `wpml`), then
   `npm run test:e2e:multi-domain`: a matrix site and the multi-domain specs
   (see Matrix sites in `tests/e2e/README.md`).
 - `npm run typecheck`, `npm test`: the inline browser scripts in `assets/src/`.
