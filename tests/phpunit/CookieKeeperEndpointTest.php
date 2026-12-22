@@ -9,7 +9,7 @@
 /**
  * Real requests to the wp-env site in, status and Set-Cookie out. The site
  * runs behind fixtures/wordpress-site.php, which takes a request's plugin
- * options from a header, so nothing is saved in the site's database.
+ * options from a header, so no test changes the site's own settings.
  */
 class CookieKeeperEndpointTest extends WP_UnitTestCase {
 
