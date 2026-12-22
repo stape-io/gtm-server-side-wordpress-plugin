@@ -77,13 +77,17 @@ class GTM_Server_Side_Domain_Resolver {
 	 * unless the browser would reject a cookie for it. That happens when the
 	 * current domain fell back to home_url()'s host on a visitor's host that
 	 * is neither it nor under it (shop.de with home shop.com); the cookie
-	 * then goes to the visitor's own host.
+	 * then goes to the visitor's own host. With multiple domains off it is
+	 * always home_url()'s host, as before multiple domains.
 	 *
 	 * @return string
 	 */
 	public static function cookie_domain() {
 		$domain = self::current_domain();
-		$host   = self::has_browser() ? self::host_header() : '';
+		if ( GTM_SERVER_SIDE_FIELD_VALUE_YES !== get_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ) ) {
+			return $domain;
+		}
+		$host = self::has_browser() ? self::host_header() : '';
 		if ( '' === $host || $host === $domain || '.' . $domain === substr( $host, -strlen( '.' . $domain ) ) ) {
 			return $domain;
 		}

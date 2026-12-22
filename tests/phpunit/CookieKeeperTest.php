@@ -332,13 +332,13 @@ class CookieKeeperTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * With multiple domains off, an unrelated host still gets its own
-	 * cookie domain.
+	 * With multiple domains off, cookies keep home's host, as before
+	 * multiple domains.
 	 */
-	public function test_multiple_domains_off_uses_the_visitors_host_outside_home(): void {
+	public function test_multiple_domains_off_keeps_homes_cookie_domain(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
 
-		$this->assertSame( '.shop.de', $this->cookie_domain_on_shop_com( 'shop.de' ) );
+		$this->assertSame( '.shop.com', $this->cookie_domain_on_shop_com( 'shop.de' ) );
 	}
 
 	/**
