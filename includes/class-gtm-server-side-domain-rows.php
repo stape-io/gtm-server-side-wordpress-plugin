@@ -402,6 +402,16 @@ class GTM_Server_Side_Domain_Rows {
 	}
 
 	/**
+	 * The other spelling of `$host`: without its leading `www.`, or with one.
+	 *
+	 * @param string $host A normalised host.
+	 * @return string
+	 */
+	public static function other_spelling( $host ) {
+		return 0 === strpos( $host, 'www.' ) ? substr( $host, 4 ) : 'www.' . $host;
+	}
+
+	/**
 	 * `$host` without a leading `www.`.
 	 *
 	 * @param string $host A normalised host.
