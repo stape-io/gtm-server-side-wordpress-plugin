@@ -130,9 +130,11 @@ class GTM_Server_Side_Domain_Loaders {
 		$old_rows   = is_array( $old_rows ) ? $old_rows : array();
 		$old_owners = self::spellings( $old_rows );
 		$hosts      = array();
-		// A spelling can change rows (a removed www. row hands its spelling to the other row), so compare it with the row it had.
 		foreach ( self::spellings( $rows ) as $spelling => $host ) {
-			if ( $fetch_all || self::loader_inputs( $old_rows[ $old_owners[ $spelling ] ?? '' ] ?? array() ) !== self::loader_inputs( $rows[ $host ] ) ) {
+			$old_owner = $old_owners[ $spelling ] ?? '';
+			// A removed www. row hands its spelling to the other row, and a General-tab save has deleted its loader by now.
+			$moved = $old_owner !== $host && '' === self::stored_loader( $spelling, $rows[ $host ] );
+			if ( $fetch_all || $moved || self::loader_inputs( $old_rows[ $old_owner ] ?? array() ) !== self::loader_inputs( $rows[ $host ] ) ) {
 				$hosts[] = $spelling;
 			}
 		}
@@ -250,8 +252,8 @@ class GTM_Server_Side_Domain_Loaders {
 	/**
 	 * The hosts a loader is fetched for, each with the host of the row it
 	 * is for: every row that needs a loader, and while Same Origin is on,
-	 * the other spelling of its host too, unless that spelling has a row of
-	 * its own.
+	 * the other spelling of its host too, when the resolver gives that
+	 * spelling's visitors this row.
 	 *
 	 * @param array<string, array<string, string>> $rows The stored rows, by host.
 	 * @return array<string, string> Row host by spelling.
@@ -266,7 +268,7 @@ class GTM_Server_Side_Domain_Loaders {
 		if ( GTM_Server_Side_Helpers::has_same_origin_settings() ) {
 			foreach ( $spellings as $host ) {
 				$other = GTM_Server_Side_Domain_Rows::other_spelling( $host );
-				if ( ! isset( $rows[ $other ] ) ) {
+				if ( GTM_Server_Side_Domain_Resolver::matching_host( $other, $rows ) === $host ) {
 					$spellings[ $other ] = $host;
 				}
 			}

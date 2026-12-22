@@ -47,6 +47,16 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Forgets the visitor a test started.
+	 */
+	public function tear_down(): void {
+		unset( $_SERVER['HTTP_HOST'] );
+		GTM_Server_Side_Domain_Resolver::reset();
+
+		parent::tear_down();
+	}
+
+	/**
 	 * Answers a request to the Stape API from $api_answers and records it.
 	 *
 	 * @param false|array|WP_Error $preempt What answers the request so far.
@@ -574,10 +584,12 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * With the same settings on both rows the loader left behind is still
-	 * the one the remaining row would get, so nothing is fetched.
+	 * A General-tab save deletes a removed row's loader (the rows option's
+	 * update hook), so even with the same settings on both rows the spelling
+	 * it hands over is fetched again for the remaining row.
 	 */
-	public function test_removing_the_row_of_a_www_spelling_with_the_same_settings_keeps_its_loader(): void {
+	public function test_removing_the_row_of_a_www_spelling_on_the_general_tab_gives_that_spelling_a_loader_again(): void {
+		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_DOMAINS, array( GTM_Server_Side_Domain_Rows::class, 'forget_deleted_loaders' ), 10, 2 );
 		$this->turn_same_origin_on();
 		$this->api_answers = array( 'GTM-FR' => 'a loader' );
 		$this->save_rows(
@@ -590,8 +602,46 @@ class DomainLoadersTest extends WP_UnitTestCase {
 
 		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
 
-		$this->assertSame( array(), $this->api_calls );
+		$this->assertSame( array( 'www.fr.localhost' ), array_map( static function ( $domain ) {
+			return preg_replace( '/:\d+$/', '', $domain );
+		}, $this->fetched_domains() ) );
 		$this->assertSame( 'a loader', $this->loaders()['www.fr.localhost']['js'] ?? null );
+		$this->assertSame( array(), GTM_Server_Side_Domain_Loaders::missing() );
+	}
+
+	/**
+	 * A www.www. row's other spelling is the www. spelling of another row,
+	 * whose visitors the resolver gives that other row: the loader is
+	 * fetched for that row only.
+	 */
+	public function test_a_spelling_two_rows_could_claim_gets_the_loader_of_the_row_its_visitor_gets(): void {
+		$this->turn_same_origin_on();
+		$this->api_answers = array(
+			'GTM-FR'  => 'fr loader',
+			'GTM-WWW' => 'www www loader',
+		);
+
+		$this->save_rows(
+			array(
+				'fr.localhost'         => $this->row( 'GTM-FR' ),
+				'www.www.fr.localhost' => $this->row( 'GTM-WWW' ),
+			)
+		);
+
+		$this->assertSame( 'fr loader', $this->loaders()['www.fr.localhost']['js'] ?? null );
+		$this->assertSame( array(), GTM_Server_Side_Domain_Loaders::missing() );
+		$this->visit_for_loader( 'www.fr.localhost' );
+		$this->assertSame( 'fr loader', GTM_Server_Side_Domain_Resolver::setup()['custom_loader'] );
+	}
+
+	/**
+	 * Starts a visitor request on `$host`.
+	 *
+	 * @param string $host The request's Host header.
+	 */
+	private function visit_for_loader( string $host ): void {
+		$_SERVER['HTTP_HOST'] = $host;
+		GTM_Server_Side_Domain_Resolver::reset();
 	}
 
 	public function test_without_same_origin_a_row_gets_one_loader_for_both_spellings(): void {
