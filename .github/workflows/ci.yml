@@ -196,10 +196,9 @@ jobs:
           - source: translatepress
             enabled: true
             needs-secret: true
-          # The paid WPML Multilingual CMS. Off while the Same Origin
-          # connection test from wp-admin fails CORS on its language domains.
+          # The paid WPML Multilingual CMS.
           - source: wpml
-            enabled: false
+            enabled: true
             needs-secret: true
     steps:
       # A matrix entry can't be skipped as a whole, so every step below asks
