@@ -16,10 +16,7 @@ case "$source" in
 	polylang) plugins=( polylang ) ;;
 	# The free plugin and the paid one, which ships the Multiple Domains add-on.
 	translatepress) plugins=( translatepress-multilingual translatepress-developer ) ;;
-	wpml)
-		echo 'The WPML matrix site needs a licence key; DEV-15182 sets it up.' >&2
-		exit 1
-		;;
+	wpml) plugins=( sitepress-multilingual-cms ) ;;
 	*)
 		echo "Unknown multilingual plugin: $source" >&2
 		exit 1

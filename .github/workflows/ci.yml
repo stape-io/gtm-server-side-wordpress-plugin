@@ -196,7 +196,8 @@ jobs:
           - source: translatepress
             enabled: true
             needs-secret: true
-          # Off until WPML's zip is in the paid plugins repository (DEV-15182).
+          # The paid WPML Multilingual CMS. Off while the Same Origin
+          # connection test from wp-admin fails CORS on its language domains.
           - source: wpml
             enabled: false
             needs-secret: true
