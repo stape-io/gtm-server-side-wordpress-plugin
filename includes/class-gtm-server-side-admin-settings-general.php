@@ -14,6 +14,11 @@ defined( 'ABSPATH' ) || exit;
  */
 class GTM_Server_Side_Admin_Settings_General {
 	/**
+	 * Id of the block that holds the "Wait for marketing consent" option.
+	 */
+	const WAIT_FOR_CONSENT_BLOCK = 'gtm-server-side-wait-for-marketing-consent';
+
+	/**
 	 * Tab.
 	 *
 	 * @return void
@@ -315,6 +320,13 @@ class GTM_Server_Side_Admin_Settings_General {
 				'sanitize_callback' => 'GTM_Server_Side_Helpers::sanitize_bool',
 			)
 		);
+		register_setting(
+			GTM_SERVER_SIDE_ADMIN_GROUP,
+			GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT,
+			array(
+				'sanitize_callback' => 'GTM_Server_Side_Helpers::sanitize_bool',
+			)
+		);
 		add_settings_field(
 			GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER,
 			__( 'Cookie Keeper', 'gtm-server-side' ),
@@ -332,11 +344,52 @@ class GTM_Server_Side_Admin_Settings_General {
 					'https://stape.io/gtm-server-hosting',
 					'https://stape.io/blog/increase-first-party-cookie-lifetime-set-by-a-third-party-ip#how-cookie-keeper-works'
 				);
+				self::render_wait_for_marketing_consent();
 			},
 			GTM_SERVER_SIDE_ADMIN_SLUG,
 			GTM_SERVER_SIDE_ADMIN_GROUP_GENERAL,
 			array( 'class' => 'js-gtm-server-side-alternative-scenario js-gtm-server-side-per-domain-field' )
 		);
+	}
+
+	/**
+	 * Render the "Wait for marketing consent" option of Cookie Keeper. The admin
+	 * script moves it under the domains table while "Use multiple domains" is on.
+	 *
+	 * @return void
+	 */
+	private static function render_wait_for_marketing_consent() {
+		$field = GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT;
+		?>
+		<div id="<?php echo esc_attr( self::WAIT_FOR_CONSENT_BLOCK ); ?>">
+			<label>
+				<input
+					type="checkbox"
+					id="<?php echo esc_attr( $field ); ?>"
+					name="<?php echo esc_attr( $field ); ?>"
+					<?php checked( GTM_Server_Side_Helpers::get_option( $field ), GTM_SERVER_SIDE_FIELD_VALUE_YES ); ?>
+					value="yes">
+				<?php esc_html_e( 'Wait for marketing consent', 'gtm-server-side' ); ?>
+			</label>
+			<p class="description">
+				<?php
+				echo wp_kses(
+					sprintf(
+						/* translators: %s: URL of the Stape CMP documentation. */
+						__( 'Set the Cookie Keeper cookie (_sbp) only after Google Consent Mode grants ad_storage. If the visitor denies or withdraws this consent, _sbp is deleted. Needs a consent banner (CMP) that sends Google Consent Mode, for example <a href="%s" target="_blank">Stape CMP</a> with Google Consent Mode v2 turned on. On pages without Google Consent Mode, _sbp is set as before.', 'gtm-server-side' ),
+						'https://stape.io/helpdesk/documentation/consent-management-platform-overview'
+					),
+					array(
+						'a' => array(
+							'href'   => array(),
+							'target' => array(),
+						),
+					)
+				);
+				?>
+			</p>
+		</div>
+		<?php
 	}
 
 	/**
@@ -550,6 +603,7 @@ class GTM_Server_Side_Admin_Settings_General {
 				</table>
 				<p class="description"><?php esc_html_e( 'Not set up: this domain falls back to the default setup.', 'gtm-server-side' ); ?></p>
 				<p class="description"><?php esc_html_e( 'Cookie Keeper: extends first-party cookie lifetime for this domain. Requires Stape Cookie Keeper power-up, and the domain\'s own server URL and Stape container ID.', 'gtm-server-side' ); ?></p>
+				<div class="js-gtm-server-side-alternative-scenario js-gtm-md-default-slot" data-field="<?php echo esc_attr( self::WAIT_FOR_CONSENT_BLOCK ); ?>"></div>
 			</div>
 		</div>
 		<?php

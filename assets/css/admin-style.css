@@ -313,6 +313,17 @@
 	display: none;
 }
 
+/* "Wait for marketing consent" follows Cookie Keeper: the default setup's, or any domain row's while the rows are in use. */
+#gtm-server-side-wait-for-marketing-consent {
+	display: none;
+	margin-top: 12px;
+}
+
+#gtm-server-side-admin-settings:has( #gtm_server_side_cookie_keeper:checked ) #gtm-server-side-wait-for-marketing-consent,
+#gtm-server-side-admin-settings:has( #gtm_server_side_multi_domain_enable:checked ):has( .js-gtm-md-cookie-keeper:checked ) #gtm-server-side-wait-for-marketing-consent {
+	display: block;
+}
+
 /* ── Use multiple domains card ─────────────────────────────────────────── */
 .gtm-md-pill {
 	padding: 2px 10px;
