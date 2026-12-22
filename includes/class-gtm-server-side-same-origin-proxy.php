@@ -396,8 +396,10 @@ class GTM_Server_Side_Same_Origin_Proxy {
 	 * Whether a page on `$origin` may read the connection test's echo: a
 	 * listed domain, where WPML can open wp-admin, or wp-admin's own host.
 	 *
-	 * The stored WordPress Address counts too, since Polylang points
-	 * admin_url() at the requested domain, here the one being tested.
+	 * The WordPress Address counts too, since Polylang points admin_url() at
+	 * the requested domain, here the one being tested. WPML rewrites the
+	 * WordPress Address itself to that domain, so its value as stored, read
+	 * past the option's filters, counts as well.
 	 *
 	 * @param  string $origin The request's Origin header.
 	 * @return bool
@@ -407,10 +409,16 @@ class GTM_Server_Side_Same_Origin_Proxy {
 			return false;
 		}
 
+		$stored      = wp_load_alloptions();
 		$host        = GTM_Server_Side_Domain_Rows::normalise_host( $origin );
 		$admin_hosts = array_map(
 			array( GTM_Server_Side_Domain_Rows::class, 'normalise_host' ),
-			array( admin_url(), (string) get_option( 'siteurl' ) )
+			array(
+				admin_url(),
+				(string) get_option( 'siteurl' ),
+				(string) ( $stored['siteurl'] ?? '' ),
+				defined( 'WP_SITEURL' ) ? (string) WP_SITEURL : '',
+			)
 		);
 
 		return in_array( $host, $admin_hosts, true ) || GTM_Server_Side_Domain_Rows::is_listed( $host );
