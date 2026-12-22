@@ -8,7 +8,7 @@ import { expect, test } from '../../fixtures';
  * to the stub upstream (tests/e2e/mu-plugins/stub-same-origin-upstream.php),
  * which answers 200.
  */
-test( 'Turning the same-origin proxy on for the first time serves the proxy path right after the save @T00000000', EXCLUSIVE, async ( {
+test( 'The first General-tab save that turns the proxy on makes the proxy path reach the container at once @Tdb77c0fc', EXCLUSIVE, async ( {
 	loginAsAdmin,
 	deleteStoredOption,
 	permalinksPage,
@@ -29,6 +29,8 @@ test( 'Turning the same-origin proxy on for the first time serves the proxy path
 	await adminSettingsPage.sameOriginApiKeyInput.fill( 'e2e:proxy:key:test' );
 	await adminSettingsPage.save();
 
+	const collect = await sameOriginProxy.get( '/metrics/g/collect?v=2' );
+	expect( await collect.text() ).toBe( 'https://proxy.e2e.stape.test/g/collect?v=2' );
 	const loader = await sameOriginProxy.get( '/metrics/abcdef.load?id=GTM-XXX' );
 	expect( await loader.text() ).toBe( 'https://proxy.e2e.stape.test/abcdef.js?id=GTM-XXX' );
 } );

@@ -100,7 +100,7 @@ test( 'The proxy on the www. spelling of a listed domain forwards that spelling 
 	expect( response.headers()[ 'x-e2e-stape-host' ] ).toBe( MATRIX_HOSTS.wwwFr );
 } );
 
-test( 'A visitor on the www. spelling of a listed domain loads GTM through the proxy on that www. host, which forwards it as x-stape-host @T00000000', MULTI_DOMAIN, async ( {
+test( 'A visitor on the www. spelling of a listed domain loads GTM through the proxy on that www. host, which forwards it as x-stape-host @Tdc03468c', MULTI_DOMAIN, async ( {
 	baseURL,
 	writeStoredOptions,
 	testPlugins,
