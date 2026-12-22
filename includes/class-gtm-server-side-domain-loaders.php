@@ -27,7 +27,9 @@ class GTM_Server_Side_Domain_Loaders {
 	/**
 	 * The options of the General tab that set up Same Origin. While it is
 	 * on, every row's loader is fetched through its Container API key, for
-	 * its Proxy path.
+	 * its Proxy path, once for each spelling of its host (fr.example and
+	 * www.fr.example): Stape builds the loader for the domain it is asked
+	 * for, and a visitor loads it through the proxy on that domain.
 	 */
 	const SAME_ORIGIN_OPTIONS = array(
 		GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE,
@@ -114,7 +116,7 @@ class GTM_Server_Side_Domain_Loaders {
 		self::forget_cached_options();
 		$rows    = self::rows();
 		$loaders = self::stored();
-		$needed  = array_intersect_key( $loaders, array_filter( $rows, array( self::class, 'needs_loader' ) ) );
+		$needed  = array_intersect_key( $loaders, self::spellings( $rows ) );
 		if ( $needed !== $loaders ) {
 			update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, $needed, true );
 		}
@@ -127,12 +129,9 @@ class GTM_Server_Side_Domain_Loaders {
 		$old_rows  = array_key_exists( GTM_SERVER_SIDE_FIELD_DOMAINS, $before ) ? $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] : $rows;
 		$old_rows  = is_array( $old_rows ) ? $old_rows : array();
 		$hosts     = array();
-		foreach ( $rows as $host => $row ) {
-			if ( ! self::needs_loader( $row ) ) {
-				continue;
-			}
-			if ( $fetch_all || self::loader_inputs( $old_rows[ $host ] ?? array() ) !== self::loader_inputs( $row ) ) {
-				$hosts[] = $host;
+		foreach ( self::spellings( $rows ) as $spelling => $host ) {
+			if ( $fetch_all || self::loader_inputs( $old_rows[ $host ] ?? array() ) !== self::loader_inputs( $rows[ $host ] ) ) {
+				$hosts[] = $spelling;
 			}
 		}
 
@@ -146,7 +145,7 @@ class GTM_Server_Side_Domain_Loaders {
 	 * Fetches the loaders of `$hosts`, as store_fetched() does, and purges
 	 * the page caches when a loader the pages print changed.
 	 *
-	 * @param string[] $hosts Hosts of rows that need a loader.
+	 * @param string[] $hosts Spellings of the hosts of rows that need a loader, as spellings() keys them.
 	 * @return void
 	 */
 	public static function fetch( array $hosts ) {
@@ -162,35 +161,37 @@ class GTM_Server_Side_Domain_Loaders {
 	 * its new one. A failure also keeps a loader another process stored
 	 * while this batch ran.
 	 *
-	 * @param string[] $hosts Hosts of rows that need a loader.
+	 * @param string[] $hosts Spellings of the hosts of rows that need a loader, as spellings() keys them.
 	 * @return bool Whether the loader a page prints changed for any of `$hosts`.
 	 */
 	private static function store_fetched( array $hosts ) {
-		$handler  = GTM_Server_Side_Customer_Loader_Handler::instance();
-		$rows     = self::rows();
-		$contexts = array();
+		$handler   = GTM_Server_Side_Customer_Loader_Handler::instance();
+		$rows      = self::rows();
+		$spellings = self::spellings( $rows );
+		$hosts     = array_values( array_intersect( $hosts, array_keys( $spellings ) ) );
+		$contexts  = array();
+		$printed   = array();
 		foreach ( $hosts as $host ) {
-			$contexts[ $host ] = $handler->get_row_request_context( $rows[ $host ], $host );
+			$contexts[ $host ] = $handler->get_row_request_context( $rows[ $spellings[ $host ] ], $host );
+			$printed[ $host ]  = self::stored_loader( $host, $rows[ $spellings[ $host ] ] );
 		}
 
 		$before  = self::stored();
-		$printed = array();
-		foreach ( $hosts as $host ) {
-			$printed[ $host ] = self::loader_for( $host, $rows[ $host ] );
-		}
 		$results = $handler->send_batch( $contexts );
 		// The batch can take a while: another save or the cron may have stored rows and loaders since.
 		self::forget_cached_options();
-		$rows    = self::rows();
-		$loaders = self::stored();
+		$rows      = self::rows();
+		$spellings = self::spellings( $rows );
+		$loaders   = self::stored();
 		foreach ( $results as $host => $result ) {
-			if ( ! isset( $rows[ $host ] ) || ! self::needs_loader( $rows[ $host ] ) ) {
+			if ( ! isset( $spellings[ $host ] ) ) {
 				continue;
 			}
-			if ( maybe_serialize( $handler->get_row_request_context( $rows[ $host ], $host ) ) !== maybe_serialize( $contexts[ $host ] ) ) {
+			$row = $rows[ $spellings[ $host ] ];
+			if ( maybe_serialize( $handler->get_row_request_context( $row, $host ) ) !== maybe_serialize( $contexts[ $host ] ) ) {
 				continue;
 			}
-			$entry  = $handler->loader_entry( $result ) + array( 'inputs' => self::loader_inputs( $rows[ $host ] ) );
+			$entry  = $handler->loader_entry( $result ) + array( 'inputs' => self::loader_inputs( $row ) );
 			$stored = $loaders[ $host ] ?? array();
 			if ( '' === $entry['js'] && '' !== (string) ( $stored['js'] ?? '' ) && ( $before[ $host ] ?? array() ) !== $stored ) {
 				continue;
@@ -200,7 +201,7 @@ class GTM_Server_Side_Domain_Loaders {
 		update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, $loaders, true );
 
 		foreach ( $printed as $host => $loader ) {
-			if ( isset( $rows[ $host ] ) && self::loader_for( $host, $rows[ $host ] ) !== $loader ) {
+			if ( isset( $spellings[ $host ] ) && self::stored_loader( $host, $rows[ $spellings[ $host ] ] ) !== $loader ) {
 				return true;
 			}
 		}
@@ -225,8 +226,8 @@ class GTM_Server_Side_Domain_Loaders {
 	}
 
 	/**
-	 * The hosts of the rows that need a loader and have none, while multiple
-	 * domains are on.
+	 * The spellings, as spellings() keys them, that need a loader and have
+	 * none, while multiple domains are on.
 	 *
 	 * @return string[]
 	 */
@@ -234,40 +235,104 @@ class GTM_Server_Side_Domain_Loaders {
 		if ( ! self::is_on() ) {
 			return array();
 		}
+		$rows    = self::rows();
 		$missing = array();
-		foreach ( self::rows() as $host => $row ) {
-			if ( self::needs_loader( $row ) && '' === self::loader_for( $host, $row ) ) {
-				$missing[] = (string) $host;
+		foreach ( self::spellings( $rows ) as $spelling => $host ) {
+			if ( '' === self::stored_loader( $spelling, $rows[ $host ] ) ) {
+				$missing[] = (string) $spelling;
 			}
 		}
 		return $missing;
 	}
 
 	/**
-	 * The loader `$row` prints on `$host`: empty while the row needs none,
-	 * or while its stored loader was fetched for other inputs, which a write
+	 * The hosts a loader is fetched for, each with the host of the row it
+	 * is for: every row that needs a loader, and while Same Origin is on,
+	 * the other spelling of its host too, unless that spelling has a row of
+	 * its own.
+	 *
+	 * @param array<string, array<string, string>> $rows The stored rows, by host.
+	 * @return array<string, string> Row host by spelling.
+	 */
+	private static function spellings( array $rows ) {
+		$spellings = array();
+		foreach ( $rows as $host => $row ) {
+			if ( self::needs_loader( $row ) ) {
+				$spellings[ (string) $host ] = (string) $host;
+			}
+		}
+		if ( GTM_Server_Side_Helpers::has_same_origin_settings() ) {
+			foreach ( $spellings as $host ) {
+				$other = GTM_Server_Side_Domain_Rows::other_spelling( $host );
+				if ( ! isset( $rows[ $other ] ) ) {
+					$spellings[ $other ] = $host;
+				}
+			}
+		}
+		return $spellings;
+	}
+
+	/**
+	 * The loader `$row` prints on `$host`, or, while Same Origin is on, on
+	 * the visitor's other spelling of it: empty while the row needs none, or
+	 * while the stored loader was fetched for other inputs, which a write
 	 * lost to a concurrent one can leave behind.
 	 *
-	 * @param string                $host A host, as GTM_Server_Side_Domain_Rows::listed() keys it.
-	 * @param array<string, string> $row  Its stored row.
+	 * @param string                $host     A host, as GTM_Server_Side_Domain_Rows::listed() keys it.
+	 * @param array<string, string> $row      Its stored row.
+	 * @param string                $visitor  The visitor's spelling of `$host`, when it differs.
 	 * @return string
 	 */
-	public static function loader_for( $host, $row ) {
-		$entry = self::stored()[ $host ] ?? array();
-		if ( ! self::needs_loader( $row ) || ! is_array( $entry['inputs'] ?? null ) || self::stored_inputs( $entry['inputs'] ) !== self::loader_inputs( $row ) ) {
+	public static function loader_for( $host, $row, $visitor = '' ) {
+		if ( ! self::needs_loader( $row ) ) {
+			return '';
+		}
+		$spelling = GTM_Server_Side_Helpers::has_same_origin_settings() && GTM_Server_Side_Domain_Rows::other_spelling( $host ) === $visitor ? $visitor : $host;
+		return self::stored_loader( $spelling, $row );
+	}
+
+	/**
+	 * The loader stored for `$spelling`, if it was fetched for `$row`'s
+	 * current inputs.
+	 *
+	 * @param string                $spelling A host, as spellings() keys it.
+	 * @param array<string, string> $row      The row it is for.
+	 * @return string
+	 */
+	private static function stored_loader( $spelling, $row ) {
+		$entry = self::stored()[ $spelling ] ?? array();
+		if ( ! is_array( $entry['inputs'] ?? null ) || self::stored_inputs( $entry['inputs'] ) !== self::loader_inputs( $row ) ) {
 			return '';
 		}
 		return (string) ( $entry['js'] ?? '' );
 	}
 
 	/**
-	 * Why the loader of `$host` could not be fetched, while its row has none.
+	 * Why the loader of `$host` could not be fetched, while its row has none;
+	 * otherwise why the loader of its other spelling could not be, named by
+	 * that spelling, unless the spelling has a row of its own.
 	 *
 	 * @param string $host A host, as GTM_Server_Side_Domain_Rows::listed() keys it.
-	 * @return string Empty when the row has its loader or never failed.
+	 * @return string Empty when the row has its loaders or never failed.
 	 */
 	public static function error_for( $host ) {
-		$entry = self::stored()[ $host ] ?? array();
+		$error = self::stored_error( $host );
+		$other = GTM_Server_Side_Domain_Rows::other_spelling( $host );
+		if ( '' === $error && ! isset( self::rows()[ $other ] ) && '' !== self::stored_error( $other ) ) {
+			$error = $other . ': ' . self::stored_error( $other );
+		}
+		return $error;
+	}
+
+	/**
+	 * Why the loader stored for `$spelling` could not be fetched, while it
+	 * has none.
+	 *
+	 * @param string $spelling A host, as spellings() keys it.
+	 * @return string
+	 */
+	private static function stored_error( $spelling ) {
+		$entry = self::stored()[ $spelling ] ?? array();
 		return '' === (string) ( $entry['js'] ?? '' ) ? (string) ( $entry['error'] ?? '' ) : '';
 	}
 

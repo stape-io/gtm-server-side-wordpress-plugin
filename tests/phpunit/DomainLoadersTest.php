@@ -63,7 +63,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 			'url'  => $url,
 			'body' => $body,
 		);
-		$answer            = $this->api_answers[ $body['webGtmId'] ] ?? 500;
+		$answer            = $this->api_answers[ $body['webGtmId'] . '@' . ( $body['domain'] ?? '' ) ] ?? $this->api_answers[ $body['webGtmId'] ] ?? 500;
 		return array(
 			'headers'  => array(),
 			'body'     => is_int( $answer ) ? '{}' : wp_json_encode( array( 'body' => array( 'jsCode' => $answer ) ) ),
@@ -449,7 +449,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 			)
 		);
 
-		$this->assertCount( 1, $this->api_calls );
+		$this->assertSame( array( 'fr.localhost', 'www.fr.localhost' ), $this->fetched_domains(), 'One loader for each spelling of the filled row.' );
 		$this->assertSame( 'https://api.app.stape.io/api/v2/container/sgtmid/custom-loader', $this->api_calls[0]['url'] );
 		$this->assertSame(
 			array(
@@ -477,7 +477,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 					),
 				),
 			),
-			$this->loaders()
+			array_intersect_key( $this->loaders(), array( 'fr.localhost' => true ) )
 		);
 	}
 
@@ -485,6 +485,119 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	 * Every listed domain is served on the site's port, as the Default
 	 * setup's domain is.
 	 */
+	/**
+	 * The domains the Stape API was asked for, oldest first.
+	 *
+	 * @return string[]
+	 */
+	private function fetched_domains(): array {
+		return array_column( array_column( $this->api_calls, 'body' ), 'domain' );
+	}
+
+	/**
+	 * A row covers both spellings of its host, and Stape builds a loader
+	 * for the domain it is asked for, so each spelling gets its own.
+	 *
+	 * @dataProvider row_spellings
+	 *
+	 * @param string $host  The row's host.
+	 * @param string $other Its other spelling.
+	 */
+	public function test_in_same_origin_mode_each_spelling_of_a_row_gets_its_own_loader( string $host, string $other ): void {
+		$this->set_home( 'http://localhost' );
+		$this->turn_same_origin_on();
+		$this->api_answers = array(
+			'GTM-FR@' . $host  => '<script src="//' . $host . '/gtm/a.js?id=GTM-FR"></script>',
+			'GTM-FR@' . $other => '<script src="//' . $other . '/gtm/b.js?id=GTM-FR"></script>',
+		);
+
+		$this->save_rows( array( $host => $this->row( 'GTM-FR' ) ) );
+
+		$this->assertEqualsCanonicalizing( array( $host, $other ), $this->fetched_domains() );
+		$loaders = $this->loaders();
+		$this->assertSame( '<script src="//' . $host . '/gtm/a.load?id=GTM-FR"></script>', $loaders[ $host ]['js'] ?? null );
+		$this->assertSame( '<script src="//' . $other . '/gtm/b.load?id=GTM-FR"></script>', $loaders[ $other ]['js'] ?? null );
+	}
+
+	/**
+	 * @return array<string, array{string, string}>
+	 */
+	public function row_spellings(): array {
+		return array(
+			'a row without www.' => array( 'fr.localhost', 'www.fr.localhost' ),
+			'a row with www.'    => array( 'www.fr.localhost', 'fr.localhost' ),
+		);
+	}
+
+	public function test_a_spelling_listed_as_a_row_of_its_own_gets_only_that_rows_loader(): void {
+		$this->turn_same_origin_on();
+
+		$this->save_rows(
+			array(
+				'fr.localhost'     => $this->row( 'GTM-FR' ),
+				'www.fr.localhost' => $this->row( 'GTM-WWW' ),
+			)
+		);
+
+		$this->assertEqualsCanonicalizing(
+			array( 'GTM-FR@fr.localhost', 'GTM-WWW@www.fr.localhost' ),
+			array_map(
+				static function ( $call ) {
+					return $call['body']['webGtmId'] . '@' . preg_replace( '/:\d+$/', '', $call['body']['domain'] );
+				},
+				$this->api_calls
+			)
+		);
+	}
+
+	public function test_without_same_origin_a_row_gets_one_loader_for_both_spellings(): void {
+		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
+
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+
+		$this->assertCount( 1, $this->api_calls );
+		$this->assertSame( array( 'fr.localhost' ), array_keys( $this->loaders() ) );
+	}
+
+	public function test_turning_same_origin_off_drops_the_loader_of_the_other_spelling(): void {
+		$this->turn_same_origin_on();
+		$this->api_answers = array( 'GTM-FR' => 'fr loader' );
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		$this->assertArrayHasKey( 'www.fr.localhost', $this->loaders() );
+
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, '' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array( 'fr.localhost' ), array_keys( $this->loaders() ) );
+	}
+
+	/**
+	 * The other spelling's loader fails on its own: the cron retries just
+	 * that spelling, and the row shows why.
+	 */
+	public function test_a_failed_loader_of_the_other_spelling_is_retried_and_shown_on_its_row(): void {
+		$this->set_home( 'http://localhost' );
+		$this->turn_same_origin_on();
+		$this->api_answers = array(
+			'GTM-FR@fr.localhost'     => 'fr loader',
+			'GTM-FR@www.fr.localhost' => 500,
+		);
+		$this->save_rows( array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+
+		$this->assertSame( array( 'www.fr.localhost' ), GTM_Server_Side_Domain_Loaders::missing() );
+		$this->assertStringStartsWith( 'www.fr.localhost: Stape API error. HTTP 500.', GTM_Server_Side_Domain_Loaders::error_for( 'fr.localhost' ) );
+
+		$this->api_calls   = array();
+		$this->api_answers = array( 'GTM-FR' => 'www fr loader' );
+		GTM_Server_Side_Domain_Loaders::fetch( GTM_Server_Side_Domain_Loaders::missing() );
+
+		$this->assertSame( array( 'www.fr.localhost' ), $this->fetched_domains() );
+		$this->assertSame( 'fr loader', $this->loaders()['fr.localhost']['js'] );
+		$this->assertSame( 'www fr loader', $this->loaders()['www.fr.localhost']['js'] );
+		$this->assertSame( array(), GTM_Server_Side_Domain_Loaders::missing() );
+		$this->assertSame( '', GTM_Server_Side_Domain_Loaders::error_for( 'fr.localhost' ) );
+	}
+
 	public function test_in_same_origin_mode_a_rows_loader_is_asked_for_on_the_sites_port(): void {
 		$this->set_home( 'http://localhost:8889' );
 		$this->turn_same_origin_on();
@@ -512,7 +625,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 
 		$this->set_home( $home );
 
-		$this->assertSame( array( 'fr.localhost' ), GTM_Server_Side_Domain_Loaders::missing() );
+		$this->assertSame( array( 'fr.localhost', 'www.fr.localhost' ), GTM_Server_Side_Domain_Loaders::missing() );
 	}
 
 	/**
@@ -576,7 +689,10 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		update_option( $option, $value );
 		do_action( 'shutdown' );
 
-		$this->assertSame( array( 'GTM-FR', 'GTM-DE' ), $this->fetched_ids() );
+		$expected = GTM_Server_Side_Helpers::has_same_origin_settings()
+			? array( 'GTM-FR', 'GTM-DE', 'GTM-FR', 'GTM-DE' ) // Each row, then the www. spelling of each.
+			: array( 'GTM-FR', 'GTM-DE' );
+		$this->assertSame( $expected, $this->fetched_ids() );
 	}
 
 	public function test_turning_same_origin_on_refetches_every_filled_row(): void {
@@ -592,8 +708,8 @@ class DomainLoadersTest extends WP_UnitTestCase {
 
 		$this->turn_same_origin_on();
 
-		$this->assertSame( array( 'GTM-FR', 'GTM-IT' ), $this->fetched_ids() );
-		$this->assertSame( array( 'sgtmid', 'sgtmid' ), array_map( static function ( $call ) {
+		$this->assertSame( array( 'GTM-FR', 'GTM-IT', 'GTM-FR', 'GTM-IT' ), $this->fetched_ids(), 'Each row, then the www. spelling of each.' );
+		$this->assertSame( array( 'sgtmid', 'sgtmid', 'sgtmid', 'sgtmid' ), array_map( static function ( $call ) {
 			return explode( '/', (string) wp_parse_url( $call['url'], PHP_URL_PATH ) )[4];
 		}, $this->api_calls ) );
 	}
@@ -714,7 +830,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 		$this->turn_same_origin_on();
 		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'it.localhost' => array( 'web_identifier' => '' ) + $this->row( 'GTM-IT' ) ) );
 
-		$this->assertSame( array( 'it.localhost' ), GTM_Server_Side_Domain_Loaders::missing() );
+		$this->assertSame( array( 'it.localhost', 'www.it.localhost' ), GTM_Server_Side_Domain_Loaders::missing() );
 	}
 
 	/**

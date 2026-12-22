@@ -262,8 +262,7 @@ class GTM_Server_Side_Domain_Resolver {
 	 * @return string|null Null when no row matches.
 	 */
 	public static function matching_host( $host, $rows ) {
-		$other = 0 === strpos( $host, 'www.' ) ? substr( $host, 4 ) : 'www.' . $host;
-		foreach ( array( $host, $other ) as $candidate ) {
+		foreach ( array( $host, GTM_Server_Side_Domain_Rows::other_spelling( $host ) ) as $candidate ) {
 			if ( isset( $rows[ $candidate ] ) ) {
 				return $candidate;
 			}
@@ -304,7 +303,8 @@ class GTM_Server_Side_Domain_Resolver {
 	}
 
 	/**
-	 * The setup of a filled row: only its own fields, and its own loader.
+	 * The setup of a filled row: only its own fields, and its own loader,
+	 * the one of the visitor's spelling of its host.
 	 *
 	 * @param string                $host The row's host.
 	 * @param array<string, string> $row  The row.
@@ -316,7 +316,7 @@ class GTM_Server_Side_Domain_Resolver {
 			'web_container_url' => (string) ( $row['web_container_url'] ?? '' ),
 			'web_identifier'    => (string) ( $row['web_identifier'] ?? '' ),
 			'cookie_keeper'     => (string) ( $row['cookie_keeper'] ?? '' ),
-			'custom_loader'     => GTM_Server_Side_Domain_Loaders::loader_for( $host, $row ),
+			'custom_loader'     => GTM_Server_Side_Domain_Loaders::loader_for( $host, $row, self::$current_domain ),
 		);
 	}
 }

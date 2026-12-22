@@ -157,6 +157,14 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 	 * site's scheme and port.
 	 */
 	public function test_a_page_loads_gtm_from_the_proxy_path_on_the_current_domain(): void {
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
+			array(
+				'fr.localhost'     => self::FR_LOADER,
+				'www.fr.localhost' => self::FR_LOADER,
+			)
+		);
+
 		$this->visit( 'fr.localhost:8889' );
 		$this->assertSame( 'http://fr.localhost:8889/gtm', GTM_Server_Side_Helpers::get_gtm_container_url() );
 
@@ -210,6 +218,39 @@ class SameOriginDomainsTest extends WP_UnitTestCase {
 	 * With multiple domains off, every host gets today's Same Origin URL and
 	 * DEFAULT's loader.
 	 */
+	/**
+	 * A visitor on the www. spelling of a listed domain gets the loader
+	 * fetched for that spelling, which loads through its own www. address.
+	 */
+	public function test_a_www_visitor_gets_the_loader_of_its_own_spelling(): void {
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
+			array(
+				'fr.localhost'     => self::FR_LOADER,
+				'www.fr.localhost' => array( 'js' => '<script>www fr loader</script>' ) + self::FR_LOADER,
+			)
+		);
+
+		$this->visit( 'www.fr.localhost:8889' );
+		$this->assertSame( '<script>www fr loader</script>', GTM_Server_Side_Domain_Resolver::setup()['custom_loader'] );
+
+		$this->visit( 'fr.localhost:8889' );
+		$this->assertSame( '<script>fr loader</script>', GTM_Server_Side_Domain_Resolver::setup()['custom_loader'] );
+	}
+
+	/**
+	 * Until the www. spelling has a loader of its own, its visitor gets the
+	 * row's Web GTM ID from Google, never a loader built for the other
+	 * spelling's origin.
+	 */
+	public function test_a_www_visitor_without_a_loader_of_its_own_spelling_loads_from_google(): void {
+		$this->visit( 'www.fr.localhost:8889' );
+
+		$this->assertSame( '', GTM_Server_Side_Domain_Resolver::setup()['custom_loader'] );
+		$this->assertStringContainsString( 'googletagmanager.com', $this->head() );
+		$this->assertStringContainsString( 'GTM-FR', $this->head() );
+	}
+
 	public function test_the_toggle_off_keeps_todays_same_origin(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
 
