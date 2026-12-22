@@ -1,7 +1,7 @@
 <?php
 /**
- * Page caches after a multi-domain save: which cache plugins are purged, and
- * when.
+ * Page caches after a save of the General tab: which cache plugins are
+ * purged, and when.
  *
  * @package GTM_Server_Side
  */
@@ -242,6 +242,62 @@ class PageCachesTest extends WP_UnitTestCase {
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, 'yes' );
 		do_action( 'shutdown' );
 		$this->assertCount( 4, $this->purged(), 'on' );
+	}
+
+	/**
+	 * @dataProvider multiple_domains_on_and_off
+	 *
+	 * @param string $toggle The multiple domains option.
+	 */
+	public function test_ticking_or_unticking_wait_for_marketing_consent_purges_every_page_cache_once_on_every_host( $toggle ): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $toggle );
+		GTM_Server_Side_Domain_Loaders::watch_saves();
+
+		foreach ( array( 'yes', '' ) as $value ) {
+			$GLOBALS['gtm_server_side_test_purges'] = array();
+			update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, $value );
+			do_action( 'shutdown' );
+
+			$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+			$this->assertEqualsCanonicalizing(
+				array( home_url( '/' ), GTM_Server_Side_Domain_Rows::url_on( 'de.localhost', home_url( '/' ) ) ),
+				$this->purge_of( 'wp-rocket' )['args']
+			);
+		}
+	}
+
+	/**
+	 * @return array<string, array{string}>
+	 */
+	public function multiple_domains_on_and_off() {
+		return array(
+			'multiple domains on'  => array( 'yes' ),
+			'multiple domains off' => array( '' ),
+		);
+	}
+
+	public function test_a_save_that_also_changes_a_row_purges_every_page_cache_once(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		do_action( 'shutdown' );
+
+		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+	}
+
+	/**
+	 * @dataProvider multiple_domains_on_and_off
+	 *
+	 * @param string $toggle The multiple domains option.
+	 */
+	public function test_the_first_save_after_an_update_purges_nothing_when_it_stores_wait_for_marketing_consent_unticked( $toggle ): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $toggle );
+		GTM_Server_Side_Domain_Loaders::watch_saves();
+
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, '' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( '', get_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT ) );
+		$this->assertSame( array(), $this->purged() );
 	}
 
 	public function test_a_save_that_changes_only_default_fields_purges_nothing(): void {
