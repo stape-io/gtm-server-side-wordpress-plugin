@@ -300,6 +300,115 @@ class PageCachesTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->purged() );
 	}
 
+	/**
+	 * With "Wait for marketing consent" ticked, a save that decides whether a
+	 * page prints the consent reader purges, multiple domains on or off.
+	 *
+	 * @dataProvider saves_that_decide_on_the_consent_reader
+	 *
+	 * @param string                $toggle The multiple domains option.
+	 * @param array<string, string> $save   The options the save changes, by name.
+	 */
+	public function test_with_wait_for_marketing_consent_ticked_a_save_that_adds_or_removes_the_reader_purges_every_page_cache_once( $toggle, $save ): void {
+		$this->start_from( $toggle, 'yes' );
+
+		foreach ( $save as $option => $value ) {
+			update_option( $option, $value );
+		}
+		do_action( 'shutdown' );
+
+		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+	}
+
+	/**
+	 * Unticked, no page prints the reader, so the same saves purge nothing,
+	 * as before the option.
+	 *
+	 * @dataProvider saves_that_decide_on_the_consent_reader
+	 *
+	 * @param string                $toggle The multiple domains option.
+	 * @param array<string, string> $save   The options the save changes, by name.
+	 */
+	public function test_with_wait_for_marketing_consent_unticked_cookie_keeper_and_placement_purge_nothing( $toggle, $save ): void {
+		$this->start_from( $toggle, '' );
+
+		foreach ( $save as $option => $value ) {
+			update_option( $option, $value );
+		}
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->purged() );
+	}
+
+	/**
+	 * Saves that change whether a page prints the consent reader, with
+	 * multiple domains on and off.
+	 *
+	 * @return array<string, array{string, array<string, string>}>
+	 */
+	public function saves_that_decide_on_the_consent_reader() {
+		$saves = array(
+			'Cookie Keeper'                   => array( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER => '' ),
+			'placement Disable'               => array( GTM_SERVER_SIDE_FIELD_PLACEMENT => 'disable' ),
+			'placement Load GTM with consent' => array( GTM_SERVER_SIDE_FIELD_PLACEMENT => 'gtm_consent' ),
+			'Cookie Keeper and placement'     => array(
+				GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER => '',
+				GTM_SERVER_SIDE_FIELD_PLACEMENT     => 'disable',
+			),
+		);
+		$cases = array();
+		foreach ( $saves as $name => $save ) {
+			$cases[ $name . ', multiple domains on' ]  = array( 'yes', $save );
+			$cases[ $name . ', multiple domains off' ] = array( '', $save );
+		}
+		return $cases;
+	}
+
+	/**
+	 * Cookie Keeper on with placement Code, saved before the test's save.
+	 *
+	 * @param string $toggle The multiple domains option.
+	 * @param string $waits  The "Wait for marketing consent" option.
+	 * @return void
+	 */
+	private function start_from( $toggle, $waits ) {
+		update_option( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_PLACEMENT, 'code' );
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $toggle );
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, $waits );
+		GTM_Server_Side_Domain_Loaders::watch_saves();
+	}
+
+	public function test_same_origin_which_removes_the_reader_purges_with_multiple_domains_off(): void {
+		$this->start_from( '', 'yes' );
+
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/gtm' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'eu:sgtmid:secret' );
+		do_action( 'shutdown' );
+
+		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+	}
+
+	public function test_unticking_wait_for_marketing_consent_along_with_cookie_keeper_purges_every_page_cache_once(): void {
+		$this->start_from( '', 'yes' );
+
+		update_option( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER, '' );
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, '' );
+		do_action( 'shutdown' );
+
+		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+	}
+
+	public function test_a_save_that_leaves_the_reader_alone_purges_nothing_with_wait_for_marketing_consent_ticked(): void {
+		$this->start_from( '', 'yes' );
+
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-OTHER' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->purged() );
+	}
+
 	public function test_a_save_that_changes_only_default_fields_purges_nothing(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-OTHER' );
 		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_URL, 'https://sgtm.other.example' );
