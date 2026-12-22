@@ -590,6 +590,15 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
+	 * Whether `_sbp` waits for marketing consent on the current domain.
+	 *
+	 * @return bool
+	 */
+	public static function is_enable_wait_for_marketing_consent() {
+		return self::is_enable_cookie_keeper() && GTM_SERVER_SIDE_FIELD_VALUE_YES === self::get_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT );
+	}
+
+	/**
 	 * Enable or disable GTM exclude roles.
 	 *
 	 * @return bool

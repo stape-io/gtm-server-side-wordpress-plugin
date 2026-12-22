@@ -27,6 +27,14 @@ The disguised GTM loader script that Stape builds for one Stape container ID, us
 in place of Google's standard `gtm.js` to improve tracking accuracy.
 _Avoid_: customer loader
 
+### Consent
+
+**Marketing consent**:
+The visitor's consent to marketing cookies: Google Consent Mode's `ad_storage`
+is granted. "Wait for marketing consent" makes `_sbp` wait for it; it is one
+setting for the whole site, not part of a domain's setup.
+_Avoid_: ad consent, cookie consent
+
 ### Same Origin
 
 **Same Origin**:
