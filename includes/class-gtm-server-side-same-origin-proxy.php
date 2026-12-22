@@ -141,9 +141,11 @@ class GTM_Server_Side_Same_Origin_Proxy {
 		add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
 		add_action( 'template_redirect', array( $this, 'handle_request' ), 0 );
 
-		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, array( $this, 'on_option_change' ), 10, 2 );
-		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, array( $this, 'on_option_change' ), 10, 2 );
-		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, array( $this, 'on_option_change' ), 10, 2 );
+		foreach ( array( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY ) as $option ) {
+			add_action( 'update_option_' . $option, array( $this, 'on_option_change' ), 10, 2 );
+			// The first save of an option goes through add_option(), which fires no update_option_ action.
+			add_action( 'add_option_' . $option, array( $this, 'on_option_add' ) );
+		}
 	}
 
 	/**
@@ -191,6 +193,16 @@ class GTM_Server_Side_Same_Origin_Proxy {
 		if ( $old_value === $new_value ) {
 			return;
 		}
+		$this->schedule_flush();
+	}
+
+	/**
+	 * Flush rewrite rules when a relevant setting is stored for the first
+	 * time, as on_option_change() does for a later change.
+	 *
+	 * @return void
+	 */
+	public function on_option_add() {
 		$this->schedule_flush();
 	}
 
