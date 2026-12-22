@@ -95,7 +95,7 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 	 * @param string $cookies The Cookie header.
 	 * @param string $host    The Host header.
 	 * @param array  $body    Form fields.
-	 * @return array{status: int, body: string, allow: string, cookies: string[]} `cookies` are the Set-Cookie headers.
+	 * @return array{status: int, body: string, allow: string, cookies: string[], sets_user: bool} `cookies` are the Set-Cookie headers; `sets_user` is whether WordPress set the current user.
 	 */
 	private function request( $method, $path, $options, $cookies = '', $host = 'localhost', $body = array() ) {
 		$response = wp_remote_request(
@@ -115,10 +115,11 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 		$this->assertNotWPError( $response );
 
 		return array(
-			'status'  => wp_remote_retrieve_response_code( $response ),
-			'body'    => wp_remote_retrieve_body( $response ),
-			'allow'   => wp_remote_retrieve_header( $response, 'allow' ),
-			'cookies' => array_filter( (array) wp_remote_retrieve_header( $response, 'set-cookie' ) ),
+			'status'    => wp_remote_retrieve_response_code( $response ),
+			'body'      => wp_remote_retrieve_body( $response ),
+			'allow'     => wp_remote_retrieve_header( $response, 'allow' ),
+			'cookies'   => array_filter( (array) wp_remote_retrieve_header( $response, 'set-cookie' ) ),
+			'sets_user' => '' !== wp_remote_retrieve_header( $response, 'x-test-current-user-set' ),
 		);
 	}
 
@@ -178,7 +179,7 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Unticked, the page view itself still sets the cookie.
+	 * A POST sets the same cookie as a page view with the option unticked.
 	 */
 	public function test_a_post_sets_the_cookie_a_page_view_sets_with_the_option_unticked(): void {
 		foreach ( array( $this->post( self::WAITING ), $this->view_page( self::UNTICKED ) ) as $cookies ) {
@@ -206,7 +207,7 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * An existing `_sbp` keeps its value and expiry, as on page views today.
+	 * An existing `_sbp` keeps its value and expiry.
 	 */
 	public function test_a_post_leaves_an_existing_cookie_alone(): void {
 		$this->assertSame( array(), $this->post( self::WAITING, '_sbp=existing123' ) );
@@ -224,10 +225,11 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 
 		$this->assertSame(
 			array(
-				'status'  => 405,
-				'body'    => '',
-				'allow'   => 'POST',
-				'cookies' => array(),
+				'status'    => 405,
+				'body'      => '',
+				'allow'     => 'POST',
+				'cookies'   => array(),
+				'sets_user' => false,
 			),
 			$response
 		);
@@ -251,7 +253,7 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 	 * Where the plugin does not make `_sbp` wait for consent, or does not
 	 * print GTM itself, a POST sets nothing.
 	 *
-	 * @dataProvider setups_without_the_endpoint
+	 * @dataProvider setups_where_the_option_has_no_effect
 	 *
 	 * @param array $options Plugin options, by name.
 	 */
@@ -264,7 +266,7 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 	 *
 	 * @return array<string, array{array}>
 	 */
-	public function setups_without_the_endpoint() {
+	public function setups_where_the_option_has_no_effect() {
 		return array(
 			'option unticked'   => array( self::UNTICKED ),
 			'Cookie Keeper off' => array( self::COOKIE_KEEPER_OFF ),
@@ -297,6 +299,19 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->post( self::ADMINS_EXCLUDED + self::WAITING, $admin ), 'an excluded role' );
 		$this->assertCount( 1, $this->post( $editors_excluded + self::WAITING, $admin ), 'another role' );
 		$this->assertCount( 1, $this->post( self::ADMINS_EXCLUDED + self::WAITING ), 'a logged-out visitor' );
+	}
+
+	/**
+	 * The endpoint answers before the theme has loaded, and a plugin acting
+	 * on `set_current_user` may need roles the theme registers: bbPress would
+	 * store its default forum role for the member. So a POST sets the current
+	 * user only when a role could be excluded.
+	 */
+	public function test_a_post_sets_the_current_user_only_while_roles_are_excluded(): void {
+		$url = GTM_Server_Side_Cookie_Keeper_Endpoint::url();
+
+		$this->assertFalse( $this->request( 'POST', $url, self::WAITING )['sets_user'] );
+		$this->assertTrue( $this->request( 'POST', $url, self::ADMINS_EXCLUDED + self::WAITING )['sets_user'] );
 	}
 
 	/**

@@ -5,7 +5,8 @@
  * site's folder.
  *
  * The X-Test-Options header, a JSON map of option name => value, answers
- * get_option() for that request only.
+ * get_option() for that request only. The X-Test-Current-User-Set response
+ * header says that WordPress set the current user.
  *
  * @package GTM_Server_Side
  */
@@ -21,6 +22,15 @@ foreach ( json_decode( $_SERVER['HTTP_X_TEST_OPTIONS'] ?? '{}', true ) as $gtm_s
 		'accepted_args' => 0,
 	);
 }
+
+$GLOBALS['wp_filter']['set_current_user'][10][] = array(
+	'function'      => static function () {
+		if ( ! headers_sent() ) {
+			header( 'X-Test-Current-User-Set: 1' );
+		}
+	},
+	'accepted_args' => 0,
+);
 
 $gtm_server_side_file = $_SERVER['DOCUMENT_ROOT'] . parse_url( $_SERVER['REQUEST_URI'], PHP_URL_PATH ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
 require is_file( $gtm_server_side_file ) ? $gtm_server_side_file : $_SERVER['DOCUMENT_ROOT'] . '/index.php';

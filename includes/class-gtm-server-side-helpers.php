@@ -617,7 +617,7 @@ class GTM_Server_Side_Helpers {
 	 * @return bool
 	 */
 	public static function is_current_user_gtm_excluded() {
-		if ( ! is_user_logged_in() || ! self::is_enable_gtm_exclude_roles() ) {
+		if ( ! self::is_enable_gtm_exclude_roles() || ! is_user_logged_in() ) {
 			return false;
 		}
 
