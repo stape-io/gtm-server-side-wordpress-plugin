@@ -5,16 +5,10 @@
  * @package GTM_Server_Side
  */
 
-/**
- * Stored options in, the General tab's markup out; posted value in, stored option out.
- */
 class WaitForMarketingConsentSettingTest extends WP_UnitTestCase {
 
 	const OPTION = 'gtm_server_side_wait_for_marketing_consent';
 
-	/**
-	 * Registers the General tab's settings, as admin_init does.
-	 */
 	public function set_up(): void {
 		parent::set_up();
 
@@ -22,20 +16,12 @@ class WaitForMarketingConsentSettingTest extends WP_UnitTestCase {
 		GTM_Server_Side_Admin_Settings_General::tab();
 	}
 
-	/**
-	 * Forgets the tab's sections and fields.
-	 */
 	public function tear_down(): void {
 		unset( $GLOBALS['wp_settings_sections'][ GTM_SERVER_SIDE_ADMIN_SLUG ], $GLOBALS['wp_settings_fields'][ GTM_SERVER_SIDE_ADMIN_SLUG ] );
 
 		parent::tear_down();
 	}
 
-	/**
-	 * The General tab, as the settings page prints it.
-	 *
-	 * @return DOMXPath
-	 */
 	private function general_tab() {
 		ob_start();
 		do_settings_sections( GTM_SERVER_SIDE_ADMIN_SLUG );
@@ -45,11 +31,6 @@ class WaitForMarketingConsentSettingTest extends WP_UnitTestCase {
 		return new DOMXPath( $document );
 	}
 
-	/**
-	 * The option's checkboxes on the General tab.
-	 *
-	 * @return DOMNodeList
-	 */
 	private function checkboxes() {
 		return $this->general_tab()->query( '//input[@name="' . self::OPTION . '"]' );
 	}

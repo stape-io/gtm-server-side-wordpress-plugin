@@ -350,7 +350,7 @@ class GTM_Server_Side_Admin_Settings_General {
 	}
 
 	/**
-	 * Render the "Wait for marketing consent" option of Cookie Keeper.
+	 * Render the "Wait for marketing consent" option.
 	 *
 	 * @return void
 	 */

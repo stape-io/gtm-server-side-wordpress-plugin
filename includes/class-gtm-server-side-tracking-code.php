@@ -101,12 +101,7 @@ class GTM_Server_Side_Tracking_Code {
 	}
 
 	/**
-	 * Print the script that sets and deletes `_sbp` by the visitor's
-	 * marketing consent.
-	 *
-	 * It has a script element of its own, so an error in it cannot stop GTM.
-	 * The consent gate waits for `_sbp` with whenSettled() of
-	 * `window.gtmServerSideConsentReader`.
+	 * Print the script that sets and deletes `_sbp` by marketing consent.
 	 *
 	 * @return void
 	 */
@@ -193,9 +188,6 @@ class GTM_Server_Side_Tracking_Code {
 	 * script (CookieYes) is found by the start-up scan, while the element
 	 * isn't parsed yet, so the release then waits for DOMContentLoaded.
 	 *
-	 * With "Wait for marketing consent" in effect, an `ad_storage` grant also
-	 * waits for `_sbp`; see cookie_wait_js().
-	 *
 	 * @return void
 	 */
 	private function print_gtm_consent_loader() {
@@ -205,39 +197,38 @@ class GTM_Server_Side_Tracking_Code {
 	}
 
 	/**
-	 * The part of the consent gate that holds GTM back until `_sbp` is there.
-	 *
-	 * In the gate `s` is the consent state by key, and `i` releases GTM if the
-	 * state allows it. GTM waits from an `ad_storage` grant until the consent
-	 * reader's request for `_sbp` is over, whatever its result, 1.5 seconds at
-	 * most. A denial ends the wait, and a grant after it starts a new one. If
-	 * `_sbp` exists, or the reader is missing or throws, finish() runs inside
-	 * waitsForCookie(), so what that call then returns no longer matters.
+	 * The part of the consent gate that holds GTM back while `_sbp` is requested.
 	 *
 	 * @return string
 	 */
 	private function cookie_wait_js() {
 		return '
-			var wait;
+			var MAX_COOKIE_WAIT_MS = 1500;
+			var consentState = s;
+			var releaseGtmIfAllowed = i;
+			var cookieWait = null;
+
 			function waitsForCookie() {
-				if (s.ad_storage !== "granted") {
-					wait = null;
+				if (consentState.ad_storage !== "granted") {
+					cookieWait = null;
 					return false;
 				}
-				if (wait) return !wait.over;
+				if (!cookieWait) startCookieWait();
+				return !cookieWait.over;
+			}
 
-				var current = wait = { over: false };
-				function finish() {
-					current.over = true;
-					i();
+			function startCookieWait() {
+				var thisWait = cookieWait = { over: false };
+				function endWait() {
+					thisWait.over = true;
+					releaseGtmIfAllowed();
 				}
-				setTimeout(finish, 1500);
+				setTimeout(endWait, MAX_COOKIE_WAIT_MS);
 				try {
-					window.gtmServerSideConsentReader.whenSettled(finish);
+					window.gtmServerSideConsentReader.whenSettled(endWait);
 				} catch (error) {
-					finish();
+					endWait();
 				}
-				return true;
 			}
 		';
 	}

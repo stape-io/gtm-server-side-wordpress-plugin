@@ -396,23 +396,13 @@ class CookieKeeperTest extends WP_UnitTestCase {
 		}
 	}
 
-	/**
-	 * A site that never saved the option, new or updated, does not wait.
-	 */
 	public function test_sbp_does_not_wait_for_consent_until_the_option_is_saved(): void {
 		$this->visit( 'fr.localhost' );
 
 		$this->assertFalse( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() );
 	}
 
-	/**
-	 * The one site-wide option applies on each domain whose Cookie Keeper is on.
-	 *
-	 * @dataProvider domains_that_wait_for_consent
-	 *
-	 * @param string $host  The request's Host header.
-	 * @param bool   $waits Whether `_sbp` waits for consent there.
-	 */
+	/** @dataProvider hosts_with_cookie_keeper_on_and_off */
 	public function test_sbp_waits_for_consent_where_cookie_keeper_is_on( $host, $waits ): void {
 		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, 'yes' );
 		$this->visit( $host );
@@ -420,12 +410,7 @@ class CookieKeeperTest extends WP_UnitTestCase {
 		$this->assertSame( $waits, GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() );
 	}
 
-	/**
-	 * Hosts, with whether Cookie Keeper is on there.
-	 *
-	 * @return array<string, array{string, bool}>
-	 */
-	public function domains_that_wait_for_consent() {
+	public function hosts_with_cookie_keeper_on_and_off() {
 		return array(
 			'main domain, on'              => array( 'localhost', true ),
 			'filled row, on'               => array( 'fr.localhost', true ),
@@ -434,9 +419,6 @@ class CookieKeeperTest extends WP_UnitTestCase {
 		);
 	}
 
-	/**
-	 * Without multiple domains, the option needs Cookie Keeper on too.
-	 */
 	public function test_sbp_waits_for_consent_on_a_single_domain_only_with_cookie_keeper_on(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
 		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, 'yes' );
@@ -448,9 +430,6 @@ class CookieKeeperTest extends WP_UnitTestCase {
 		$this->assertFalse( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() );
 	}
 
-	/**
-	 * Same Origin turns Cookie Keeper off, so nothing waits for consent.
-	 */
 	public function test_sbp_does_not_wait_for_consent_under_same_origin(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, 'yes' );
 		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, 'yes' );
@@ -461,10 +440,7 @@ class CookieKeeperTest extends WP_UnitTestCase {
 		$this->assertFalse( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() );
 	}
 
-	/**
-	 * The option is not part of a row, so an empty row still gets the default setup.
-	 */
-	public function test_a_listed_domain_without_a_setup_is_still_not_set_up_with_the_option_on(): void {
+	public function test_an_empty_row_still_gets_the_default_setup_with_the_option_on(): void {
 		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-DEFAULT' );
 		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, 'yes' );
 		$this->visit( 'es.localhost' );

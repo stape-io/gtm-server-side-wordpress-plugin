@@ -789,8 +789,7 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Give the visitor a `_sbp` cookie for two years. One they already have
-	 * stays as it is, its expiry included.
+	 * Set `_sbp`, unless the visitor already has it.
 	 *
 	 * @return void
 	 */
@@ -809,8 +808,8 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * The domain the plugin's cookies are set for and each domain above it,
-	 * down to two labels: `.www.fr.shop.com`, `.fr.shop.com`, `.shop.com`.
+	 * The cookie domain and each domain above it, down to two labels: `.www.fr.shop.com`,
+	 * `.fr.shop.com`, `.shop.com`.
 	 *
 	 * @return string[]
 	 */

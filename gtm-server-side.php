@@ -48,8 +48,7 @@ add_action( 'gtm_server_side_admin', array( GTM_Server_Side_Admin_Ajax::class, '
 add_action( 'gtm_server_side_admin', array( GTM_Server_Side_Admin_Assets::class, 'instance' ) );
 add_action( 'gtm_server_side_admin', array( GTM_Server_Side_Customer_Loader_Options_Watcher::class, 'instance' ) );
 add_action( 'gtm_server_side_frontend', array( GTM_Server_Side_Frontend_Assets::class, 'instance' ) );
-// Before the tracking code, which would treat a request to the endpoint as a page view.
-add_action( 'gtm_server_side_frontend', array( GTM_Server_Side_Cookie_Keeper_Endpoint::class, 'instance' ) );
+add_action( 'gtm_server_side_frontend', array( GTM_Server_Side_Cookie_Keeper_Endpoint::class, 'instance' ), 1 );
 add_action( 'gtm_server_side_frontend', array( GTM_Server_Side_Tracking_Code::class, 'instance' ) );
 add_action( 'gtm_server_side_frontend', array( GTM_Server_Side_Tracking_Gtm4wp::class, 'instance' ) );
 add_action( 'gtm_server_side_frontend', array( GTM_Server_Side_Event_Home::class, 'instance' ) );

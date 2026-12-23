@@ -1,7 +1,6 @@
 <?php
 /**
- * Cookie Keeper endpoint: sets `_sbp` once the visitor has given marketing
- * consent.
+ * Cookie Keeper endpoint: sets `_sbp` after marketing consent.
  *
  * @package    GTM_Server_Side
  * @subpackage GTM_Server_Side/includes
@@ -11,24 +10,15 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Answers a POST to url() with `_sbp`. It is the home page with a query
- * variable rather than a path of its own, so it needs no rewrite rule and
- * works with plain permalinks.
- *
- * It runs on plugins_loaded, where a page view sets `_sbp` too, so both give
- * the cookie the same domain. That is also before a multilingual plugin can
- * redirect the home page to a language: a redirected POST arrives as a GET.
+ * Runs on plugins_loaded: a multilingual plugin's later redirect would turn the POST into a GET.
  */
 class GTM_Server_Side_Cookie_Keeper_Endpoint {
 	use GTM_Server_Side_Singleton;
 
-	/**
-	 * Query variable that marks a request to the endpoint.
-	 */
 	const QUERY_VAR = 'gtm_server_side_cookie_keeper';
 
 	/**
-	 * Answer the request and end it, if it is for the endpoint.
+	 * Answer a request to the endpoint and end it.
 	 *
 	 * @return void
 	 */
@@ -52,8 +42,7 @@ class GTM_Server_Side_Cookie_Keeper_Endpoint {
 	}
 
 	/**
-	 * The endpoint's address without scheme and host, so that a page posts to
-	 * the host it is on.
+	 * The endpoint's address, without scheme and host.
 	 *
 	 * @return string
 	 */

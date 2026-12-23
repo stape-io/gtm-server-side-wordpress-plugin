@@ -1,12 +1,6 @@
 <?php
 /**
- * Router for PHP's built-in server: serves the wp-env site itself, so a test
- * reads the cookies and status a visitor gets. Its document root is the
- * site's folder.
- *
- * The X-Test-Options header, a JSON map of option name => value, answers
- * get_option() for that request only. The X-Test-Current-User-Set response
- * header says that WordPress set the current user.
+ * Router for PHP's built-in server: the wp-env site, with options from the X-Test-Options header.
  *
  * @package GTM_Server_Side
  */

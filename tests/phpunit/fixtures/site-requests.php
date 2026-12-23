@@ -5,29 +5,12 @@
  * @package GTM_Server_Side
  */
 
-/**
- * Serves the site behind wordpress-site.php, which takes a request's plugin
- * options from a header, so no test changes the site's own settings.
- */
 trait Site_Requests {
 
-	/**
-	 * The site's server process.
-	 *
-	 * @var resource
-	 */
 	private static $server;
 
-	/**
-	 * The port it listens on.
-	 *
-	 * @var int
-	 */
 	private static $port;
 
-	/**
-	 * Serves the wp-env site on a free local port.
-	 */
 	public static function set_up_before_class(): void {
 		parent::set_up_before_class();
 
@@ -48,26 +31,12 @@ trait Site_Requests {
 		}
 	}
 
-	/**
-	 * Stops the server.
-	 */
 	public static function tear_down_after_class(): void {
 		proc_terminate( self::$server );
 
 		parent::tear_down_after_class();
 	}
 
-	/**
-	 * A request to the site.
-	 *
-	 * @param string $method  The HTTP method.
-	 * @param string $path    The path, with its query.
-	 * @param array  $options Plugin options, by name.
-	 * @param string $cookies The Cookie header.
-	 * @param string $host    The Host header.
-	 * @param array  $body    Form fields.
-	 * @return array{status: int, body: string, allow: string, cookies: string[], sets_user: bool} `cookies` are the Set-Cookie headers; `sets_user` is whether WordPress set the current user.
-	 */
 	private function request( $method, $path, $options, $cookies = '', $host = 'localhost', $body = array() ) {
 		$response = wp_remote_request(
 			'http://127.0.0.1:' . self::$port . $path,
@@ -94,12 +63,7 @@ trait Site_Requests {
 		);
 	}
 
-	/**
-	 * Logs in to the site as wp-env's administrator.
-	 *
-	 * @return string The Cookie header of the logged-in browser.
-	 */
-	private function log_in() {
+	private function admin_login_cookies() {
 		$response = $this->request(
 			'POST',
 			'/wp-login.php',

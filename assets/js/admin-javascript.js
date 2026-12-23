@@ -664,11 +664,10 @@ const pluginGtmServerSide = {
 	},
 
 	/**
-	 * Move the default setup's four fields into the DEFAULT row of the domains
-	 * table, and "Wait for marketing consent" under the table, while "Use
-	 * multiple domains" is on, and back into the form while it is off, each
-	 * with its validation message. The fields keep their names, so the form
-	 * still posts them.
+	 * Move the default setup's fields into their slots in or under the domains
+	 * table while "Use multiple domains" is on, and back into the form while
+	 * it is off, each with its validation message. The fields keep their
+	 * names, so the form posts them as today.
 	 *
 	 * @return {void}
 	 */

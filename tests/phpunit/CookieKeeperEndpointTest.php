@@ -1,24 +1,18 @@
 <?php
 /**
- * The endpoint that sets `_sbp` after marketing consent, and the page views
- * that leave `_sbp` to it.
+ * The Cookie Keeper endpoint.
  *
  * @package GTM_Server_Side
  */
 
 require_once __DIR__ . '/fixtures/site-requests.php';
 
-/**
- * Real requests to the wp-env site in, status and Set-Cookie out.
- */
 class CookieKeeperEndpointTest extends WP_UnitTestCase {
 	use Site_Requests;
 
-	/** A new `_sbp` for `.%s`, as the e2e suite's cookie-keeper.spec.ts has it. */
-	const SBP_SET = '/^_sbp=[0-9a-f]{32}; expires=\w{3}, \d{2} \w{3} \d{4} \d{2}:\d{2}:\d{2} GMT; Max-Age=63072000; path=\/; domain=\.%s; secure; SameSite=lax$/';
+	const NEW_SBP_COOKIE = '/^_sbp=[0-9a-f]{32}; expires=\w{3}, \d{2} \w{3} \d{4} \d{2}:\d{2}:\d{2} GMT; Max-Age=63072000; path=\/; domain=\.%s; secure; SameSite=lax$/';
 
-	/** Cookie Keeper on, "Wait for marketing consent" ticked. */
-	const WAITING = array(
+	const TICKED = array(
 		'gtm_server_side_placement'                  => 'code',
 		'gtm_server_side_web_container_id'           => 'GTM-DEFAULT',
 		'gtm_server_side_web_container_url'          => 'https://sgtm.default.example',
@@ -30,9 +24,9 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 		'gtm_server_side_gtm_exclude_roles'          => '',
 	);
 
-	const UNTICKED = array( 'gtm_server_side_wait_for_marketing_consent' => '' ) + self::WAITING;
+	const UNTICKED = array( 'gtm_server_side_wait_for_marketing_consent' => '' ) + self::TICKED;
 
-	const COOKIE_KEEPER_OFF = array( 'gtm_server_side_cookie_keeper' => '' ) + self::WAITING;
+	const COOKIE_KEEPER_OFF = array( 'gtm_server_side_cookie_keeper' => '' ) + self::TICKED;
 
 	const UNTICKED_AND_COOKIE_KEEPER_OFF = array( 'gtm_server_side_cookie_keeper' => '' ) + self::UNTICKED;
 
@@ -41,79 +35,46 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 		'gtm_server_side_gtm_exclude_list_roles' => array( 'administrator' ),
 	);
 
-	/**
-	 * A POST to the endpoint, which always answers 204 with no body.
-	 *
-	 * @param array  $options Plugin options, by name.
-	 * @param string $cookies The Cookie header.
-	 * @param string $host    The Host header.
-	 * @return string[] The Set-Cookie headers.
-	 */
-	private function post( $options, $cookies = '', $host = 'localhost' ) {
+	private function cookies_set_by_post( $options, $cookies = '', $host = 'localhost' ) {
 		$response = $this->request( 'POST', GTM_Server_Side_Cookie_Keeper_Endpoint::url(), $options, $cookies, $host );
 		$this->assertSame( array( 204, '' ), array( $response['status'], $response['body'] ) );
 
 		return $response['cookies'];
 	}
 
-	/**
-	 * The `_sbp` Set-Cookie headers of a view of the home page.
-	 *
-	 * @param array  $options Plugin options, by name.
-	 * @param string $cookies The Cookie header.
-	 * @return string[]
-	 */
-	private function view_page( $options, $cookies = '' ) {
+	private function cookies_set_by_page_view( $options, $cookies = '' ) {
 		$response = $this->request( 'GET', '/', $options, $cookies, (string) preg_replace( '#^https?://#', '', get_option( 'home' ) ) );
 		$this->assertSame( 200, $response['status'] );
 
 		return $response['cookies'];
 	}
 
-	/**
-	 * A POST sets the same cookie as a page view with the option unticked.
-	 */
 	public function test_a_post_sets_the_cookie_a_page_view_sets_with_the_option_unticked(): void {
-		foreach ( array( $this->post( self::WAITING ), $this->view_page( self::UNTICKED ) ) as $cookies ) {
+		foreach ( array( $this->cookies_set_by_post( self::TICKED ), $this->cookies_set_by_page_view( self::UNTICKED ) ) as $cookies ) {
 			$this->assertCount( 1, $cookies );
-			$this->assertMatchesRegularExpression( sprintf( self::SBP_SET, 'localhost' ), $cookies[0] );
+			$this->assertMatchesRegularExpression( sprintf( self::NEW_SBP_COOKIE, 'localhost' ), $cookies[0] );
 		}
 	}
 
-	/**
-	 * With the option ticked, a page view neither sets nor renews `_sbp`.
-	 */
 	public function test_a_page_view_sets_no_cookie_with_the_option_ticked(): void {
-		$this->assertSame( array(), $this->view_page( self::WAITING ) );
-		$this->assertSame( array(), $this->view_page( self::WAITING, '_sbp=existing123' ) );
+		$this->assertSame( array(), $this->cookies_set_by_page_view( self::TICKED ) );
+		$this->assertSame( array(), $this->cookies_set_by_page_view( self::TICKED, '_sbp=existing123' ) );
 	}
 
-	/**
-	 * With Cookie Keeper off, a page view removes `_sbp`, ticked or not.
-	 */
 	public function test_a_page_view_removes_the_cookie_while_cookie_keeper_is_off(): void {
 		$deleted = array( '_sbp=deleted; expires=Thu, 01 Jan 1970 00:00:01 GMT; Max-Age=0; path=/; domain=.localhost; secure; SameSite=lax' );
 
-		$this->assertSame( $deleted, $this->view_page( self::COOKIE_KEEPER_OFF, '_sbp=existing123' ) );
-		$this->assertSame( $deleted, $this->view_page( self::UNTICKED_AND_COOKIE_KEEPER_OFF, '_sbp=existing123' ) );
+		$this->assertSame( $deleted, $this->cookies_set_by_page_view( self::COOKIE_KEEPER_OFF, '_sbp=existing123' ) );
+		$this->assertSame( $deleted, $this->cookies_set_by_page_view( self::UNTICKED_AND_COOKIE_KEEPER_OFF, '_sbp=existing123' ) );
 	}
 
-	/**
-	 * An existing `_sbp` keeps its value and expiry.
-	 */
 	public function test_a_post_leaves_an_existing_cookie_alone(): void {
-		$this->assertSame( array(), $this->post( self::WAITING, '_sbp=existing123' ) );
+		$this->assertSame( array(), $this->cookies_set_by_post( self::TICKED, '_sbp=existing123' ) );
 	}
 
-	/**
-	 * Only a POST sets `_sbp`.
-	 *
-	 * @dataProvider other_methods
-	 *
-	 * @param string $method The HTTP method.
-	 */
+	/** @dataProvider other_methods */
 	public function test_any_other_method_is_refused( $method ): void {
-		$response = $this->request( $method, GTM_Server_Side_Cookie_Keeper_Endpoint::url(), self::WAITING );
+		$response = $this->request( $method, GTM_Server_Side_Cookie_Keeper_Endpoint::url(), self::TICKED );
 
 		$this->assertSame(
 			array(
@@ -127,11 +88,6 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 		);
 	}
 
-	/**
-	 * Methods other than POST.
-	 *
-	 * @return array<string, array{string}>
-	 */
 	public function other_methods() {
 		return array(
 			'GET'     => array( 'GET' ),
@@ -141,80 +97,47 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 		);
 	}
 
-	/**
-	 * Where the plugin does not make `_sbp` wait for consent, or does not
-	 * print GTM itself, a POST sets nothing.
-	 *
-	 * @dataProvider setups_where_the_option_has_no_effect
-	 *
-	 * @param array $options Plugin options, by name.
-	 */
+	/** @dataProvider setups_where_the_option_has_no_effect */
 	public function test_a_post_sets_nothing_where_the_option_has_no_effect( $options ): void {
-		$this->assertSame( array(), $this->post( $options ) );
+		$this->assertSame( array(), $this->cookies_set_by_post( $options ) );
 	}
 
-	/**
-	 * Setups in which `_sbp` does not wait for consent.
-	 *
-	 * @return array<string, array{array}>
-	 */
 	public function setups_where_the_option_has_no_effect() {
 		return array(
 			'option unticked'   => array( self::UNTICKED ),
 			'Cookie Keeper off' => array( self::COOKIE_KEEPER_OFF ),
-			'placement Disable' => array( array( 'gtm_server_side_placement' => 'disable' ) + self::WAITING ),
+			'placement Disable' => array( array( 'gtm_server_side_placement' => 'disable' ) + self::TICKED ),
 			'Same Origin'       => array(
 				array(
 					'gtm_server_side_same_origin_enable'  => 'yes',
 					'gtm_server_side_same_origin_path'    => '/gtm',
 					'gtm_server_side_same_origin_api_key' => 'a0:a1:a2',
-				) + self::WAITING,
+				) + self::TICKED,
 			),
 		);
 	}
 
-	/**
-	 * Placement "Load GTM with consent" uses the endpoint too.
-	 */
 	public function test_a_post_sets_the_cookie_with_placement_gtm_consent(): void {
-		$this->assertCount( 1, $this->post( array( 'gtm_server_side_placement' => 'gtm_consent' ) + self::WAITING ) );
+		$this->assertCount( 1, $this->cookies_set_by_post( array( 'gtm_server_side_placement' => 'gtm_consent' ) + self::TICKED ) );
 	}
 
-	/**
-	 * The endpoint recognises a logged-in visitor from the login cookie
-	 * alone, and sets nothing only for a role excluded from GTM.
-	 */
 	public function test_a_post_sets_nothing_for_a_role_excluded_from_gtm(): void {
-		$admin            = $this->log_in();
+		$admin            = $this->admin_login_cookies();
 		$editors_excluded = array( 'gtm_server_side_gtm_exclude_list_roles' => array( 'editor' ) ) + self::ADMINS_EXCLUDED;
 
-		$this->assertSame( array(), $this->post( self::ADMINS_EXCLUDED + self::WAITING, $admin ), 'an excluded role' );
-		$this->assertCount( 1, $this->post( $editors_excluded + self::WAITING, $admin ), 'another role' );
-		$this->assertCount( 1, $this->post( self::ADMINS_EXCLUDED + self::WAITING ), 'a logged-out visitor' );
+		$this->assertSame( array(), $this->cookies_set_by_post( self::ADMINS_EXCLUDED + self::TICKED, $admin ), 'an excluded role' );
+		$this->assertCount( 1, $this->cookies_set_by_post( $editors_excluded + self::TICKED, $admin ), 'another role' );
+		$this->assertCount( 1, $this->cookies_set_by_post( self::ADMINS_EXCLUDED + self::TICKED ), 'a logged-out visitor' );
 	}
 
-	/**
-	 * The endpoint answers before the theme has loaded, and a plugin acting
-	 * on `set_current_user` may need roles the theme registers: bbPress would
-	 * store its default forum role for the member. So a POST sets the current
-	 * user only when a role could be excluded.
-	 */
 	public function test_a_post_sets_the_current_user_only_while_roles_are_excluded(): void {
 		$url = GTM_Server_Side_Cookie_Keeper_Endpoint::url();
 
-		$this->assertFalse( $this->request( 'POST', $url, self::WAITING )['sets_user'] );
-		$this->assertTrue( $this->request( 'POST', $url, self::ADMINS_EXCLUDED + self::WAITING )['sets_user'] );
+		$this->assertFalse( $this->request( 'POST', $url, self::TICKED )['sets_user'] );
+		$this->assertTrue( $this->request( 'POST', $url, self::ADMINS_EXCLUDED + self::TICKED )['sets_user'] );
 	}
 
-	/**
-	 * With multiple domains on, the visitor's domain decides whether a POST
-	 * sets `_sbp`, and for which cookie domain.
-	 *
-	 * @dataProvider listed_hosts
-	 *
-	 * @param string      $host   The Host header.
-	 * @param string|null $domain The cookie domain, without its leading dot; null for no cookie.
-	 */
+	/** @dataProvider listed_hosts */
 	public function test_a_post_follows_the_setup_of_the_visitors_domain( $host, $domain ): void {
 		$row     = array(
 			'source'            => 'polylang',
@@ -223,7 +146,7 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 			'web_identifier'    => 'frstape',
 			'cookie_keeper'     => 'yes',
 		);
-		$cookies = $this->post(
+		$cookies = $this->cookies_set_by_post(
 			array(
 				'gtm_server_side_cookie_keeper'       => '',
 				'gtm_server_side_multi_domain_enable' => 'yes',
@@ -231,7 +154,7 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 					'fr.localhost' => $row,
 					'de.localhost' => array( 'cookie_keeper' => '' ) + $row,
 				),
-			) + self::WAITING,
+			) + self::TICKED,
 			'',
 			$host
 		);
@@ -241,15 +164,9 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 			return;
 		}
 		$this->assertCount( 1, $cookies );
-		$this->assertMatchesRegularExpression( sprintf( self::SBP_SET, preg_quote( $domain, '/' ) ), $cookies[0] );
+		$this->assertMatchesRegularExpression( sprintf( self::NEW_SBP_COOKIE, preg_quote( $domain, '/' ) ), $cookies[0] );
 	}
 
-	/**
-	 * Hosts of a site whose default setup and de row have Cookie Keeper off
-	 * and whose fr row has it on.
-	 *
-	 * @return array<string, array{string, string|null}>
-	 */
 	public function listed_hosts() {
 		return array(
 			'row with Cookie Keeper'    => array( 'fr.localhost:8887', 'fr.localhost' ),
@@ -259,15 +176,7 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 		);
 	}
 
-	/**
-	 * The address holds no host, so a cached page posts to the host it is on,
-	 * and keeps the directory WordPress is in.
-	 *
-	 * @dataProvider site_addresses
-	 *
-	 * @param string $home The Site Address.
-	 * @param string $url  The endpoint's address.
-	 */
+	/** @dataProvider site_addresses */
 	public function test_the_address_is_relative_to_the_host( $home, $url ): void {
 		add_filter(
 			'option_home',
@@ -280,11 +189,6 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 		$this->assertSame( $url, GTM_Server_Side_Cookie_Keeper_Endpoint::url() );
 	}
 
-	/**
-	 * Site Addresses, with the endpoint's address on each.
-	 *
-	 * @return array<string, array{string, string}>
-	 */
 	public function site_addresses() {
 		return array(
 			'at the root'    => array( 'https://shop.example', '/?gtm_server_side_cookie_keeper=1' ),
