@@ -211,8 +211,8 @@ class GTM_Server_Side_Tracking_Code {
 	 * state allows it. GTM waits from an `ad_storage` grant until the consent
 	 * reader's request for `_sbp` is over, whatever its result, 1.5 seconds at
 	 * most. A denial ends the wait, and a grant after it starts a new one. If
-	 * `_sbp` exists or the reader is broken, finish() runs inside the call
-	 * itself, so what the call then returns no longer matters.
+	 * `_sbp` exists, or the reader is missing or throws, finish() runs inside
+	 * waitsForCookie(), so what that call then returns no longer matters.
 	 *
 	 * @return string
 	 */

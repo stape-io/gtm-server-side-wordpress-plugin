@@ -120,8 +120,8 @@ class GTM_Server_Side_Domain_Loaders {
 	/**
 	 * Whether a save purges the page caches: any watched change while "Wait
 	 * for marketing consent" is ticked before or after it; otherwise a change
-	 * of the rows, the toggle or Same Origin, while multiple domains are on or
-	 * were on before it.
+	 * of the rows, "Use multiple domains" or Same Origin, while multiple
+	 * domains are on or were on before it.
 	 *
 	 * @param array<string, mixed> $before The watched options' values before the save, by option name.
 	 * @return bool
