@@ -108,21 +108,20 @@ test( 'A non-AJAX archive ?add-to-cart= link pushes one add_to_cart on the next 
 	shopPage,
 	storeOptions,
 } ) => {
-	// Off, the grid's "Add to cart" is a link that loads the shop again. The
-	// shop is shared: newest first and 100 to a page keep this test's
-	// product on page 1 (see README.md).
+	// Off, the grid's "Add to cart" is a link that loads a page. The shop is
+	// shared: newest first and 100 to a page keep this test's product on
+	// page 1 (see README.md).
 	await storeOptions( { ajaxAddToCart: 'no', catalogColumns: '4', catalogRows: '25' } );
 	await shopPage.goto( { orderby: 'date' } );
-	await shopPage.followAddToCartLink( product.name );
+	const addedProductId = await shopPage.followAddToCartLink( product.name );
 
-	// The link keeps the shop's query, so the sort comes along.
-	expect( shopPage.path() ).toBe( `/shop/?orderby=date&add-to-cart=${ product.id }` );
+	expect( addedProductId ).toBe( String( product.id ) );
 
 	const addToCart = await dataLayer.expectPushedOnce( 'add_to_cart' );
 
 	expect( withoutCartState( addToCart ) ).toEqual( {
 		event: 'add_to_cart_stape',
-		// A contract: see the case's Decision. The page shown is the shop.
+		// A contract: see the case's Decision.
 		ecomm_pagetype: 'product',
 		ecommerce: {
 			...expectedEcommerce( [

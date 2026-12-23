@@ -19,7 +19,8 @@ export class CartPage {
 
 	/** The Cart block's message for a cart with nothing in it. */
 	get emptyCartNotice(): Locator {
-		return this.page.getByRole( 'heading', { name: 'Your cart is currently empty!' } );
+		// eslint-disable-next-line playwright/no-raw-locators -- WooCommerce's own class for the message, whose words change between releases.
+		return this.page.locator( '.wc-block-cart__empty-cart__title' );
 	}
 
 	/** The cart line of `product`, by the link to it the line shows. */

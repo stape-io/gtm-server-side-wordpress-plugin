@@ -52,12 +52,12 @@ export class ClassicCartPage {
 		await this.page.getByRole( 'alert' ).filter( { hasText: `${ product.name }” removed.` } ).waitFor();
 	}
 
-	/** The quantity field in the product's line; every line's field is named "Product quantity". */
+	/** The quantity field in the product's line, the only number field there: its label changes between WooCommerce releases. */
 	private quantityField( product: CreatedProduct ) {
 		return this.page
 			.getByRole( 'row' )
 			.filter( { has: this.page.getByRole( 'link', { name: product.name, exact: true } ) } )
-			.getByRole( 'spinbutton', { name: 'Product quantity' } );
+			.getByRole( 'spinbutton' );
 	}
 
 	private async waitForCartUpdated(): Promise< void > {

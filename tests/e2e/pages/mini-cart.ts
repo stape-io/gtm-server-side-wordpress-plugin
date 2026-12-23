@@ -28,7 +28,8 @@ export class MiniCart {
 
 	/** The drawer's message for a cart with nothing in it. */
 	get emptyCartNotice(): Locator {
-		return this.drawer().getByText( 'Your cart is currently empty!' );
+		// eslint-disable-next-line playwright/no-raw-locators -- WooCommerce's own class for the message, whose words change between releases.
+		return this.drawer().locator( '.wc-block-mini-cart__empty-cart-wrapper' );
 	}
 
 	/**
