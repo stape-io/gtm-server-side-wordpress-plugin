@@ -55,9 +55,27 @@ class CustomerLoaderCronTest extends WP_UnitTestCase {
 	 * when the default setup has no loader.
 	 */
 	public function test_a_listed_domain_with_a_loader_still_retries_the_default_one(): void {
+		$fields = array(
+			'web_container_id'  => 'GTM-FR',
+			'web_container_url' => 'https://gtm.fr.localhost',
+			'web_identifier'    => 'frloader',
+			'cookie_keeper'     => '',
+		);
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => array( 'source' => 'polylang' ) + $fields ) );
 		update_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API, '' );
-		update_option( GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS, array( 'fr.localhost' => array( 'js' => '<script>fr loader</script>' ) ) );
+		update_option(
+			GTM_SERVER_SIDE_FIELD_DOMAIN_LOADERS,
+			array(
+				'fr.localhost' => array(
+					'js'     => '<script>fr loader</script>',
+					'error'  => '',
+					'inputs' => $fields,
+				),
+			)
+		);
+		GTM_Server_Side_Domain_Resolver::reset();
 
+		$this->assertSame( '<script>fr loader</script>', GTM_Server_Side_Domain_Resolver::setup()['custom_loader'] );
 		$this->assertNotFalse( has_action( 'init', array( $this->booted_cron(), 'activation' ) ) );
 	}
 
