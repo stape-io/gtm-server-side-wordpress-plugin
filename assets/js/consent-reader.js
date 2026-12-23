@@ -48,6 +48,7 @@ function stapeConsentReader(config) {
     } else if (command[1] === 'default') {
       // Only Google knows the visitor's region, so a denying default for any region counts.
       dataLayerConsent.default = granted && dataLayerConsent.default !== false;
+      if (!granted && !command[2].region) dataLayerConsent.deniedEverywhere = true;
     }
   }
 
@@ -92,10 +93,18 @@ function stapeConsentReader(config) {
   function readConsent() {
     var ics = getGoogleConsentState();
     var googleKnows = !!ics && (ics.usedDefault || ics.usedUpdate);
-    var adStorage = googleKnows ? readGoogleConsent(ics) : interpretAdStorage(dataLayerConsent);
+    var adStorage = googleKnows ? readGoogleConsent(ics) : readDataLayerConsent();
 
     // A CMP can report to TCF first and send `ad_storage` later.
     if (adStorage === NO_SIGNAL && deadlinePassed) return readTcfConsent();
+    return adStorage;
+  }
+
+  function readDataLayerConsent() {
+    var adStorage = interpretAdStorage(dataLayerConsent);
+    var deniedForRegionsOnly = adStorage === PENDING && !dataLayerConsent.deniedEverywhere;
+    // Google may still find that the visitor is outside those regions. The deadline ends the wait.
+    if (deniedForRegionsOnly && !deadlinePassed && readTcfConsent() === NO_SIGNAL) return NO_SIGNAL;
     return adStorage;
   }
 
