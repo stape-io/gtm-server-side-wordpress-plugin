@@ -33,6 +33,9 @@ class ConsentReaderTest extends WP_UnitTestCase {
 
 	const API_LOADER = array( 'gtm_server_side_gtm_custom_loader_from_api' => '<script>"loader from the API"</script>' );
 
+	/** The reader's script element, with `[file]` for the file's content. */
+	const AROUND_THE_FILE = '#\A<script>\(function \(\) \{\n\[file\]\nwindow\.gtmServerSideConsentReader = stapeConsentReader\((.+)\);\n\}\)\(\);</script>\n\z#';
+
 	/** The start of the script that holds GTM back until consent. */
 	const GATE = '<script>!function(){"use strict";var t={window:window,gtmVariable:"dataLayer"';
 
@@ -100,7 +103,9 @@ class ConsentReaderTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The config the only reader of `$html` is started with.
+	 * The config the only reader of `$html` is started with. Around the file,
+	 * the script element holds nothing but the call and the global that hands
+	 * the reader to later scripts.
 	 *
 	 * @param string $html A page.
 	 * @return array{endpoint: string, cookieDomains: string[]}
@@ -108,7 +113,9 @@ class ConsentReaderTest extends WP_UnitTestCase {
 	private function config( $html ) {
 		$readers = $this->readers( $html );
 		$this->assertCount( 1, $readers );
-		$this->assertSame( 1, preg_match( '/= stapeConsentReader\((.+)\);/', $readers[0], $call ) );
+		$around = str_replace( file_get_contents( GTM_SERVER_SIDE_PATH . 'assets/js/consent-reader.js' ), '[file]', $readers[0] );
+		$this->assertMatchesRegularExpression( self::AROUND_THE_FILE, $around );
+		preg_match( self::AROUND_THE_FILE, $around, $call );
 
 		return json_decode( $call[1], true );
 	}
@@ -163,8 +170,6 @@ class ConsentReaderTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Unticked, the page is the ticked one without the reader, byte for byte.
-	 *
 	 * @dataProvider setups_that_wait
 	 *
 	 * @param array $options Plugin options, by name.
@@ -188,8 +193,6 @@ class ConsentReaderTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Setups in which `_sbp` does not wait for consent.
-	 *
 	 * @return array<string, array{array}>
 	 */
 	public function setups_without_a_reader() {
@@ -280,19 +283,12 @@ class ConsentReaderTest extends WP_UnitTestCase {
 		);
 	}
 
-	/**
-	 * On a single-domain site `_sbp` is deleted on the Site Address's host
-	 * and every domain above it.
-	 */
-	public function test_a_single_domain_deletes_the_cookie_on_the_site_address(): void {
+	public function test_a_single_domain_deletes_the_cookie_on_the_site_address_and_its_parents(): void {
 		$this->use_site_address( 'https://www.shop.com' );
 
 		$this->assertSame( array( '.www.shop.com', '.shop.com' ), $this->config( $this->head_on( 'www.shop.com', self::WAITING ) )['cookieDomains'] );
 	}
 
-	/**
-	 * A Site Address cannot end the reader's script element.
-	 */
 	public function test_a_site_address_with_markup_stays_inside_the_script(): void {
 		$this->use_site_address( 'https://shop.com/</script><script>alert(1)</script><!--' );
 
@@ -304,8 +300,6 @@ class ConsentReaderTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Gives the site another Site Address.
-	 *
 	 * @param string $home The Site Address.
 	 * @return void
 	 */

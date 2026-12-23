@@ -101,8 +101,8 @@ class GTM_Server_Side_Tracking_Code {
 	}
 
 	/**
-	 * Print the script that sets `_sbp` once the visitor gives marketing
-	 * consent and deletes it when they refuse.
+	 * Print the script that sets and deletes `_sbp` by the visitor's
+	 * marketing consent.
 	 *
 	 * It has a script element of its own, so an error in it cannot stop GTM.
 	 * A later script can wait for `_sbp` with whenSettled() of

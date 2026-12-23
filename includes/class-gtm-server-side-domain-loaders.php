@@ -98,8 +98,8 @@ class GTM_Server_Side_Domain_Loaders {
 
 	/**
 	 * Brings the rows' loaders up to date with a save that changed the
-	 * toggle, the rows or Same Origin, then purges the page caches, as the
-	 * shutdown action.
+	 * toggle, the rows or Same Origin, then purges the page caches if the
+	 * save changes what pages print, as the shutdown action.
 	 *
 	 * @return void
 	 */
@@ -120,10 +120,10 @@ class GTM_Server_Side_Domain_Loaders {
 
 	/**
 	 * Whether cached pages may differ from what the save makes a page print.
-	 * With "Wait for marketing consent" ticked before or after the save,
-	 * every watched option can add or remove the consent reader. Otherwise
-	 * only the domain rows' setup counts, and only while multiple domains
-	 * are on, or were before the save.
+	 * With "Wait for marketing consent" ticked before or after the save, any
+	 * watched change counts, even one that leaves the consent reader as it
+	 * is. Otherwise only the domain rows' setup counts, and only while
+	 * multiple domains are on, or were before the save.
 	 *
 	 * @param array<string, mixed> $before The watched options' values before the save, by option name.
 	 * @return bool

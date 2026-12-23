@@ -301,15 +301,12 @@ class PageCachesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * With "Wait for marketing consent" ticked, a save that decides whether a
-	 * page prints the consent reader purges, multiple domains on or off.
-	 *
-	 * @dataProvider saves_that_decide_on_the_consent_reader
+	 * @dataProvider saves_of_cookie_keeper_and_placement
 	 *
 	 * @param string                $toggle The multiple domains option.
 	 * @param array<string, string> $save   The options the save changes, by name.
 	 */
-	public function test_with_wait_for_marketing_consent_ticked_a_save_that_adds_or_removes_the_reader_purges_every_page_cache_once( $toggle, $save ): void {
+	public function test_with_wait_for_marketing_consent_ticked_cookie_keeper_and_placement_purge_every_page_cache_once( $toggle, $save ): void {
 		$this->start_from( $toggle, 'yes' );
 
 		foreach ( $save as $option => $value ) {
@@ -321,10 +318,9 @@ class PageCachesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Unticked, no page prints the reader, so the same saves purge nothing,
-	 * as before the option.
+	 * Unticked, no page prints the reader.
 	 *
-	 * @dataProvider saves_that_decide_on_the_consent_reader
+	 * @dataProvider saves_of_cookie_keeper_and_placement
 	 *
 	 * @param string                $toggle The multiple domains option.
 	 * @param array<string, string> $save   The options the save changes, by name.
@@ -341,12 +337,12 @@ class PageCachesTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Saves that change whether a page prints the consent reader, with
-	 * multiple domains on and off.
+	 * Saves that change Cookie Keeper, Placement or both, with multiple
+	 * domains on and off.
 	 *
 	 * @return array<string, array{string, array<string, string>}>
 	 */
-	public function saves_that_decide_on_the_consent_reader() {
+	public function saves_of_cookie_keeper_and_placement() {
 		$saves = array(
 			'Cookie Keeper'                   => array( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER => '' ),
 			'placement Disable'               => array( GTM_SERVER_SIDE_FIELD_PLACEMENT => 'disable' ),
@@ -400,7 +396,7 @@ class PageCachesTest extends WP_UnitTestCase {
 		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
 	}
 
-	public function test_a_save_that_leaves_the_reader_alone_purges_nothing_with_wait_for_marketing_consent_ticked(): void {
+	public function test_with_wait_for_marketing_consent_ticked_a_changed_web_gtm_id_purges_nothing(): void {
 		$this->start_from( '', 'yes' );
 
 		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-OTHER' );

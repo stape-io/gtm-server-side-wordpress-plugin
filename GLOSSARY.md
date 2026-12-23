@@ -35,6 +35,12 @@ is granted. "Wait for marketing consent" makes `_sbp` wait for it; it is one
 setting for the whole site, not part of a domain's setup.
 _Avoid_: ad consent, cookie consent
 
+**Consent reader**:
+The script in the page's head that reads the visitor's marketing consent and
+sets or deletes `_sbp` by it, while "Wait for marketing consent" is in effect.
+All Stape CMS plugins share it.
+_Avoid_: consent script, consent gate (that one holds GTM back)
+
 ### Same Origin
 
 **Same Origin**:
