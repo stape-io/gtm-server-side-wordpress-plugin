@@ -130,6 +130,7 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 		$this->assertCount( 1, $this->cookies_set_by_post( self::ADMINS_EXCLUDED + self::TICKED ), 'a logged-out visitor' );
 	}
 
+	// bbPress stores a member's forum role on set_current_user, here before the theme registers its roles.
 	public function test_a_post_sets_the_current_user_only_while_roles_are_excluded(): void {
 		$url = GTM_Server_Side_Cookie_Keeper_Endpoint::url();
 

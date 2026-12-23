@@ -808,8 +808,7 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * The cookie domain and each domain above it, down to two labels: `.www.fr.shop.com`,
-	 * `.fr.shop.com`, `.shop.com`.
+	 * The cookie domain and each domain above it, down to two labels.
 	 *
 	 * @return string[]
 	 */
