@@ -812,7 +812,7 @@ class GTM_Server_Side_Helpers {
 	 *
 	 * @return string[]
 	 */
-	public static function cookie_domain_and_parents() {
+	private static function cookie_domain_and_parents() {
 		return self::domain_and_parents( self::get_default_cookie_options()['domain'] );
 	}
 

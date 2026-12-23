@@ -493,8 +493,8 @@ plugin's requests to Stape, recording what it sends - is a test plugin in
   nothing leaves the machine. A request sent with no test's cookie (cron, a
   `requestUtils` REST call) isn't recorded: what a case does as the store
   admin goes through the test's own browser, after `loginAsAdmin()`.
-- **The page cache plugins a multi-domain save purges** (WP Super Cache, WP
-  Rocket, LiteSpeed Cache, W3 Total Cache) are stood in for by
+- **The page cache plugins a save of the General tab can purge** (WP Super
+  Cache, WP Rocket, LiteSpeed Cache, W3 Total Cache) are stood in for by
   `page-cache-stand-in.php` while the stored option
   `gtm_server_side_e2e_page_cache_stand_in` is `yes`. Each purge adds a line
   to `gtm_server_side_e2e_page_cache_purges`, WP Rocket's with the URLs it
