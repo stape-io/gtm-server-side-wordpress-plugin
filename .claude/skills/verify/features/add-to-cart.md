@@ -32,7 +32,7 @@ Preconditions:
 - **Product form.** Run
   `node .claude/skills/verify/scripts/journey.mjs atc-form goto=<permalink> 'click=css:form.cart > button:/add to cart/i' expect=add_to_cart quiet=2000 count=add_to_cart=1 goto=/cart/ expect=view_cart count=add_to_cart=1`.
   One `add_to_cart_stape` across both pages; the cart page lists the product.
-- **Quantity.** Same, with `fill='Product quantity=3'` before the click: the
+- **Quantity.** Same, with `fill='/ quantity$/=3'` before the click: the
   item's `quantity` is 3 and `value` is three times the price.
 - **Grid button.** Run
   `node .claude/skills/verify/scripts/journey.mjs atc-grid goto='/shop/?orderby=date' 'click=listitem:<name> > button:/add to cart/i' expect=add_to_cart quiet=2000 count=add_to_cart=1 goto=/shop/ quiet=1000 count=add_to_cart=1`.

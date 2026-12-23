@@ -27,7 +27,7 @@ Preconditions:
 
 - **Empty cart.** Run
   `node .claude/skills/verify/scripts/journey.mjs cart-empty goto=/cart/ quiet=1000 count=view_cart=0`.
-  `final.png` shows "Your cart is currently empty!".
+  `final.png` shows "Your cart is empty".
 - **View cart.** Run
   `node .claude/skills/verify/scripts/journey.mjs view-cart goto='/shop/?add-to-cart=<id>' expect=add_to_cart goto=/cart/ expect=view_cart quiet=1000 count=view_cart=1`.
   `cart_quantity` is 1 and `cart_total` is the price.
