@@ -809,13 +809,13 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * `$domain` and each domain above it, down to two labels: `.www.fr.shop.com`,
-	 * `.fr.shop.com`, `.shop.com`.
+	 * The domain the plugin's cookies are set for and each domain above it,
+	 * down to two labels: `.www.fr.shop.com`, `.fr.shop.com`, `.shop.com`.
 	 *
-	 * @param string $domain A cookie domain with its leading dot.
 	 * @return string[]
 	 */
-	private static function cookie_domain_and_parents( $domain ) {
+	public static function cookie_domain_and_parents() {
+		$domain  = self::get_default_cookie_options()['domain'];
 		$domains = array( $domain );
 		$labels  = explode( '.', ltrim( $domain, '.' ) );
 		while ( count( $labels ) > 2 ) {
@@ -853,7 +853,7 @@ class GTM_Server_Side_Helpers {
 	 */
 	public static function javascript_delete_cookie( $name ) {
 		$options = self::get_default_cookie_options();
-		$domains = self::cookie_domain_and_parents( $options['domain'] );
+		$domains = self::cookie_domain_and_parents();
 		?>
 			<script>
 				<?php foreach ( $domains as $domain ) : ?>

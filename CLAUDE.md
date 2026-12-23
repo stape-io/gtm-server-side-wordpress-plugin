@@ -19,8 +19,8 @@ dataLayer.
   (`.wp-env.phpunit.json`, port 8887, Docker). It starts that site when needed
   and runs `composer install` there; pass PHPUnit arguments after `--`, e.g.
   `npm run test:php -- --filter PluginTest`. Tests seed plugin options with
-  `update_option()`; `CookieKeeperEndpointTest` sends them in a header with each
-  request to the real site.
+  `update_option()`; those that use `fixtures/site-requests.php` send them in a
+  header with each request to the real site.
 
 ## Release flow
 
@@ -42,3 +42,4 @@ an `export-ignore` line in `.gitattributes`.
 | The release package holds only runtime files | `npm run check:release` (allowlist `RUNTIME` in `bin/check-release.mjs`) |
 | Each e2e test title ends with its Testomat `@T` id | `playwright/valid-title` in `eslint.config.mjs` (`npm run lint:e2e`) |
 | The committed service-worker bundle matches `assets/src` | "Built bundle matches assets/src" step in CI |
+| `assets/js/consent-reader.js` is an unedited copy of the reader all Stape CMS plugins share: a fix goes into the shared file, which then replaces this one whole | Review |

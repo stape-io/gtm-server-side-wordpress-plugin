@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  * setup's loader stays with GTM_Server_Side_Customer_Loader_Handler::refresh().
  *
  * It also purges the page caches after a save that changes what the pages
- * print, a change of "Wait for marketing consent" included.
+ * print, the consent reader included.
  */
 class GTM_Server_Side_Domain_Loaders {
 	/**
@@ -41,6 +41,16 @@ class GTM_Server_Side_Domain_Loaders {
 	);
 
 	/**
+	 * The options whose change purges the page caches only while "Wait for
+	 * marketing consent" is ticked: with it, they decide whether a page
+	 * prints the consent reader.
+	 */
+	const CONSENT_READER_OPTIONS = array(
+		GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER,
+		GTM_SERVER_SIDE_FIELD_PLACEMENT,
+	);
+
+	/**
 	 * Watches a save of the General tab, so that the request's shutdown
 	 * fetches the loaders of the rows it changed and purges the page caches.
 	 *
@@ -48,7 +58,7 @@ class GTM_Server_Side_Domain_Loaders {
 	 */
 	public static function watch_saves() {
 		self::$before_save = array();
-		foreach ( array_merge( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT ), self::SAME_ORIGIN_OPTIONS ) as $option ) {
+		foreach ( array_merge( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT ), self::CONSENT_READER_OPTIONS, self::SAME_ORIGIN_OPTIONS ) as $option ) {
 			add_action( 'update_option_' . $option, array( self::class, 'remember_before_save' ), 10, 3 );
 			add_action( 'add_option_' . $option, array( self::class, 'remember_added' ), 10, 2 );
 		}
@@ -88,9 +98,8 @@ class GTM_Server_Side_Domain_Loaders {
 
 	/**
 	 * Brings the rows' loaders up to date with a save that changed the
-	 * toggle, the rows or Same Origin, then purges the page caches, as the
-	 * shutdown action. While multiple domains were off before the save and
-	 * still are, only a change of "Wait for marketing consent" purges.
+	 * toggle, the rows or Same Origin, then purges the page caches if the
+	 * save changes what pages print, as the shutdown action.
 	 *
 	 * @return void
 	 */
@@ -102,11 +111,30 @@ class GTM_Server_Side_Domain_Loaders {
 		self::$before_save = array();
 
 		self::fetch_changed( $before );
-		if ( self::is_on() || self::was_on( $before ) || array_key_exists( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, $before ) ) {
+		if ( self::changes_pages( $before ) ) {
 			GTM_Server_Side_Helpers::finish_response();
 			$rows_before = $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] ?? array();
 			self::purge_page_caches( is_array( $rows_before ) ? array_keys( $rows_before ) : array() );
 		}
+	}
+
+	/**
+	 * Whether cached pages may differ from what the save makes a page print.
+	 * With "Wait for marketing consent" ticked before or after the save, any
+	 * watched change counts, even one that leaves the consent reader as it
+	 * is. Otherwise only the domain rows' setup counts, and only while
+	 * multiple domains are on, or were before the save.
+	 *
+	 * @param array<string, mixed> $before The watched options' values before the save, by option name.
+	 * @return bool
+	 */
+	private static function changes_pages( array $before ) {
+		$waits  = get_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT );
+		$waited = $before[ GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT ] ?? $waits;
+		if ( in_array( GTM_SERVER_SIDE_FIELD_VALUE_YES, array( $waited, $waits ), true ) ) {
+			return true;
+		}
+		return ( self::is_on() || self::was_on( $before ) ) && array_diff_key( $before, array_flip( self::CONSENT_READER_OPTIONS ) );
 	}
 
 	/**
