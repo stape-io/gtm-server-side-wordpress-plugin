@@ -118,20 +118,21 @@ export class ProductPage {
 	}
 
 	/**
-	 * Sets the quantity of one child of a grouped product. Every child's field
-	 * is named "Product quantity", so the row is found by the child's link.
+	 * Sets the quantity of one child of a grouped product: the only number
+	 * field in the child's row, which is found by the child's link.
 	 */
 	async setGroupedQuantity( child: CreatedProduct, quantity: number ): Promise< void > {
 		// eslint-disable-next-line playwright/no-raw-locators -- the children are rows of WooCommerce core's grouped table, which has role=presentation and so no rows to find by role.
 		const rows = this.form().locator( 'tr.woocommerce-grouped-product-list-item' );
 		await rows
 			.filter( { has: this.page.getByRole( 'link', { name: child.name, exact: true } ) } )
-			.getByRole( 'spinbutton', { name: 'Product quantity' } )
+			.getByRole( 'spinbutton' )
 			.fill( String( quantity ) );
 	}
 
+	/** Fills the form's only number field; its label changes between WooCommerce releases. */
 	async setQuantity( quantity: number ): Promise< void > {
-		await this.form().getByLabel( 'Product quantity' ).fill( String( quantity ) );
+		await this.form().getByRole( 'spinbutton' ).fill( String( quantity ) );
 	}
 
 	/**

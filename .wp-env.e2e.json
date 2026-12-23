@@ -1,10 +1,10 @@
 {
-  "core": "https://wordpress.org/wordpress-7.1.2.zip",
+  "core": "https://wordpress.org/wordpress-7.2.zip",
   "phpVersion": "8.4",
   "port": 8889,
   "testsEnvironment": false,
   "plugins": [
-    "https://downloads.wordpress.org/plugin/woocommerce.11.1.2.zip",
+    "https://downloads.wordpress.org/plugin/woocommerce.11.4.1.zip",
     "."
   ],
   "themes": [
