@@ -7,6 +7,8 @@ const GATED_LOADER = '<script type="text/plain" id="custom-loader">';
 
 const COOKIE_REQUEST = 'gtm_server_side_cookie_keeper=1';
 
+const STEP_FAR_BELOW_COOKIE_WAIT_LIMIT_MS = 10;
+
 const WAITS_FOR_CONSENT = {
 	placement: 'gtm_consent',
 	webContainerUrl: SGTM_URL,
@@ -205,9 +207,8 @@ test( 'With "Wait for marketing consent" on, granting ad_storage loads GTM exact
 
 	answerCookieRequest();
 	expect( ( await storefrontPage.responseTo( COOKIE_REQUEST ) ).status ).toBe( 204 );
-	// Small steps, so that the 1.5 s limit is not what starts GTM.
 	await expect.poll( async () => {
-		await storefrontPage.runTimersFor( 10 );
+		await storefrontPage.runTimersFor( STEP_FAR_BELOW_COOKIE_WAIT_LIMIT_MS );
 		return storefrontPage.scriptType( 'custom-loader' );
 	} ).toBe( 'text/javascript' );
 	await expect.poll( () => storefrontPage.requestedUrls( SGTM_URL ) ).toHaveLength( 1 );

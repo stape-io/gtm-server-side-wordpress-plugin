@@ -27,8 +27,8 @@ type StoreOptionValues = {
 	/**
 	 * The General tab's GTM placement: `code` ("Add web GTM script onto every
 	 * page") on the baseline store, `gtm_consent`, `plugin` (GTM4WP) or
-	 * `disable`. Nothing runs when it is saved, and the plugin reads it on
-	 * every request, when it loads (GTM_Server_Side_Tracking_Code::init()).
+	 * `disable`. Saving it at most purges the page caches, and the plugin reads
+	 * it on every request, when it loads (GTM_Server_Side_Tracking_Code::init()).
 	 */
 	placement: 'code' | 'gtm_consent' | 'plugin' | 'disable';
 	/**
