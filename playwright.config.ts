@@ -29,6 +29,10 @@ export default defineConfig( {
 	outputDir: './tests/e2e/test-results',
 	fullyParallel: true,
 	forbidOnly: !! process.env.CI,
+	// Ends a hung run while CI can still upload the report. A healthy run takes
+	// 7 to 10 minutes: one case waits 5 on its own, and the nightly run's
+	// random order can start it last.
+	globalTimeout: process.env.CI ? 20 * 60_000 : 0,
 	retries: process.env.CI ? 1 : 0,
 	// Retries run at the end, one at a time, so a test that failed because of
 	// load from its neighbours gets its second attempt on a quiet site.
