@@ -210,9 +210,9 @@ class GTM_Server_Side_Tracking_Code {
 	 * In the gate `s` is the consent state by key, and `i` releases GTM if the
 	 * state allows it. GTM waits from an `ad_storage` grant until the consent
 	 * reader's request for `_sbp` is over, whatever its result, 1.5 seconds at
-	 * most. A denial ends the wait, and a grant after it starts a new one. With
-	 * nothing to wait for, finish() runs, and releases GTM, inside the call
-	 * that starts the wait.
+	 * most. A denial ends the wait, and a grant after it starts a new one. If
+	 * `_sbp` exists or the reader is broken, finish() releases GTM before
+	 * waitsForCookie() returns.
 	 *
 	 * @return string
 	 */

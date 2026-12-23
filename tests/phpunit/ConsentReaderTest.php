@@ -103,7 +103,8 @@ class ConsentReaderTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The gate as a page without the reader holds it.
+	 * The gate from before it could wait for `_sbp`, frozen. Update it only when
+	 * the gate changes on purpose.
 	 *
 	 * @return string
 	 */
@@ -225,6 +226,7 @@ class ConsentReaderTest extends WP_UnitTestCase {
 		$this->assertSame( $gated ? 1 : 0, substr_count( $page, $asks ) );
 		if ( $gated ) {
 			$this->assertStringContainsString( $asks, $this->gate( $page ) );
+			$this->assertStringContainsString( 'r||waitsForCookie()||', $this->gate( $page ) );
 		}
 	}
 
