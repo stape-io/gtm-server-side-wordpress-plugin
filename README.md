@@ -6,7 +6,7 @@
 
 **Tested up to:** 7.1.0
 
-**Stable tag:** 2.3.12
+**Stable tag:** 2.4.0
 
 **License:** GPLv2 or later
 
@@ -93,6 +93,15 @@ When you save a change to "Use multiple domains" or to a domain row, the plugin 
 
 <details>
   <summary>Version 2 changelog</summary>
+
+## 2.4.0
+- New (Beta): "Use multiple domains" on the General tab. A site that serves languages on their own domains through WPML, Polylang or TranslatePress can give each domain its own Web GTM ID, Server GTM container URL, Stape container ID and Cookie Keeper. Domains are listed automatically from the multilingual plugin. Off by default; a domain left empty, and every domain while the setting is off, keeps the site's main setup.
+- New: with multiple domains on, each domain gets its own custom loader, disguised GTM ID and identifier, and its `_sbp` cookie on its own domain. A loader error shows in that domain's row only.
+- New: with Same Origin on, GTM loads through the proxy path on every listed domain, and the domains table tests the proxy on each domain.
+- New: placement "Update existing web GTM script" (GTM4WP) uses the visitor's domain setup.
+- New: after a multiple-domains change, the plugin purges WP Super Cache, WP Rocket, LiteSpeed Cache and W3 Total Cache, so no domain keeps a cached page with another domain's snippet. The Cloudflare zone is not purged.
+- Same Origin is no longer marked Beta.
+- Fixed the Same Origin proxy path answering 404, so GTM did not load, after Same Origin was saved for the first time on a site. Until now it took a second save or re-saving the permalinks.
 
 ## 2.3.12
 - New: a `view_item` event is pushed when the shopper picks a variation on a variable product page, with the chosen variation as the item.
