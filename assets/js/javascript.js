@@ -480,7 +480,7 @@ var pluginGtmServerSide = {
 			}
 		}
 
-		if ( 'yes' === varGtmServerSide.is_custom_event_name ) {
+		if ( this.canFetchCartState() ) {
 			this._sendStateCartDataAjax( eventData );
 
 			return;
@@ -547,7 +547,7 @@ var pluginGtmServerSide = {
 			}
 		}
 
-		if ( 'yes' === varGtmServerSide.is_custom_event_name ) {
+		if ( this.canFetchCartState() ) {
 			this._pushWithStateCartData( eventData );
 
 			return;
@@ -1005,7 +1005,7 @@ var pluginGtmServerSide = {
 			}
 		}
 
-		if ( 'add_to_cart' === event && 'yes' === varGtmServerSide.is_custom_event_name ) {
+		if ( 'add_to_cart' === event && this.canFetchCartState() ) {
 			this._pushWithStateCartData( eventData, onPushed );
 
 			return;
@@ -1044,6 +1044,15 @@ var pluginGtmServerSide = {
 			return event_name + varGtmServerSide.DATA_LAYER_CUSTOM_EVENT_NAME;
 		}
 		return event_name;
+	},
+
+	/**
+	 * Shared pages keep the event suffix but have no visitor nonce.
+	 *
+	 * @return {boolean}
+	 */
+	canFetchCartState: function() {
+		return 'yes' === varGtmServerSide.is_custom_event_name && !! varGtmServerSide.security;
 	},
 
 	/**

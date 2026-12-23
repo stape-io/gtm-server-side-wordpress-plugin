@@ -34,7 +34,7 @@ class GTM_Server_Side_Event_ViewCart {
 	 * @return void
 	 */
 	public function wp_footer() {
-		if ( ! is_cart() ) {
+		if ( ! is_cart() || GTM_Server_Side_Helpers::is_page_cached() ) {
 			return;
 		}
 

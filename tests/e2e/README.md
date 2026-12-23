@@ -454,7 +454,8 @@ plugin's requests to Stape, recording what it sends - is a test plugin in
   fixture, which sets its cookie: `flatRateShipping()`
   (`flat-rate-shipping.php`), `markOrderConfirmationPage()` for a shop's own
   thank-you page (`order-confirmation-page.php`, in place of a case's
-  store-wide filter), `endEmailVerificationGrace()`, for a guest order
+  store-wide filter), `enablePageCache()` to flag shared pages
+  (`page-cache.php`), `endEmailVerificationGrace()`, for a guest order
   link opened more than 10 minutes later (`email-verification-grace.php`),
   `consentPlatform()`, a consent platform whose stored choice is in the
   dataLayer before the plugin's consent script (`consent-platform.php`), and

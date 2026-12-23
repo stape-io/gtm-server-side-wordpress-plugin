@@ -51,6 +51,10 @@ class GTM_Server_Side_Event_Login {
 	 * @return void
 	 */
 	public function wp_footer() {
+		if ( GTM_Server_Side_Helpers::is_page_cached() ) {
+			return;
+		}
+
 		if ( ! GTM_Server_Side_Helpers::exists_session( self::CHECK_NAME, GTM_SERVER_SIDE_FIELD_VALUE_YES ) ) {
 			return;
 		}

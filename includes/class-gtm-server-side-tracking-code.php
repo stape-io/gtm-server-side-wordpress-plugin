@@ -45,7 +45,9 @@ class GTM_Server_Side_Tracking_Code {
 			return;
 		}
 
-		$this->print_login_state( is_user_logged_in() );
+		if ( ! GTM_Server_Side_Helpers::is_page_cached() ) {
+			$this->print_login_state( is_user_logged_in() );
+		}
 
 		if ( GTM_Server_Side_Helpers::is_enable_placement_gtm_consent() ) {
 			$this->print_gtm_consent_loader();
