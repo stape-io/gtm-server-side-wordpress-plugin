@@ -42,7 +42,13 @@ _Avoid_: ad consent, cookie consent
 The script in the page's head that reads the visitor's marketing consent and
 sets or deletes `_sbp` by it, while "Wait for marketing consent" is in effect.
 All Stape CMS plugins share it.
-_Avoid_: consent script, consent gate (that one holds GTM back)
+_Avoid_: consent script, consent gate
+
+**Consent gate**:
+The script that holds GTM back with the placement "Load GTM with consent" until
+the visitor grants `ad_storage` or `analytics_storage`. While the consent reader
+is on the page, it also waits for `_sbp`, 1.5 seconds at most.
+_Avoid_: consent loader, consent script
 
 ### Same Origin
 

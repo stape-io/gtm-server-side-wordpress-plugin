@@ -4,8 +4,7 @@ import { holdGtmUntilConsent, MAX_COOKIE_WAIT_MS, type ConsentReader, type GateW
 const GRANTED = 'granted';
 const DENIED = 'denied';
 
-/** A page with the held GTM snippet: only what the gate touches. */
-function fakePage( { entries = [] as unknown[], reader = undefined as ConsentReader | undefined, isParsed = true } = {} ) {
+function fakePage( { entries = [] as unknown[], onStart = () => undefined as unknown, reader = undefined as ConsentReader | undefined, isParsed = true } = {} ) {
 	let loader: unknown = null;
 	let onParsed: () => void = () => undefined;
 	const starts: string[] = [];
@@ -24,6 +23,7 @@ function fakePage( { entries = [] as unknown[], reader = undefined as ConsentRea
 				replaceChild: ( clone: { type: string } ) => {
 					loader = clone;
 					starts.push( clone.type );
+					onStart();
 				},
 			},
 		};
@@ -54,7 +54,6 @@ function fakePage( { entries = [] as unknown[], reader = undefined as ConsentRea
 	};
 }
 
-/** A reader whose request for `_sbp` ends when the test says so. */
 function fakeReader() {
 	const callbacks: Array<() => void> = [];
 
@@ -139,6 +138,23 @@ describe( 'the consent gate', () => {
 
 		expect( page.push( 'second', 'third' ) ).toBe( 3 );
 		expect( [ ...page.dataLayer ] ).toEqual( [ 'first', 'second', 'third' ] );
+	} );
+
+	it( 'has the granting command in the dataLayer before GTM starts', () => {
+		const entries: unknown[] = [];
+		const page = fakePage( { entries, onStart: () => entries.push( { event: 'gtm.js' } ) } );
+		page.consent( 'update', { ad_storage: GRANTED } );
+
+		expect( [ ...entries ] ).toEqual( [ [ 'consent', 'update', { ad_storage: GRANTED } ], { event: 'gtm.js' } ] );
+	} );
+
+	it( 'keeps the state of a key that a later command leaves out', () => {
+		const page = fakePage( { entries: [ [ 'consent', 'default', { analytics_storage: GRANTED } ] ], isParsed: false } );
+		page.consent( 'update', { ad_storage: DENIED } );
+		page.parseLoader();
+		page.finishParsing();
+
+		expect( page.starts ).toEqual( STARTED_ONCE );
 	} );
 
 	it( 'waits for the rest of the page when the grant comes before the loader is parsed', () => {
@@ -232,6 +248,30 @@ describe( 'the consent gate with "Wait for marketing consent" on', () => {
 		expect( page.starts ).toEqual( [] );
 
 		page.consent( 'update', { ad_storage: GRANTED } );
+		vi.advanceTimersByTime( 1499 );
+		expect( page.starts ).toEqual( [] );
+		vi.advanceTimersByTime( 1 );
+		expect( page.starts ).toEqual( STARTED_ONCE );
+	} );
+
+	it( 'keeps waiting when a grant of only analytics_storage arrives during the wait', () => {
+		const reader = fakeReader();
+		const page = fakePage( { reader } );
+		page.consent( 'update', { ad_storage: GRANTED } );
+		page.consent( 'update', { analytics_storage: GRANTED } );
+		expect( page.starts ).toEqual( [] );
+
+		reader.settle();
+		expect( page.starts ).toEqual( STARTED_ONCE );
+	} );
+
+	it( 'gives the next grant its own 1.5 seconds, although the timer of the cancelled wait still runs', () => {
+		const page = fakePage( { reader: fakeReader() } );
+		page.consent( 'update', { ad_storage: GRANTED } );
+		vi.advanceTimersByTime( 1000 );
+		page.consent( 'update', { ad_storage: DENIED } );
+		page.consent( 'update', { ad_storage: GRANTED } );
+
 		vi.advanceTimersByTime( 1499 );
 		expect( page.starts ).toEqual( [] );
 		vi.advanceTimersByTime( 1 );

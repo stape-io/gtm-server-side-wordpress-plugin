@@ -8,6 +8,7 @@
       "DOM"
     ],
     "strict": true,
+    "alwaysStrict": false,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noEmit": true,

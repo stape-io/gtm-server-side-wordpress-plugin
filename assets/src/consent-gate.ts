@@ -57,7 +57,6 @@ function runLoader( document: Document ): void {
 
 interface CookieWait {
 	isOver: boolean;
-	/** Without this wait GTM would already run. */
 	isAllThatHoldsGtm: boolean;
 }
 
@@ -131,7 +130,9 @@ export function holdGtmUntilConsent( options: { window: GateWindow; gtmVariable:
 		runLoader( page.document );
 	}
 
-	dataLayer.forEach( record );
+	for ( let index = 0; index < dataLayer.length; index++ ) {
+		record( dataLayer[ index ] );
+	}
 	dataLayer.push = function ( ...entries: unknown[] ): number {
 		const length = pushToDataLayer.apply( dataLayer, entries );
 
