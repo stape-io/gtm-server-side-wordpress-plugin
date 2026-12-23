@@ -57,6 +57,7 @@ type StoreOptionValues = {
 	webIdentifier: string;
 	/** `yes` on; `''` is how wp-admin saves the unticked checkbox. */
 	cookieKeeper: 'yes' | '';
+	waitForMarketingConsent: 'yes' | '';
 	/**
 	 * The custom loader fetched from the Stape API, the script the plugin
 	 * prints instead of any snippet. Not set on the baseline store; the plugin
@@ -151,6 +152,7 @@ export const STORE_OPTIONS = {
 	webContainerUrl: 'gtm_server_side_web_container_url',
 	webIdentifier: 'gtm_server_side_web_identifier',
 	cookieKeeper: 'gtm_server_side_cookie_keeper',
+	waitForMarketingConsent: 'gtm_server_side_wait_for_marketing_consent',
 	customLoaderFromApi: 'gtm_server_side_gtm_custom_loader_from_api',
 	sameOriginApiKey: 'gtm_server_side_same_origin_api_key',
 	sameOriginApiKeyOnEveryPage: 'gtm_server_side_same_origin_api_key@every_page',

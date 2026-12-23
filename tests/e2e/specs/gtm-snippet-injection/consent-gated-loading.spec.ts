@@ -5,6 +5,16 @@ const GTM_JS = 'https://www.googletagmanager.com/gtm.js?id=GTM-TESTID';
 
 const GATED_LOADER = '<script type="text/plain" id="custom-loader">';
 
+const COOKIE_REQUEST = 'gtm_server_side_cookie_keeper=1';
+
+const WAITS_FOR_CONSENT = {
+	placement: 'gtm_consent',
+	webContainerUrl: SGTM_URL,
+	webIdentifier: 'abcdefgh',
+	cookieKeeper: 'yes',
+	waitForMarketingConsent: 'yes',
+} as const;
+
 test( 'In consent mode, GTM isn\'t loaded before a consent grant: the loader is `type="text/plain"` and no gtm.js request is made @T7e64098c', async ( {
 	product,
 	storeOptions,
@@ -172,4 +182,67 @@ test( 'A stored grant followed by a later denial doesn\'t load GTM @T83880b28', 
 
 	expect( storefrontPage.requestedUrls( 'gtm.js' ) ).toEqual( [] );
 	expect( ( await dataLayer.entries() ).filter( ( entry ) => entry.event === 'gtm.js' ) ).toHaveLength( 0 );
+} );
+
+test( 'With "Wait for marketing consent" on, granting ad_storage loads GTM exactly once, after the request for _sbp is answered @T1693f05b', async ( {
+	loaderCache,
+	product,
+	storeOptions,
+	storefrontPage,
+	dataLayer,
+} ) => {
+	await loaderCache.isolate();
+	await storeOptions( WAITS_FOR_CONSENT );
+	await storefrontPage.goto( product.permalink );
+	await storefrontPage.pauseTimers();
+	const answerCookieRequest = await storefrontPage.holdRequests( COOKIE_REQUEST );
+
+	await storefrontPage.gtag( 'consent', 'update', { ad_storage: 'granted' } );
+	await storefrontPage.runTimersFor( 500 );
+	await expect.poll( () => storefrontPage.requestedUrls( COOKIE_REQUEST ) ).toHaveLength( 1 );
+	expect( await storefrontPage.scriptType( 'custom-loader' ) ).toBe( 'text/plain' );
+	expect( await dataLayer.entriesWith( 'gtm.start' ) ).toEqual( [] );
+
+	answerCookieRequest();
+	expect( ( await storefrontPage.responseTo( COOKIE_REQUEST ) ).status ).toBe( 204 );
+	await expect.poll( async () => {
+		await storefrontPage.runTimersFor( 10 );
+		return storefrontPage.scriptType( 'custom-loader' );
+	} ).toBe( 'text/javascript' );
+	await expect.poll( () => storefrontPage.requestedUrls( SGTM_URL ) ).toHaveLength( 1 );
+	expect( await storefrontPage.cookie( '_sbp' ) ).toBeDefined();
+
+	await storefrontPage.runTimersFor( 2000 );
+	expect( ( await dataLayer.entries() ).filter( ( entry ) => entry.event === 'gtm.js' ) ).toHaveLength( 1 );
+	expect( storefrontPage.requestedUrls( SGTM_URL ) ).toHaveLength( 1 );
+	expect( storefrontPage.requestedUrls( COOKIE_REQUEST ) ).toHaveLength( 1 );
+} );
+
+test( 'With "Wait for marketing consent" on, GTM loads exactly once 1.5 s after the grant when the request for _sbp gets no answer @T3c6b77b9', async ( {
+	loaderCache,
+	product,
+	storeOptions,
+	storefrontPage,
+	dataLayer,
+} ) => {
+	await loaderCache.isolate();
+	await storeOptions( WAITS_FOR_CONSENT );
+	await storefrontPage.goto( product.permalink );
+	await storefrontPage.pauseTimers();
+	await storefrontPage.holdRequests( COOKIE_REQUEST );
+
+	await storefrontPage.gtag( 'consent', 'update', { ad_storage: 'granted' } );
+	await storefrontPage.runTimersFor( 1400 );
+	await expect.poll( () => storefrontPage.requestedUrls( COOKIE_REQUEST ) ).toHaveLength( 1 );
+	expect( await storefrontPage.scriptType( 'custom-loader' ) ).toBe( 'text/plain' );
+	expect( await dataLayer.entriesWith( 'gtm.start' ) ).toEqual( [] );
+
+	await storefrontPage.runTimersFor( 300 );
+	expect( await storefrontPage.scriptType( 'custom-loader' ) ).toBe( 'text/javascript' );
+	await expect.poll( () => storefrontPage.requestedUrls( SGTM_URL ) ).toHaveLength( 1 );
+
+	await storefrontPage.runTimersFor( 2000 );
+	expect( ( await dataLayer.entries() ).filter( ( entry ) => entry.event === 'gtm.js' ) ).toHaveLength( 1 );
+	expect( storefrontPage.requestedUrls( SGTM_URL ) ).toHaveLength( 1 );
+	expect( await storefrontPage.cookie( '_sbp' ) ).toBeUndefined();
 } );

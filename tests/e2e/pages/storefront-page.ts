@@ -135,6 +135,32 @@ export class StorefrontPage {
 		}, entry );
 	}
 
+	/** Holds back every request whose URL contains `filter` until the returned function is called. */
+	async holdRequests( filter: string ): Promise< () => void > {
+		let letThrough = () => {};
+		const held = new Promise< void >( ( resolve ) => {
+			letThrough = resolve;
+		} );
+		await this.page.route(
+			( url ) => url.href.includes( filter ),
+			async ( route ) => {
+				await held;
+				await route.continue();
+			}
+		);
+		return letThrough;
+	}
+
+	/** Stops the page's timers; from then on only runTimersFor() moves them. */
+	async pauseTimers(): Promise< void > {
+		await this.page.clock.install();
+		await this.page.clock.pauseAt( Date.now() + 1000 );
+	}
+
+	async runTimersFor( milliseconds: number ): Promise< void > {
+		await this.page.clock.runFor( milliseconds );
+	}
+
 	/**
 	 * The URLs the page goto() opened requested that contain `filter`, as
 	 * DevTools → Network lists them with that filter. A snapshot: the scripts
