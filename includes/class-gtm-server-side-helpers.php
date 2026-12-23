@@ -817,8 +817,7 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Every domain a cookie of this visitor can be on, also one set before a
-	 * change of the domain settings.
+	 * Every domain the visitor can have `_sbp` on, whatever the settings were.
 	 *
 	 * @return string[]
 	 */

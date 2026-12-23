@@ -245,13 +245,13 @@ class GTM_Server_Side_Domain_Resolver {
 	public static function host_header() {
 		$raw = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
 		/**
-		 * Filters the host the domain rows are matched against, for a proxy
-		 * that rewrites the Host header. Hook it before `plugins_loaded`.
+		 * Filters the request's host, for a proxy that rewrites the Host
+		 * header. Hook it before `plugins_loaded`.
 		 *
 		 * @param string $raw The request's Host header.
 		 */
 		$raw = trim( (string) apply_filters( 'gtm_server_side_request_host', (string) $raw ) );
-		if ( ! preg_match( '/^[^\s\/\\\\?#@:,\[\]]+(?::\d*)?$/u', $raw ) ) {
+		if ( ! preg_match( '/^[^\s\/\\\\?#@:,;\[\]]{1,253}(?::\d*)?$/u', $raw ) ) {
 			return '';
 		}
 		return GTM_Server_Side_Domain_Rows::normalise_host( $raw );

@@ -272,6 +272,22 @@ class ConsentReaderTest extends WP_UnitTestCase {
 		);
 	}
 
+	/**
+	 * @dataProvider hosts_no_browser_sends
+	 */
+	public function test_a_host_no_browser_sends_stays_out_of_the_script( $host ): void {
+		$this->use_site_address( 'https://shop.com' );
+
+		$this->assertSame( array( '.shop.com' ), $this->reader_config( $this->wp_head_on( $host, self::TICKED ) )['cookieDomains'] );
+	}
+
+	public function hosts_no_browser_sends() {
+		return array(
+			'a cookie attribute'      => array( 'x;max-age=999;domain=.shop.com' ),
+			'longer than a host name' => array( str_repeat( 'a.', 130 ) . 'shop.com' ),
+		);
+	}
+
 	public function test_a_site_address_with_markup_stays_inside_the_script(): void {
 		$this->use_site_address( 'https://shop.com/</script><script>alert(1)</script><!--' );
 
