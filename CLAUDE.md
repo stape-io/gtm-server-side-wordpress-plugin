@@ -41,5 +41,5 @@ an `export-ignore` line in `.gitattributes`.
 | The plugin header `Version:`, `Stable tag` in `README.txt` and `README.md`, and the newest changelog entry in both READMEs name the same version | `npm run check:release` in CI; `deploy.yml` runs it again against the tag before publishing |
 | The release package holds only runtime files | `npm run check:release` (allowlist `RUNTIME` in `bin/check-release.mjs`) |
 | Each e2e test title ends with its Testomat `@T` id | `playwright/valid-title` in `eslint.config.mjs` (`npm run lint:e2e`) |
-| The committed service-worker bundle matches `assets/src` | "Built bundle matches assets/src" step in CI |
-| `assets/js/consent-reader.js` is an unedited copy of the reader all Stape CMS plugins share: a fix goes into the shared file, which then replaces this one whole | Review |
+| The committed service-worker and consent-gate bundles match `assets/src` | "Built bundles match assets/src" step in CI |
+| `assets/js/consent-reader.js` is an unedited copy of the consent reader: every Stape CMS plugin ships the same file. It has no repository of its own yet. A fix goes into the shared file first; its new version then replaces the copy whole in every plugin, here together with `SHARED_READER_SHA1` in the test | `test_the_reader_is_an_unedited_copy_of_the_shared_one` in `tests/phpunit/ConsentReaderTest.php` |

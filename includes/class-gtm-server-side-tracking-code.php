@@ -103,7 +103,12 @@ class GTM_Server_Side_Tracking_Code {
 	 * @return void
 	 */
 	private function print_consent_reader() {
-		$reader = file_get_contents( GTM_SERVER_SIDE_PATH . 'assets/js/consent-reader.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$reader = GTM_Server_Side_Helpers::get_inline_script( 'consent-reader.js' );
+		if ( '' === $reader ) {
+			$this->print_unreadable_script_error( 'consent-reader.js', '_sbp is not set' );
+			return;
+		}
+
 		$config = array(
 			'endpoint'      => GTM_Server_Side_Cookie_Keeper_Endpoint::url(),
 			'cookieDomains' => GTM_Server_Side_Helpers::possible_cookie_domains(),
@@ -176,58 +181,32 @@ class GTM_Server_Side_Tracking_Code {
 	}
 
 	/**
-	 * Print GTM Consent Loader Code.
-	 *
-	 * Releases the `#custom-loader` element printed after it once the latest
-	 * consent state grants `ad_storage` or `analytics_storage`, the way Google
-	 * merges `consent default|update` commands: per key, the last value wins.
-	 * A consent tool that restores a stored grant in `wp_head` before this
-	 * script (CookieYes) is found by the start-up scan, while the element
-	 * isn't parsed yet, so the release then waits for DOMContentLoaded.
+	 * Print the script that holds `#custom-loader` back until consent, built from `assets/src/consent-gate.ts`.
 	 *
 	 * @return void
 	 */
 	private function print_gtm_consent_loader() {
-		$waits = GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent();
+		$gate = GTM_Server_Side_Helpers::get_inline_script( 'consent-gate.js' );
+		if ( '' === $gate ) {
+			// GTM stays held: without the script nothing on the page knows the visitor's consent.
+			$this->print_unreadable_script_error( 'consent-gate.js', 'GTM is not loaded' );
+			return;
+		}
 
-		echo '<script>!function(){"use strict";var t={window:window,gtmVariable:"dataLayer",onConsentGranted:function(){var t,e,n;t="custom-loader",(t=document.getElementById(t))&&"text/plain"===t.type&&(t.type="text/javascript",n=t.cloneNode(!0),null!=(e=t.parentNode))&&e.replaceChild(n,t)}},e=t.window,n=t.gtmVariable,a=t.onConsentGranted,o=e[n]=e[n]||[],s={},r=!1,d=!1,u=o.push;function c(t){var e=t&&"consent"===t[0]&&("default"===t[1]||"update"===t[1])&&t[2];e&&"object"==typeof e&&(e.ad_storage&&(s.ad_storage=e.ad_storage),e.analytics_storage&&(s.analytics_storage=e.analytics_storage))}function i(){r||' . ( $waits ? 'waitsForCookie()||' : '' ) . '"granted"!==s.ad_storage&&"granted"!==s.analytics_storage||(document.getElementById("custom-loader")?(r=!0,a()):"loading"!==document.readyState||d||(d=!0,document.addEventListener("DOMContentLoaded",i)))}' . ( $waits ? $this->cookie_wait_js() : '' ) . 'for(var l=0;l<o.length;l++)c(o[l]);o.push=function(){for(var t=u.apply(o,arguments),e=0;e<arguments.length;e++)c(arguments[e]);return i(),t},i()}();</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo '<script>' . $gate . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	/**
-	 * The part of the consent gate that holds GTM back while `_sbp` is requested.
+	 * Say in the browser console that a script of the plugin is missing from the page.
 	 *
-	 * @return string
+	 * @param  string $name   File name in assets/js.
+	 * @param  string $effect What the page does without it.
+	 * @return void
 	 */
-	private function cookie_wait_js() {
-		return '
-			var MAX_COOKIE_WAIT_MS = 1500;
-			var consentState = s;
-			var releaseGtmIfAllowed = i;
-			var cookieWait = null;
+	private function print_unreadable_script_error( $name, $effect ) {
+		$message = "GTM Server Side: $effect, because assets/js/$name cannot be read. Reinstall the plugin.";
 
-			function waitsForCookie() {
-				if (consentState.ad_storage !== "granted") {
-					cookieWait = null;
-					return false;
-				}
-				if (!cookieWait) startCookieWait();
-				return !cookieWait.over;
-			}
-
-			function startCookieWait() {
-				var thisWait = cookieWait = { over: false };
-				function endWait() {
-					thisWait.over = true;
-					releaseGtmIfAllowed();
-				}
-				setTimeout(endWait, MAX_COOKIE_WAIT_MS);
-				try {
-					window.gtmServerSideConsentReader.whenSettled(endWait);
-				} catch (error) {
-					endWait();
-				}
-			}
-		';
+		echo '<script>console.error(' . wp_json_encode( $message, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES ) . ');</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	/**

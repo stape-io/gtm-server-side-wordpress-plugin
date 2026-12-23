@@ -318,7 +318,7 @@ class GTM_Server_Side_Helpers {
 			return '';
 		}
 
-		$script = self::get_service_worker_patch_script();
+		$script = self::get_inline_script( 'service-worker-patch.js' );
 		if ( '' === $script ) {
 			return '';
 		}
@@ -333,23 +333,22 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Read the built service worker patch, once per request.
+	 * Read a script the plugin prints inline, once per request.
 	 *
-	 * @return string  Bundle contents, or an empty string when it is missing.
+	 * @param  string $name File name in assets/js.
+	 * @return string  Its contents, or an empty string when it cannot be read.
 	 */
-	private static function get_service_worker_patch_script() {
-		static $cache = null;
+	public static function get_inline_script( $name ) {
+		static $cache = array();
 
-		if ( null !== $cache ) {
-			return $cache;
+		if ( ! isset( $cache[ $name ] ) ) {
+			$file = GTM_SERVER_SIDE_PATH . 'assets/js/' . $name;
+
+			// phpcs:ignore WordPress.WP.AlternativeFunctions
+			$cache[ $name ] = is_readable( $file ) ? trim( (string) file_get_contents( $file ) ) : '';
 		}
 
-		$file = GTM_SERVER_SIDE_PATH . 'assets/js/service-worker-patch.js';
-
-		// phpcs:ignore WordPress.WP.AlternativeFunctions
-		$cache = is_readable( $file ) ? trim( (string) file_get_contents( $file ) ) : '';
-
-		return $cache;
+		return $cache[ $name ];
 	}
 
 	/**

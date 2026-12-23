@@ -4,7 +4,7 @@
   "description": "Build tooling for the plugin's inline browser scripts.",
   "scripts": {
     "postinstall": "patch-package --error-on-fail",
-    "build": "tsc -p tsconfig.build.json && esbuild .build/index.js --bundle --format=iife --target=es5 --minify --legal-comments=none --outfile=assets/js/service-worker-patch.js",
+    "build": "tsc -p tsconfig.build.json && esbuild service-worker-patch=.build/index.js consent-gate=.build/consent-gate-index.js --bundle --format=iife --target=es5 --minify --legal-comments=none --outdir=assets/js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:php": "bash bin/phpunit.sh",

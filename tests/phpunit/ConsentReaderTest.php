@@ -13,7 +13,11 @@ class ConsentReaderTest extends Site_Requests_TestCase {
 
 	const READER_SCRIPT_AROUND_FILE = '#\A<script>\(function \(\) \{\n\[file\]\nwindow\.gtmServerSideConsentReader = stapeConsentReader\((.+)\);\n\}\)\(\);</script>\n\z#';
 
-	const GATE_START = '<script>!function(){"use strict";var t={window:window,gtmVariable:"dataLayer"';
+	const READER_FILE = GTM_SERVER_SIDE_PATH . 'assets/js/consent-reader.js';
+
+	const SHARED_READER_SHA1 = 'f81103a25cc0a9e17af9668a4fedc08c5cc254b4';
+
+	const GATE_FILE = GTM_SERVER_SIDE_PATH . 'assets/js/consent-gate.js';
 
 	public function tear_down(): void {
 		unset( $_SERVER['HTTP_HOST'] );
@@ -42,7 +46,7 @@ class ConsentReaderTest extends Site_Requests_TestCase {
 	}
 
 	private function reader_scripts( $html ) {
-		$file = file_get_contents( GTM_SERVER_SIDE_PATH . 'assets/js/consent-reader.js' );
+		$file = trim( file_get_contents( self::READER_FILE ) );
 		preg_match_all( '#<script\b[^>]*>.*?</script>\n?#s', $html, $scripts );
 
 		return array_values(
@@ -55,21 +59,14 @@ class ConsentReaderTest extends Site_Requests_TestCase {
 		);
 	}
 
-	private function gate_that_does_not_wait() {
-		return trim( file_get_contents( __DIR__ . '/fixtures/consent-gate.html' ) );
-	}
-
-	private function gate_script( $html ) {
-		$this->assertSame( 1, substr_count( $html, self::GATE_START ) );
-		$start = strpos( $html, self::GATE_START );
-
-		return substr( $html, $start, strpos( $html, '</script>', $start ) + strlen( '</script>' ) - $start );
+	private function gate() {
+		return '<script>' . trim( file_get_contents( self::GATE_FILE ) ) . '</script>';
 	}
 
 	private function reader_config( $html ) {
 		$readers = $this->reader_scripts( $html );
 		$this->assertCount( 1, $readers );
-		$around = str_replace( file_get_contents( GTM_SERVER_SIDE_PATH . 'assets/js/consent-reader.js' ), '[file]', $readers[0] );
+		$around = str_replace( trim( file_get_contents( self::READER_FILE ) ), '[file]', $readers[0] );
 		$this->assertMatchesRegularExpression( self::READER_SCRIPT_AROUND_FILE, $around );
 		preg_match( self::READER_SCRIPT_AROUND_FILE, $around, $call );
 
@@ -86,7 +83,7 @@ class ConsentReaderTest extends Site_Requests_TestCase {
 		$this->assertStringNotContainsString( $gtm, $readers[0] );
 		$this->assertStringStartsWith( '<script>', $readers[0], 'it runs without consent' );
 
-		$expected = $gated ? array( $readers[0], self::GATE_START, $gtm ) : array( $readers[0], $gtm );
+		$expected = $gated ? array( $readers[0], $this->gate(), $gtm ) : array( $readers[0], $gtm );
 		$places   = array();
 		foreach ( $expected as $piece ) {
 			$this->assertStringContainsString( $piece, $head );
@@ -95,7 +92,7 @@ class ConsentReaderTest extends Site_Requests_TestCase {
 		$sorted = $places;
 		sort( $sorted );
 		$this->assertSame( $sorted, $places );
-		$this->assertSame( $gated, false !== strpos( $page, self::GATE_START ) );
+		$this->assertSame( $gated ? 1 : 0, substr_count( $page, $this->gate() ) );
 	}
 
 	public function setups_that_wait() {
@@ -110,26 +107,13 @@ class ConsentReaderTest extends Site_Requests_TestCase {
 	}
 
 	/** @dataProvider setups_that_wait */
-	public function test_unticked_the_page_differs_only_by_the_reader_and_a_gate_that_does_not_wait( $options, $gtm, $gated ): void {
-		$ticked   = $this->home_page_html( $options );
-		$expected = str_replace( $this->reader_scripts( $ticked )[0], '', $ticked );
-		if ( $gated ) {
-			$expected = str_replace( $this->gate_script( $ticked ), $this->gate_that_does_not_wait(), $expected );
-		}
+	public function test_unticked_the_page_differs_only_by_the_reader( $options ): void {
+		$ticked = $this->home_page_html( $options );
 
-		$this->assertSame( $expected, $this->home_page_html( array( 'gtm_server_side_wait_for_marketing_consent' => '' ) + $options ) );
-	}
-
-	/** @dataProvider setups_that_wait */
-	public function test_only_the_gate_waits_for_the_cookie( $options, $gtm, $gated ): void {
-		$page = $this->home_page_html( $options );
-		$asks = 'window.gtmServerSideConsentReader.whenSettled(';
-
-		$this->assertSame( $gated ? 1 : 0, substr_count( $page, $asks ) );
-		if ( $gated ) {
-			$this->assertStringContainsString( $asks, $this->gate_script( $page ) );
-			$this->assertStringContainsString( 'r||waitsForCookie()||', $this->gate_script( $page ) );
-		}
+		$this->assertSame(
+			str_replace( $this->reader_scripts( $ticked )[0], '', $ticked ),
+			$this->home_page_html( array( 'gtm_server_side_wait_for_marketing_consent' => '' ) + $options )
+		);
 	}
 
 	/** @dataProvider setups_where_the_option_has_no_effect */
@@ -137,20 +121,31 @@ class ConsentReaderTest extends Site_Requests_TestCase {
 		$this->assertStringNotContainsString( 'stapeConsentReader', $this->home_page_html( $options ) );
 	}
 
-	/** @dataProvider gated_setups_where_the_option_has_no_effect */
-	public function test_the_gate_does_not_wait_without_a_reader( $options ): void {
-		$this->assertSame( $this->gate_that_does_not_wait(), $this->gate_script( $this->home_page_html( $options ) ) );
+	public function test_the_reader_is_an_unedited_copy_of_the_shared_one(): void {
+		$this->assertSame( self::SHARED_READER_SHA1, sha1_file( self::READER_FILE ) );
 	}
 
-	public function gated_setups_where_the_option_has_no_effect() {
-		$setups = $this->setups_where_the_option_has_no_effect();
-		unset( $setups['placement Disable'] );
+	/** @dataProvider unreadable_scripts */
+	public function test_an_unreadable_script_is_named_in_the_console_and_gtm_stays_as_printed( $file ): void {
+		$options = array( 'gtm_server_side_placement' => 'gtm_consent' ) + self::TICKED;
+		$error   = '#<script>console\.error\("[^"]*' . preg_quote( basename( $file ), '#' ) . '[^"]*"\);</script>#';
+		$hidden  = $file . '.hidden';
+		rename( $file, $hidden ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		try {
+			$page = $this->home_page_html( $options );
+		} finally {
+			rename( $hidden, $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
 
-		return array_map(
-			static function ( $setup ) {
-				return array( array( 'gtm_server_side_placement' => 'gtm_consent' ) + $setup[0] );
-			},
-			$setups
+		$this->assertMatchesRegularExpression( $error, $page );
+		$this->assertStringContainsString( '<script type="text/plain" id="custom-loader">', $page );
+		$this->assertDoesNotMatchRegularExpression( $error, $this->home_page_html( $options ) );
+	}
+
+	public function unreadable_scripts() {
+		return array(
+			'the gate'   => array( self::GATE_FILE ),
+			'the reader' => array( self::READER_FILE ),
 		);
 	}
 
