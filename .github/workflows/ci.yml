@@ -186,6 +186,7 @@ jobs:
       - name: Report a red nightly run to Slack
         if: always() && github.event_name == 'schedule'
         continue-on-error: true
+        timeout-minutes: 2
         uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
         with:
           status: ${{ job.status }}
