@@ -643,6 +643,15 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
+	 * Whether the plugin itself prints GTM: neither GTM4WP nor "Disable" is chosen as its placement.
+	 *
+	 * @return bool
+	 */
+	public static function is_gtm_printed() {
+		return self::is_enable_placement_code() || self::is_enable_placement_gtm_consent();
+	}
+
+	/**
 	 * Return cust. match backfill date.
 	 *
 	 * @return string

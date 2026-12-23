@@ -14,6 +14,9 @@ defined( 'ABSPATH' ) || exit;
  * `gtm_server_side_domain_loaders` (ADR 0001): which rows need one, what a
  * save of the General tab fetches, and what the cron retries. The default
  * setup's loader stays with GTM_Server_Side_Customer_Loader_Handler::refresh().
+ *
+ * It also decides which saves of the General tab purge the page caches: a
+ * cached page keeps the old loader, or the old consent reader.
  */
 class GTM_Server_Side_Domain_Loaders {
 	/**
@@ -37,7 +40,12 @@ class GTM_Server_Side_Domain_Loaders {
 		GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY,
 	);
 
+	/**
+	 * The options of the General tab that decide whether pages carry the
+	 * consent reader.
+	 */
 	const CONSENT_READER_OPTIONS = array(
+		GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT,
 		GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER,
 		GTM_SERVER_SIDE_FIELD_PLACEMENT,
 	);
@@ -50,7 +58,7 @@ class GTM_Server_Side_Domain_Loaders {
 	 */
 	public static function watch_saves() {
 		self::$before_save = array();
-		foreach ( array_merge( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT ), self::CONSENT_READER_OPTIONS, self::SAME_ORIGIN_OPTIONS ) as $option ) {
+		foreach ( array_merge( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ), self::CONSENT_READER_OPTIONS, self::SAME_ORIGIN_OPTIONS ) as $option ) {
 			add_action( 'update_option_' . $option, array( self::class, 'remember_before_save' ), 10, 3 );
 			add_action( 'add_option_' . $option, array( self::class, 'remember_added' ), 10, 2 );
 		}

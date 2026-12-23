@@ -58,7 +58,7 @@ class GTM_Server_Side_Cookie_Keeper_Endpoint {
 	 * @return bool
 	 */
 	private function is_in_effect() {
-		return ( GTM_Server_Side_Helpers::is_enable_placement_code() || GTM_Server_Side_Helpers::is_enable_placement_gtm_consent() )
+		return GTM_Server_Side_Helpers::is_gtm_printed()
 			&& GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent()
 			&& ! GTM_Server_Side_Helpers::is_current_user_gtm_excluded();
 	}

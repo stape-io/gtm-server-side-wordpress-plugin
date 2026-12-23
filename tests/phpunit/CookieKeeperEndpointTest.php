@@ -7,26 +7,9 @@
 
 require_once __DIR__ . '/fixtures/site-requests.php';
 
-class CookieKeeperEndpointTest extends WP_UnitTestCase {
-	use Site_Requests;
+class CookieKeeperEndpointTest extends Site_Requests_TestCase {
 
 	const NEW_SBP_COOKIE = '/^_sbp=[0-9a-f]{32}; expires=\w{3}, \d{2} \w{3} \d{4} \d{2}:\d{2}:\d{2} GMT; Max-Age=63072000; path=\/; domain=\.%s; secure; SameSite=lax$/';
-
-	const TICKED = array(
-		'gtm_server_side_placement'                  => 'code',
-		'gtm_server_side_web_container_id'           => 'GTM-DEFAULT',
-		'gtm_server_side_web_container_url'          => 'https://sgtm.default.example',
-		'gtm_server_side_web_identifier'             => 'defaultstape',
-		'gtm_server_side_cookie_keeper'              => 'yes',
-		'gtm_server_side_wait_for_marketing_consent' => 'yes',
-		'gtm_server_side_same_origin_enable'         => '',
-		'gtm_server_side_multi_domain_enable'        => '',
-		'gtm_server_side_gtm_exclude_roles'          => '',
-	);
-
-	const UNTICKED = array( 'gtm_server_side_wait_for_marketing_consent' => '' ) + self::TICKED;
-
-	const COOKIE_KEEPER_OFF = array( 'gtm_server_side_cookie_keeper' => '' ) + self::TICKED;
 
 	const UNTICKED_AND_COOKIE_KEEPER_OFF = array( 'gtm_server_side_cookie_keeper' => '' ) + self::UNTICKED;
 
@@ -100,21 +83,6 @@ class CookieKeeperEndpointTest extends WP_UnitTestCase {
 	/** @dataProvider setups_where_the_option_has_no_effect */
 	public function test_a_post_sets_nothing_where_the_option_has_no_effect( $options ): void {
 		$this->assertSame( array(), $this->cookies_set_by_post( $options ) );
-	}
-
-	public function setups_where_the_option_has_no_effect() {
-		return array(
-			'option unticked'   => array( self::UNTICKED ),
-			'Cookie Keeper off' => array( self::COOKIE_KEEPER_OFF ),
-			'placement Disable' => array( array( 'gtm_server_side_placement' => 'disable' ) + self::TICKED ),
-			'Same Origin'       => array(
-				array(
-					'gtm_server_side_same_origin_enable'  => 'yes',
-					'gtm_server_side_same_origin_path'    => '/gtm',
-					'gtm_server_side_same_origin_api_key' => 'a0:a1:a2',
-				) + self::TICKED,
-			),
-		);
 	}
 
 	public function test_a_post_sets_the_cookie_with_placement_gtm_consent(): void {

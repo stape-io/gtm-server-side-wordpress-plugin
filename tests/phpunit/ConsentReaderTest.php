@@ -7,23 +7,7 @@
 
 require_once __DIR__ . '/fixtures/site-requests.php';
 
-class ConsentReaderTest extends WP_UnitTestCase {
-	use Site_Requests;
-
-	const TICKED = array(
-		'gtm_server_side_placement'                  => 'code',
-		'gtm_server_side_web_container_id'           => 'GTM-DEFAULT',
-		'gtm_server_side_web_container_url'          => 'https://sgtm.default.example',
-		'gtm_server_side_web_identifier'             => 'defaultstape',
-		'gtm_server_side_cookie_keeper'              => 'yes',
-		'gtm_server_side_wait_for_marketing_consent' => 'yes',
-		'gtm_server_side_gtm_custom_loader_from_api' => '',
-		'gtm_server_side_same_origin_enable'         => '',
-		'gtm_server_side_multi_domain_enable'        => '',
-		'gtm_server_side_gtm_exclude_roles'          => '',
-	);
-
-	const UNTICKED = array( 'gtm_server_side_wait_for_marketing_consent' => '' ) + self::TICKED;
+class ConsentReaderTest extends Site_Requests_TestCase {
 
 	const API_LOADER = array( 'gtm_server_side_gtm_custom_loader_from_api' => '<script>"loader from the API"</script>' );
 
@@ -148,18 +132,18 @@ class ConsentReaderTest extends WP_UnitTestCase {
 		}
 	}
 
-	/** @dataProvider setups_without_a_reader */
+	/** @dataProvider setups_where_the_option_has_no_effect */
 	public function test_no_reader_where_nothing_waits_for_consent( $options ): void {
 		$this->assertStringNotContainsString( 'stapeConsentReader', $this->home_page_html( $options ) );
 	}
 
-	/** @dataProvider gated_setups_without_a_reader */
+	/** @dataProvider gated_setups_where_the_option_has_no_effect */
 	public function test_the_gate_does_not_wait_without_a_reader( $options ): void {
 		$this->assertSame( $this->gate_that_does_not_wait(), $this->gate_script( $this->home_page_html( $options ) ) );
 	}
 
-	public function gated_setups_without_a_reader() {
-		$setups = $this->setups_without_a_reader();
+	public function gated_setups_where_the_option_has_no_effect() {
+		$setups = $this->setups_where_the_option_has_no_effect();
 		unset( $setups['placement Disable'] );
 
 		return array_map(
@@ -167,21 +151,6 @@ class ConsentReaderTest extends WP_UnitTestCase {
 				return array( array( 'gtm_server_side_placement' => 'gtm_consent' ) + $setup[0] );
 			},
 			$setups
-		);
-	}
-
-	public function setups_without_a_reader() {
-		return array(
-			'option unticked'   => array( self::UNTICKED ),
-			'Cookie Keeper off' => array( array( 'gtm_server_side_cookie_keeper' => '' ) + self::TICKED ),
-			'placement Disable' => array( array( 'gtm_server_side_placement' => 'disable' ) + self::TICKED ),
-			'Same Origin'       => array(
-				array(
-					'gtm_server_side_same_origin_enable'  => 'yes',
-					'gtm_server_side_same_origin_path'    => '/gtm',
-					'gtm_server_side_same_origin_api_key' => 'a0:a1:a2',
-				) + self::TICKED,
-			),
 		);
 	}
 

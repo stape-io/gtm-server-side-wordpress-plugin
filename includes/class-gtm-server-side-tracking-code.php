@@ -21,10 +21,7 @@ class GTM_Server_Side_Tracking_Code {
 	 * @return void
 	 */
 	public function init() {
-		if (
-			! GTM_Server_Side_Helpers::is_enable_placement_code() &&
-			! GTM_Server_Side_Helpers::is_enable_placement_gtm_consent()
-		) {
+		if ( ! GTM_Server_Side_Helpers::is_gtm_printed() ) {
 			return;
 		}
 

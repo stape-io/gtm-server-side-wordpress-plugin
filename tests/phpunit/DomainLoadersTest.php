@@ -6,11 +6,14 @@
  * @package GTM_Server_Side
  */
 
+require_once __DIR__ . '/fixtures/local-server.php';
+
 /**
  * Stored options and a save in, Stape API calls and stored loaders out. The
  * Stape API is answered through `pre_http_request`.
  */
 class DomainLoadersTest extends WP_UnitTestCase {
+	use Local_Server;
 
 	/**
 	 * The requests sent to the Stape API, oldest first: url and decoded body.
@@ -1106,32 +1109,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	 * @return array{0: resource, 1: int} The server process and its port.
 	 */
 	private function start_stape_api( $fixture ) {
-		return $this->start_stand_in( array( PHP_BINARY, '-S', '127.0.0.1:%port%', __DIR__ . '/fixtures/' . $fixture ) );
-	}
-
-	/**
-	 * Starts a local stand-in on a free port and waits until it listens.
-	 *
-	 * @param string[] $command The command, with `%port%` for the port.
-	 * @return array{0: resource, 1: int} The process and its port.
-	 */
-	private function start_stand_in( array $command ) {
-		$socket = stream_socket_server( 'tcp://127.0.0.1:0' );
-		$port   = (int) substr( strrchr( stream_socket_get_name( $socket, false ), ':' ), 1 );
-		fclose( $socket );
-
-		$server = proc_open(
-			str_replace( '%port%', (string) $port, $command ),
-			array(
-				1 => array( 'file', '/dev/null', 'w' ),
-				2 => array( 'file', '/dev/null', 'w' ),
-			),
-			$pipes
-		);
-		for ( $tries = 0; $tries < 50 && ! @fsockopen( '127.0.0.1', $port ); $tries++ ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
-			usleep( 100000 );
-		}
-		return array( $server, $port );
+		return self::start_server( array( PHP_BINARY, '-S', '127.0.0.1:%port%', __DIR__ . '/fixtures/' . $fixture ) );
 	}
 
 	public function test_a_save_with_three_changed_rows_takes_about_as_long_as_one_fetch(): void {
@@ -1218,7 +1196,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	 */
 	private function start_self_signed_stape_api() {
 		$certificate         = tempnam( sys_get_temp_dir(), 'crt' );
-		list( $server, $port ) = $this->start_stand_in( array( PHP_BINARY, __DIR__ . '/fixtures/self-signed-stape-api.php', '%port%', $certificate ) );
+		list( $server, $port ) = self::start_server( array( PHP_BINARY, __DIR__ . '/fixtures/self-signed-stape-api.php', '%port%', $certificate ) );
 		add_action(
 			'requests-curl.before_request',
 			static function ( $handle ) use ( $port ) {
@@ -1238,7 +1216,7 @@ class DomainLoadersTest extends WP_UnitTestCase {
 	public function test_a_rows_loader_request_goes_through_the_wordpress_proxy(): void {
 		$this->needs_curl_multi();
 		$log                  = tempnam( sys_get_temp_dir(), 'proxy' );
-		list( $proxy, $port ) = $this->start_stand_in( array( PHP_BINARY, __DIR__ . '/fixtures/logging-proxy.php', '%port%', $log ) );
+		list( $proxy, $port ) = self::start_server( array( PHP_BINARY, __DIR__ . '/fixtures/logging-proxy.php', '%port%', $log ) );
 		define( 'WP_PROXY_HOST', '127.0.0.1' );
 		define( 'WP_PROXY_PORT', (string) $port );
 		// A request that skips the proxy reaches a closed local port, not the real API.
