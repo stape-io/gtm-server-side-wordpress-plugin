@@ -109,7 +109,7 @@ class GTM_Server_Side_Tracking_Code {
 		$reader = file_get_contents( GTM_SERVER_SIDE_PATH . 'assets/js/consent-reader.js' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		$config = array(
 			'endpoint'      => GTM_Server_Side_Cookie_Keeper_Endpoint::url(),
-			'cookieDomains' => GTM_Server_Side_Helpers::cookie_domain_and_parents(),
+			'cookieDomains' => GTM_Server_Side_Helpers::possible_cookie_domains(),
 		);
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo "<script>(function () {\n" . $reader . "\nwindow.gtmServerSideConsentReader = stapeConsentReader(" . wp_json_encode( $config, JSON_HEX_TAG ) . ");\n})();</script>\n";

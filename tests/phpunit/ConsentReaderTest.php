@@ -249,6 +249,29 @@ class ConsentReaderTest extends WP_UnitTestCase {
 		$this->assertSame( array( '.www.shop.com', '.shop.com' ), $this->reader_config( $this->wp_head_on( 'www.shop.com', self::TICKED ) )['cookieDomains'] );
 	}
 
+	/**
+	 * @dataProvider settings_without_a_row_for_fr
+	 */
+	public function test_a_cookie_set_while_the_domain_had_a_row_is_still_deleted( $options ): void {
+		$this->use_site_address( 'https://shop.com' );
+
+		$cookie_domains = $this->reader_config( $this->wp_head_on( 'www.fr.shop.com', $options + self::TICKED ) )['cookieDomains'];
+
+		$this->assertSame( array( '.shop.com', '.www.fr.shop.com', '.fr.shop.com' ), $cookie_domains );
+	}
+
+	public function settings_without_a_row_for_fr() {
+		return array(
+			'multiple domains turned off' => array( array( 'gtm_server_side_multi_domain_enable' => '' ) ),
+			'the row removed'             => array(
+				array(
+					'gtm_server_side_multi_domain_enable' => 'yes',
+					'gtm_server_side_domains'             => array(),
+				),
+			),
+		);
+	}
+
 	public function test_a_site_address_with_markup_stays_inside_the_script(): void {
 		$this->use_site_address( 'https://shop.com/</script><script>alert(1)</script><!--' );
 

@@ -242,7 +242,7 @@ class GTM_Server_Side_Domain_Resolver {
 	 *
 	 * @return string Empty when the header is missing or is not a host with an optional port.
 	 */
-	private static function host_header() {
+	public static function host_header() {
 		$raw = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
 		/**
 		 * Filters the host the domain rows are matched against, for a proxy

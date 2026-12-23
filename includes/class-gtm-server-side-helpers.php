@@ -813,7 +813,31 @@ class GTM_Server_Side_Helpers {
 	 * @return string[]
 	 */
 	public static function cookie_domain_and_parents() {
-		$domain  = self::get_default_cookie_options()['domain'];
+		return self::domain_and_parents( self::get_default_cookie_options()['domain'] );
+	}
+
+	/**
+	 * Every domain a cookie of this visitor can be on, also one set before a
+	 * change of the domain settings.
+	 *
+	 * @return string[]
+	 */
+	public static function possible_cookie_domains() {
+		$domains = self::cookie_domain_and_parents();
+		$host    = GTM_Server_Side_Domain_Resolver::host_header();
+		if ( '' !== $host ) {
+			$domains = array_merge( $domains, self::domain_and_parents( '.' . $host ) );
+		}
+		return array_values( array_unique( $domains ) );
+	}
+
+	/**
+	 * A cookie domain and each domain above it, down to two labels.
+	 *
+	 * @param  string $domain Domain with a leading dot.
+	 * @return string[]
+	 */
+	private static function domain_and_parents( $domain ) {
 		$domains = array( $domain );
 		$labels  = explode( '.', ltrim( $domain, '.' ) );
 		while ( count( $labels ) > 2 ) {
