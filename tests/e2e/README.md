@@ -64,7 +64,8 @@ While the nightly run fails, the GitHub issue "Nightly e2e run is failing" is
 open; the first green night closes it. Fix the regression or the test, then
 bump the pins:
 
-- `core` in every `.wp-env*.json`, and WooCommerce where the config has it;
+- `core` in every `.wp-env*.json`, and WooCommerce and the theme where the
+  config has them;
 - `wp-phpunit/wp-phpunit` in `composer.json`, to the same WordPress version.
 
 WP-CLI is pinned too, to 3.0.1. wp-env has no setting for it and always builds
@@ -160,15 +161,16 @@ The rest is up to the author and the review.
   and theme-specific markup stays in one place. Locators live only in
   `pages/`; the preflight, which runs on the base test, is the one exception.
 - **Priority:** `getByRole()` with a name, then `getByLabel()` for form
-  fields, then `getByText()`. CSS only for a stable WooCommerce core hook
-  (`form.cart`), with an `eslint-disable-next-line <rule> -- <why>` comment
+  fields, then `getByText()`. CSS only for a stable hook of WooCommerce or a
+  library it ships (`form.cart`, `.select2-search__field`), with an `eslint-disable-next-line <rule> -- <why>` comment
   (lint: the CSS needs the comment, and the comment needs the reason).
   No XPath, no theme classes (`.wp-block-…`), no `nth()` / `first()` (lint),
   unless the position is what the case checks.
 - **WooCommerce's own words change between releases**, so a label or message
-  of its own is matched only when nothing else tells the element apart. The
-  only number field in a form or a cart line is `getByRole( 'spinbutton' )`
-  with no name, and the empty cart is found by WooCommerce's class for it.
+  of its own is matched only when nothing else tells the element apart. A
+  quantity field is the `spinbutton` in the product's form or row, or the one
+  whose name contains the product's, and the empty cart is found by
+  WooCommerce's class for it.
 - **The plugin's own settings fields in wp-admin** have no accessible name
   (no `<label>`, and WordPress's settings table has role=presentation), so
   `AdminSettingsPage` finds them by their id, the option they save, which the

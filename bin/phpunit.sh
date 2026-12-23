@@ -14,5 +14,7 @@ config=.wp-env.phpunit.json
 plugin_dir="wp-content/plugins/$( basename "$PWD" )"
 
 npx wp-env --config="$config" start
-npx wp-env --config="$config" run cli --env-cwd="$plugin_dir" composer install --no-interaction --no-progress
+# Not `composer install`: composer.lock isn't committed, and a checkout's old one
+# stops the install once composer.json asks for another WordPress version.
+npx wp-env --config="$config" run cli --env-cwd="$plugin_dir" composer update --no-interaction --no-progress
 npx wp-env --config="$config" run cli --env-cwd="$plugin_dir" vendor/bin/phpunit -- "$@"

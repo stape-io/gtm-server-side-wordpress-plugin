@@ -67,10 +67,10 @@ export class ProductListing {
 	 * the product ID in that page's URL. WooCommerce chooses the page: the
 	 * grid's own in 11.1, the product's in 11.4.
 	 */
-	async followAddToCartLink( productName: string ): Promise< string | null > {
+	async followAddToCartLink( productName: string ): Promise< number > {
 		await this.productCard( productName ).getByRole( 'link', { name: /add to cart/i } ).click();
 		await this.page.waitForURL( /[?&]add-to-cart=\d+/ );
-		return new URL( this.page.url() ).searchParams.get( 'add-to-cart' );
+		return Number( new URL( this.page.url() ).searchParams.get( 'add-to-cart' ) );
 	}
 
 	/**

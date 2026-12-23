@@ -30,7 +30,7 @@ export class CartPage {
 
 	/** The quantity field of `product`'s cart line. */
 	quantity( product: CreatedProduct ): Locator {
-		return this.page.getByRole( 'spinbutton', { name: `Quantity of ${ product.name } in your cart.` } );
+		return this.page.getByRole( 'spinbutton', { name: product.name } );
 	}
 
 	/**

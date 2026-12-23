@@ -17,8 +17,9 @@ permissions:
 
 # A newer push to the same pull request makes the in-flight run obsolete.
 # Pushes to master keep running, since each commit there is checked on its own.
+# The event name keeps a manual run from cancelling the nightly one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || format('{0}-{1}', github.event_name, github.sha) }}
   cancel-in-progress: true
 
 jobs:
@@ -152,16 +153,17 @@ jobs:
       # test that depends on another one's leftovers fails there; the run's ID
       # is the seed: npm run test:e2e -- --shuffle <run ID> replays that order.
       # PRs keep the fixed order, so their result doesn't depend on chance.
+      # --global-timeout (15 minutes) ends a suite that hangs before the job's
+      # own limit does: a job stopped by timeout-minutes has no report to upload.
       - name: Run e2e tests
-        run: npm run test:e2e ${{ github.event_name == 'schedule' && format('-- --shuffle {0}', github.run_id) || '' }}
+        run: npm run test:e2e -- --global-timeout=900000 ${{ github.event_name == 'schedule' && format('--shuffle {0}', github.run_id) || '' }}
         env:
           TESTOMATIO: ${{ secrets.TESTOMATIO }}
 
       # The HTML report plus the traces kept by retain-on-failure: what makes a
-      # red run debuggable without reproducing it locally. cancelled() is a run
-      # stopped by timeout-minutes.
+      # red run debuggable without reproducing it locally.
       - name: Upload Playwright report
-        if: failure() || cancelled()
+        if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
@@ -175,7 +177,7 @@ jobs:
       # land here. They never reach the Playwright report, and a failing test
       # is often explained by them.
       - name: Print WordPress debug log
-        if: failure() || cancelled()
+        if: failure()
         run: npx wp-env --config=.wp-env.e2e.json run wordpress cat /var/www/html/wp-content/debug.log || true
 
   # The multi-domain specs (tagged @multi-domain, left out of the job above)
@@ -271,7 +273,7 @@ jobs:
           MULTI_DOMAIN_SOURCE: ${{ matrix.source }}
 
       - name: Upload Playwright report
-        if: (failure() || cancelled()) && steps.gate.outputs.run == 'true'
+        if: failure() && steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-multi-domain-${{ matrix.source }}
@@ -283,7 +285,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Print WordPress debug log
-        if: (failure() || cancelled()) && steps.gate.outputs.run == 'true'
+        if: failure() && steps.gate.outputs.run == 'true'
         run: npx wp-env --config=.wp-env.e2e.${{ matrix.source }}.json run wordpress cat /var/www/html/wp-content/debug.log || true
 
   # GitHub mails a failed scheduled run to one person only, so the repository

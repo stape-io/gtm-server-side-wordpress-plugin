@@ -23,6 +23,11 @@ echo "==> This plugin is active"
 wp plugin activate "$plugin"
 wp plugin is-active "$plugin"
 
+# wp-env keeps the database when a config moves to a newer WordPress, and
+# wp-admin then shows only the "Database Update Required" page.
+echo "==> Database of this WordPress version"
+wp core update-db
+
 echo "==> Pretty permalinks (WooCommerce cart/checkout endpoints need them)"
 wp rewrite structure '/%postname%/' --hard
 

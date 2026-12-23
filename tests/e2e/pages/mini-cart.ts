@@ -23,12 +23,12 @@ export class MiniCart {
 
 	/** The quantity field of `product`'s line in the drawer. */
 	quantity( product: CreatedProduct ): Locator {
-		return this.drawer().getByRole( 'spinbutton', { name: `Quantity of ${ product.name } in your cart.` } );
+		return this.drawer().getByRole( 'spinbutton', { name: product.name } );
 	}
 
-	/** The drawer's message for a cart with nothing in it. */
+	/** What the drawer shows for a cart with nothing in it. */
 	get emptyCartNotice(): Locator {
-		// eslint-disable-next-line playwright/no-raw-locators -- WooCommerce's own class for the message, whose words change between releases.
+		// eslint-disable-next-line playwright/no-raw-locators -- WooCommerce's own class for the empty cart, whose words change between releases.
 		return this.drawer().locator( '.wc-block-mini-cart__empty-cart-wrapper' );
 	}
 

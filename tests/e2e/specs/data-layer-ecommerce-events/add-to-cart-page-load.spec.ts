@@ -115,7 +115,7 @@ test( 'A non-AJAX archive ?add-to-cart= link pushes one add_to_cart on the next 
 	await shopPage.goto( { orderby: 'date' } );
 	const addedProductId = await shopPage.followAddToCartLink( product.name );
 
-	expect( addedProductId ).toBe( String( product.id ) );
+	expect( addedProductId ).toBe( product.id );
 
 	const addToCart = await dataLayer.expectPushedOnce( 'add_to_cart' );
 
