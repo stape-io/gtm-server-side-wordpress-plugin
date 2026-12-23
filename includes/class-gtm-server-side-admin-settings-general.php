@@ -372,7 +372,7 @@ class GTM_Server_Side_Admin_Settings_General {
 				echo wp_kses(
 					sprintf(
 						/* translators: %s: URL of the Stape CMP documentation. */
-						__( 'Set the Cookie Keeper cookie (_sbp) only after Google Consent Mode grants ad_storage. If the visitor denies or withdraws this consent, _sbp is deleted. Needs a consent banner (CMP) that sends Google Consent Mode, for example <a href="%s" target="_blank">Stape CMP</a> with Google Consent Mode v2 turned on. On pages without Google Consent Mode, _sbp is set as before.', 'gtm-server-side' ),
+						__( 'Set the Cookie Keeper cookie (_sbp) only after Google Consent Mode grants ad_storage. If the visitor denies or withdraws this consent, _sbp is deleted. Needs a consent banner (CMP) that sends Google Consent Mode, for example <a href="%s" target="_blank">Stape CMP</a> with Google Consent Mode v2 turned on. On pages without Google Consent Mode, _sbp follows the page\'s IAB TCF consent banner, or is set as before if there is none.', 'gtm-server-side' ),
 						'https://stape.io/helpdesk/documentation/consent-management-platform-overview'
 					),
 					array(

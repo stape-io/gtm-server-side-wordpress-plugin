@@ -74,7 +74,7 @@ class WaitForMarketingConsentSettingTest extends WP_UnitTestCase {
 
 		$this->assertSame( 'Wait for marketing consent', trim( $tab->evaluate( 'string(' . $row . '//label[input[@name="' . self::OPTION . '"]])' ) ) );
 		$this->assertSame(
-			'Set the Cookie Keeper cookie (_sbp) only after Google Consent Mode grants ad_storage. If the visitor denies or withdraws this consent, _sbp is deleted. Needs a consent banner (CMP) that sends Google Consent Mode, for example Stape CMP with Google Consent Mode v2 turned on. On pages without Google Consent Mode, _sbp is set as before.',
+			'Set the Cookie Keeper cookie (_sbp) only after Google Consent Mode grants ad_storage. If the visitor denies or withdraws this consent, _sbp is deleted. Needs a consent banner (CMP) that sends Google Consent Mode, for example Stape CMP with Google Consent Mode v2 turned on. On pages without Google Consent Mode, _sbp follows the page\'s IAB TCF consent banner, or is set as before if there is none.',
 			trim( $tab->evaluate( 'string(' . $row . '//p[contains( ., "_sbp" )])' ) )
 		);
 		$this->assertSame( 'https://stape.io/helpdesk/documentation/consent-management-platform-overview', $tab->evaluate( 'string(' . $row . '//a[.="Stape CMP"]/@href)' ) );
