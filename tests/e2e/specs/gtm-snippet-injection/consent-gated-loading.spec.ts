@@ -205,6 +205,7 @@ test( 'With "Wait for marketing consent" on, granting ad_storage loads GTM exact
 
 	answerCookieRequest();
 	expect( ( await storefrontPage.responseTo( COOKIE_REQUEST ) ).status ).toBe( 204 );
+	// Small steps, so that the 1.5 s limit is not what starts GTM.
 	await expect.poll( async () => {
 		await storefrontPage.runTimersFor( 10 );
 		return storefrontPage.scriptType( 'custom-loader' );

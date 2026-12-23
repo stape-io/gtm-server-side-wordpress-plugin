@@ -57,6 +57,7 @@ type StoreOptionValues = {
 	webIdentifier: string;
 	/** `yes` on; `''` is how wp-admin saves the unticked checkbox. */
 	cookieKeeper: 'yes' | '';
+	/** Saving it only purges the page caches; the plugin reads it on every request. */
 	waitForMarketingConsent: 'yes' | '';
 	/**
 	 * The custom loader fetched from the Stape API, the script the plugin

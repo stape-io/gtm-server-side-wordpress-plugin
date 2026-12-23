@@ -151,10 +151,10 @@ export class StorefrontPage {
 		return letThrough;
 	}
 
-	/** Stops the page's timers; from then on only runTimersFor() moves them. */
+	/** Stops the timers the page sets from now on, which only runTimersFor() then moves. Earlier ones keep real time. */
 	async pauseTimers(): Promise< void > {
 		await this.page.clock.install();
-		await this.page.clock.pauseAt( Date.now() + 1000 );
+		await this.page.clock.pauseAt( Date.now() + 60_000 );
 	}
 
 	async runTimersFor( milliseconds: number ): Promise< void > {

@@ -188,6 +188,9 @@ The rest is up to the author and the review.
   grid's cart request differs by theme and the event is what the case checks,
   and so does `ProductPage.clickAddToCart()`, whose result is what the
   dataLayer gets or must not get.
+- **A time limit of the plugin's own** (GTM starts 1.5 s after the grant) runs
+  on a stopped clock: `StorefrontPage.pauseTimers()`, then `runTimersFor()`.
+  `holdRequests()` keeps a request unanswered meanwhile.
 
 ### Assertions
 
