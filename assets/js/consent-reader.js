@@ -84,6 +84,7 @@ function stapeConsentReader(config) {
       window.__tcfapi('addEventListener', 2, function (tcData) {
         tcfReport = tcData;
         evaluateOnNextTick();
+        if (deadlinePassed) startDeadline();
       });
     }
   }
@@ -119,6 +120,11 @@ function stapeConsentReader(config) {
     if (isTcfWindowOpen() || !purposeConsents) return PENDING;
     // Purpose 1 is the permission to store information on the visitor's device.
     return purposeConsents[1] ? GRANTED : REFUSED;
+  }
+
+  // A TCF stub queues its listeners and stays silent until its CMP has loaded.
+  function isTcfSilent() {
+    return typeof window.__tcfapi === 'function' && tcfReport === undefined;
   }
 
   function isTcfWindowOpen() {
@@ -158,7 +164,7 @@ function stapeConsentReader(config) {
     deadlinePassed = true;
     evaluate();
     // An optimisation plugin can hold GTM back, and a CMP inside GTM cannot speak before GTM runs.
-    if (consent === NO_SIGNAL && window.google_tag_manager && needsWrite() && !triedWithoutSignal) {
+    if (consent === NO_SIGNAL && !isTcfSilent() && window.google_tag_manager && needsWrite() && !triedWithoutSignal) {
       triedWithoutSignal = true;
       markUnconfirmed();
       startWrite();
