@@ -1,6 +1,6 @@
 <?php
 /**
- * Page caches: purged after a save that changes what cached pages must hold.
+ * Page caches: purges the active page cache plugins.
  *
  * @package    GTM_Server_Side
  * @subpackage GTM_Server_Side/includes
@@ -10,9 +10,8 @@
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Purges the page cache plugins that are active, so that no domain keeps
- * serving pages made for its previous settings. The Cloudflare
- * plugin is left alone: its purge empties the whole zone.
+ * Purges the page cache plugins that are active. The Cloudflare plugin is
+ * left alone: its purge empties the whole zone.
  */
 class GTM_Server_Side_Page_Caches {
 	/**

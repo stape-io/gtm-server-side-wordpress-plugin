@@ -15,8 +15,7 @@ defined( 'ABSPATH' ) || exit;
  * save of the General tab fetches, and what the cron retries. The default
  * setup's loader stays with GTM_Server_Side_Customer_Loader_Handler::refresh().
  *
- * It also purges the page caches after a save that changes what the pages
- * print, the consent reader included.
+ * It also purges the page caches after a save that needs_purge() picks.
  */
 class GTM_Server_Side_Domain_Loaders {
 	/**
@@ -98,8 +97,8 @@ class GTM_Server_Side_Domain_Loaders {
 
 	/**
 	 * Brings the rows' loaders up to date with a save that changed the
-	 * toggle, the rows or Same Origin, then purges the page caches if the
-	 * save changes what pages print, as the shutdown action.
+	 * toggle, the rows or Same Origin, then purges the page caches if
+	 * needs_purge() says so, as the shutdown action.
 	 *
 	 * @return void
 	 */
@@ -111,7 +110,7 @@ class GTM_Server_Side_Domain_Loaders {
 		self::$before_save = array();
 
 		self::fetch_changed( $before );
-		if ( self::changes_pages( $before ) ) {
+		if ( self::needs_purge( $before ) ) {
 			GTM_Server_Side_Helpers::finish_response();
 			$rows_before = $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] ?? array();
 			self::purge_page_caches( is_array( $rows_before ) ? array_keys( $rows_before ) : array() );
@@ -119,16 +118,15 @@ class GTM_Server_Side_Domain_Loaders {
 	}
 
 	/**
-	 * Whether cached pages may differ from what the save makes a page print.
-	 * With "Wait for marketing consent" ticked before or after the save, any
-	 * watched change counts, even one that leaves the consent reader as it
-	 * is. Otherwise only the domain rows' setup counts, and only while
-	 * multiple domains are on, or were before the save.
+	 * Whether a save purges the page caches: any watched change while "Wait
+	 * for marketing consent" is ticked before or after it; otherwise a change
+	 * of the rows, the toggle or Same Origin, while multiple domains are on or
+	 * were on before it.
 	 *
 	 * @param array<string, mixed> $before The watched options' values before the save, by option name.
 	 * @return bool
 	 */
-	private static function changes_pages( array $before ) {
+	private static function needs_purge( array $before ) {
 		$waits  = get_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT );
 		$waited = $before[ GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT ] ?? $waits;
 		if ( in_array( GTM_SERVER_SIDE_FIELD_VALUE_YES, array( $waited, $waits ), true ) ) {

@@ -668,7 +668,7 @@ const pluginGtmServerSide = {
 	 * table, and "Wait for marketing consent" under the table, while "Use
 	 * multiple domains" is on, and back into the form while it is off, each
 	 * with its validation message. The fields keep their names, so the form
-	 * posts them as today.
+	 * still posts them.
 	 *
 	 * @return {void}
 	 */
