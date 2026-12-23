@@ -60,9 +60,8 @@ shipped a release. CI's scheduled run
 (`.github/workflows/ci.yml`) tests against the latest releases every night,
 except on the matrix sites (see Matrix sites), which stay on their pins.
 
-While the nightly run fails, the GitHub issue "Nightly e2e run is failing" is
-open; the first green night closes it. Fix the regression or the test, then
-bump the pins:
+A red nightly run posts to the team's Slack, once the repository has the secret
+`SLACK_WEBHOOK_URL_ALERT`. Fix the regression or the test, then bump the pins:
 
 - `core` in every `.wp-env*.json`, and WooCommerce and the theme where the
   config has them;
@@ -162,10 +161,11 @@ The rest is up to the author and the review.
   `pages/`; the preflight, which runs on the base test, is the one exception.
 - **Priority:** `getByRole()` with a name, then `getByLabel()` for form
   fields, then `getByText()`. CSS only for a stable hook of WooCommerce or a
-  library it ships (`form.cart`, `.select2-search__field`), with an `eslint-disable-next-line <rule> -- <why>` comment
-  (lint: the CSS needs the comment, and the comment needs the reason).
-  No XPath, no theme classes (`.wp-block-…`), no `nth()` / `first()` (lint),
-  unless the position is what the case checks.
+  library it ships (`form.cart`, `.select2-search__field`), with an
+  `eslint-disable-next-line <rule> -- <why>` comment (lint: the CSS needs the
+  comment, and the comment needs the reason). No XPath, no theme classes
+  (`.wp-block-…`), no `nth()` / `first()` (lint), unless the position is what
+  the case checks.
 - **WooCommerce's own words change between releases**, so a label or message
   of its own is matched only when nothing else tells the element apart. A
   quantity field is the `spinbutton` in the product's form or row, or the one

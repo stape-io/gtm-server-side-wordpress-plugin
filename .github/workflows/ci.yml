@@ -11,7 +11,7 @@ on:
     - cron: '0 4 * * *'
   workflow_dispatch:
 
-# The jobs only read the repository, except nightly-alert.
+# The jobs only read the repository.
 permissions:
   contents: read
 
@@ -180,6 +180,20 @@ jobs:
         if: failure()
         run: npx wp-env --config=.wp-env.e2e.json run wordpress cat /var/www/html/wp-content/debug.log || true
 
+      # Posts a red nightly run to the team's Slack. A job stopped by timeout-minutes
+      # is "cancelled", not "failure". Without the secret the action fails,
+      # which continue-on-error keeps out of the job's result.
+      - name: Report a red nightly run to Slack
+        if: always() && github.event_name == 'schedule'
+        continue-on-error: true
+        uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
+        with:
+          status: ${{ job.status }}
+          notify_when: failure,cancelled
+          notification_title: 'WordPress plugin: nightly e2e run {status_message}'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL_ALERT }}
+
   # The multi-domain specs (tagged @multi-domain, left out of the job above)
   # on matrix sites: one WordPress + WooCommerce site per multilingual plugin,
   # serving French and German on fr.localhost and de.localhost
@@ -287,39 +301,3 @@ jobs:
       - name: Print WordPress debug log
         if: failure() && steps.gate.outputs.run == 'true'
         run: npx wp-env --config=.wp-env.e2e.${{ matrix.source }}.json run wordpress cat /var/www/html/wp-content/debug.log || true
-
-  # GitHub mails a failed scheduled run to one person only, so the repository
-  # shows it too: one open issue for as long as the nightly run fails.
-  nightly-alert:
-    name: Report the nightly result
-    needs: [e2e]
-    # Without always() the job is skipped exactly when e2e fails.
-    if: always() && github.event_name == 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      issues: write
-    steps:
-      - name: Open or close the issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RESULT: ${{ needs.e2e.result }}
-          TITLE: Nightly e2e run is failing
-          ACTIONS_URL: ${{ github.server_url }}/${{ github.repository }}/actions
-        run: |
-          # By author too: anyone can open an issue with this title.
-          issue="$(gh issue list --state open --author 'github-actions[bot]' --limit 100 \
-            --json number,title --jq 'map(select(.title == env.TITLE))[0].number // empty')"
-
-          if [ "$RESULT" = success ] && [ -n "$issue" ]; then
-            gh issue close "$issue" --comment "The nightly run passed: $ACTIONS_URL/runs/$GITHUB_RUN_ID"
-          elif [ "$RESULT" != success ] && [ -z "$issue" ]; then
-            gh issue create \
-              --title "$TITLE" \
-              --body "The nightly e2e run on the latest WordPress and WooCommerce failed: $ACTIONS_URL/runs/$GITHUB_RUN_ID
-
-          All nightly runs: $ACTIONS_URL/workflows/ci.yml?query=event%3Aschedule
-
-          This issue closes itself on the first night that passes."
-          fi
