@@ -8,6 +8,7 @@
       "DOM"
     ],
     "strict": true,
+    // A plugin that joins inline scripts would make the scripts after ours strict.
     "alwaysStrict": false,
     "noUnusedLocals": true,
     "noUnusedParameters": true,

@@ -122,7 +122,7 @@ class ConsentReaderTest extends Site_Requests_TestCase {
 	}
 
 	/** @dataProvider placement_independent_setups_where_the_option_has_no_effect */
-	public function test_the_gate_is_printed_without_a_reader_where_nothing_waits_for_consent( $options ): void {
+	public function test_the_gate_is_printed_without_a_reader_where_the_option_has_no_effect( $options ): void {
 		$page = $this->home_page_html( array( 'gtm_server_side_placement' => 'gtm_consent' ) + $options );
 
 		$this->assertStringNotContainsString( 'stapeConsentReader', $page );

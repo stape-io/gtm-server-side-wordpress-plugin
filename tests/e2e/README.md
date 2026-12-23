@@ -460,10 +460,10 @@ plugin's requests to Stape, recording what it sends - is a test plugin in
   store-wide filter), `endEmailVerificationGrace()`, for a guest order
   link opened more than 10 minutes later (`email-verification-grace.php`),
   `consentPlatform()`, a consent platform whose stored choice is in the
-  dataLayer before the plugin's consent script (`consent-platform.php`), and
+  dataLayer before the consent gate (`consent-platform.php`), and
   `cmpStandIn()`, the "CMP stand-in" fixtures of the GTM snippet injection
   folder: a stored grant, or a grant then a denial, pushed in `wp_head`
-  before the plugin's consent script (`cmp-stand-in.php`).
+  before the consent gate (`cmp-stand-in.php`).
 - **The loader cache is the test's own** after `loaderCache.isolate()`
   (`loader-cache.php`). The plugin caches the identifier's random prefix and
   the encoded Web GTM ID in two site-wide transients, not keyed by the

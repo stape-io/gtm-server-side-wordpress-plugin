@@ -41,8 +41,8 @@ class GTM_Server_Side_Domain_Loaders {
 	);
 
 	/**
-	 * The options of the General tab that, besides Same Origin, decide
-	 * whether pages carry the consent reader.
+	 * The options of the General tab that decide whether pages carry the
+	 * consent reader, apart from Same Origin and the domain settings.
 	 */
 	const CONSENT_READER_OPTIONS = array(
 		GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT,

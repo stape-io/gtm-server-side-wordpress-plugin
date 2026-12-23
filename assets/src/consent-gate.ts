@@ -5,7 +5,7 @@
  * which no browser runs, and prints this script before it. The snippet runs once
  * the consent commands in the dataLayer grant `ad_storage` or
  * `analytics_storage`. The last value of each key wins, but a late `default`
- * does not take back a grant once GTM waits only for `_sbp`.
+ * does not take back an `ad_storage` grant once GTM waits only for `_sbp`.
  */
 
 const LOADER_ID = 'custom-loader';
