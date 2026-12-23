@@ -105,7 +105,7 @@ class GTM_Server_Side_Tracking_Code {
 	 * marketing consent.
 	 *
 	 * It has a script element of its own, so an error in it cannot stop GTM.
-	 * A later script can wait for `_sbp` with whenSettled() of
+	 * The consent gate waits for `_sbp` with whenSettled() of
 	 * `window.gtmServerSideConsentReader`.
 	 *
 	 * @return void
@@ -193,10 +193,53 @@ class GTM_Server_Side_Tracking_Code {
 	 * script (CookieYes) is found by the start-up scan, while the element
 	 * isn't parsed yet, so the release then waits for DOMContentLoaded.
 	 *
+	 * With "Wait for marketing consent" in effect, an `ad_storage` grant also
+	 * waits for `_sbp`; see cookie_wait_js().
+	 *
 	 * @return void
 	 */
 	private function print_gtm_consent_loader() {
-		echo '<script>!function(){"use strict";var t={window:window,gtmVariable:"dataLayer",onConsentGranted:function(){var t,e,n;t="custom-loader",(t=document.getElementById(t))&&"text/plain"===t.type&&(t.type="text/javascript",n=t.cloneNode(!0),null!=(e=t.parentNode))&&e.replaceChild(n,t)}},e=t.window,n=t.gtmVariable,a=t.onConsentGranted,o=e[n]=e[n]||[],s={},r=!1,d=!1,u=o.push;function c(t){var e=t&&"consent"===t[0]&&("default"===t[1]||"update"===t[1])&&t[2];e&&"object"==typeof e&&(e.ad_storage&&(s.ad_storage=e.ad_storage),e.analytics_storage&&(s.analytics_storage=e.analytics_storage))}function i(){r||"granted"!==s.ad_storage&&"granted"!==s.analytics_storage||(document.getElementById("custom-loader")?(r=!0,a()):"loading"!==document.readyState||d||(d=!0,document.addEventListener("DOMContentLoaded",i)))}for(var l=0;l<o.length;l++)c(o[l]);o.push=function(){for(var t=u.apply(o,arguments),e=0;e<arguments.length;e++)c(arguments[e]);return i(),t},i()}();</script>';
+		$waits = GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent();
+
+		echo '<script>!function(){"use strict";var t={window:window,gtmVariable:"dataLayer",onConsentGranted:function(){var t,e,n;t="custom-loader",(t=document.getElementById(t))&&"text/plain"===t.type&&(t.type="text/javascript",n=t.cloneNode(!0),null!=(e=t.parentNode))&&e.replaceChild(n,t)}},e=t.window,n=t.gtmVariable,a=t.onConsentGranted,o=e[n]=e[n]||[],s={},r=!1,d=!1,u=o.push;function c(t){var e=t&&"consent"===t[0]&&("default"===t[1]||"update"===t[1])&&t[2];e&&"object"==typeof e&&(e.ad_storage&&(s.ad_storage=e.ad_storage),e.analytics_storage&&(s.analytics_storage=e.analytics_storage))}function i(){r||' . ( $waits ? 'waitsForCookie()||' : '' ) . '"granted"!==s.ad_storage&&"granted"!==s.analytics_storage||(document.getElementById("custom-loader")?(r=!0,a()):"loading"!==document.readyState||d||(d=!0,document.addEventListener("DOMContentLoaded",i)))}' . ( $waits ? $this->cookie_wait_js() : '' ) . 'for(var l=0;l<o.length;l++)c(o[l]);o.push=function(){for(var t=u.apply(o,arguments),e=0;e<arguments.length;e++)c(arguments[e]);return i(),t},i()}();</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+
+	/**
+	 * The part of the consent gate that holds GTM back until `_sbp` is there.
+	 *
+	 * In the gate `s` is the consent state by key, and `i` releases GTM if the
+	 * state allows it. GTM waits from an `ad_storage` grant until the consent
+	 * reader's request for `_sbp` is over, whatever its result, 1.5 seconds at
+	 * most. A denial ends the wait, and a grant after it starts a new one. With
+	 * nothing to wait for, finish() runs, and releases GTM, inside the call
+	 * that starts the wait.
+	 *
+	 * @return string
+	 */
+	private function cookie_wait_js() {
+		return '
+			var wait;
+			function waitsForCookie() {
+				if (s.ad_storage !== "granted") {
+					wait = null;
+					return false;
+				}
+				if (wait) return !wait.over;
+
+				var current = wait = { over: false };
+				function finish() {
+					current.over = true;
+					i();
+				}
+				setTimeout(finish, 1500);
+				try {
+					window.gtmServerSideConsentReader.whenSettled(finish);
+				} catch (error) {
+					finish();
+				}
+				return true;
+			}
+		';
 	}
 
 	/**

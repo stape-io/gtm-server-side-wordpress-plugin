@@ -1,7 +1,7 @@
 <?php
 /**
  * The consent reader in the pages' head: where it is printed, for whom, and
- * what it is told.
+ * what it is told. And the consent gate, which asks it when to load GTM.
  *
  * @package GTM_Server_Side
  */
@@ -103,6 +103,28 @@ class ConsentReaderTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The gate as a page without the reader holds it.
+	 *
+	 * @return string
+	 */
+	private function gate_that_does_not_wait() {
+		return trim( file_get_contents( __DIR__ . '/fixtures/consent-gate.html' ) );
+	}
+
+	/**
+	 * The gate `$html` holds.
+	 *
+	 * @param string $html A page.
+	 * @return string
+	 */
+	private function gate( $html ) {
+		$this->assertSame( 1, substr_count( $html, self::GATE ) );
+		$start = strpos( $html, self::GATE );
+
+		return substr( $html, $start, strpos( $html, '</script>', $start ) + strlen( '</script>' ) - $start );
+	}
+
+	/**
 	 * The config the only reader of `$html` is started with. Around the file,
 	 * the script element holds nothing but the call and the global that hands
 	 * the reader to later scripts.
@@ -172,15 +194,38 @@ class ConsentReaderTest extends WP_UnitTestCase {
 	/**
 	 * @dataProvider setups_that_wait
 	 *
-	 * @param array $options Plugin options, by name.
+	 * @param array  $options Plugin options, by name.
+	 * @param string $gtm     A piece of the GTM snippet the page prints.
+	 * @param bool   $gated   Whether the page holds GTM back until consent.
 	 */
-	public function test_unticked_the_page_differs_only_by_the_reader( $options ): void {
-		$ticked = $this->page( $options );
+	public function test_unticked_the_page_differs_only_by_the_reader_and_a_gate_that_does_not_wait( $options, $gtm, $gated ): void {
+		$ticked   = $this->page( $options );
+		$expected = str_replace( $this->readers( $ticked )[0], '', $ticked );
+		if ( $gated ) {
+			$expected = str_replace( $this->gate( $ticked ), $this->gate_that_does_not_wait(), $expected );
+		}
 
-		$this->assertSame(
-			str_replace( $this->readers( $ticked )[0], '', $ticked ),
-			$this->page( array( 'gtm_server_side_wait_for_marketing_consent' => '' ) + $options )
-		);
+		$this->assertSame( $expected, $this->page( array( 'gtm_server_side_wait_for_marketing_consent' => '' ) + $options ) );
+	}
+
+	/**
+	 * What the gate does with the answer needs a browser. Here: it asks the
+	 * reader, and only the gate does, so with "Code" nothing holds GTM back.
+	 *
+	 * @dataProvider setups_that_wait
+	 *
+	 * @param array  $options Plugin options, by name.
+	 * @param string $gtm     A piece of the GTM snippet the page prints.
+	 * @param bool   $gated   Whether the page holds GTM back until consent.
+	 */
+	public function test_only_the_gate_waits_for_the_cookie( $options, $gtm, $gated ): void {
+		$page = $this->page( $options );
+		$asks = 'window.gtmServerSideConsentReader.whenSettled(';
+
+		$this->assertSame( $gated ? 1 : 0, substr_count( $page, $asks ) );
+		if ( $gated ) {
+			$this->assertStringContainsString( $asks, $this->gate( $page ) );
+		}
 	}
 
 	/**
@@ -190,6 +235,30 @@ class ConsentReaderTest extends WP_UnitTestCase {
 	 */
 	public function test_no_reader_where_nothing_waits_for_consent( $options ): void {
 		$this->assertStringNotContainsString( 'stapeConsentReader', $this->page( $options ) );
+	}
+
+	/**
+	 * @dataProvider gated_setups_without_a_reader
+	 *
+	 * @param array $options Plugin options, by name.
+	 */
+	public function test_the_gate_does_not_wait_without_a_reader( $options ): void {
+		$this->assertSame( $this->gate_that_does_not_wait(), $this->gate( $this->page( $options ) ) );
+	}
+
+	/**
+	 * @return array<string, array{array}>
+	 */
+	public function gated_setups_without_a_reader() {
+		$setups = $this->setups_without_a_reader();
+		unset( $setups['placement Disable'] );
+
+		return array_map(
+			static function ( $setup ) {
+				return array( array( 'gtm_server_side_placement' => 'gtm_consent' ) + $setup[0] );
+			},
+			$setups
+		);
 	}
 
 	/**
