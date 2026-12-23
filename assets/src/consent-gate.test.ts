@@ -86,7 +86,6 @@ describe( 'the consent gate', () => {
 	it( 'reads the arguments object that gtag() pushes', () => {
 		const page = fakePage();
 		( function gtag( ..._args: unknown[] ) {
-			// eslint-disable-next-line prefer-rest-params
 			page.push( arguments );
 		} )( 'consent', 'update', { ad_storage: GRANTED } );
 
@@ -287,6 +286,18 @@ describe( 'the consent gate with "Wait for marketing consent" on', () => {
 
 		reader.settle();
 		expect( page.starts ).toEqual( STARTED_ONCE );
+	} );
+
+	it( 'still counts that default for analytics_storage', () => {
+		const reader = fakeReader();
+		const page = fakePage( { reader } );
+		page.consent( 'update', { ad_storage: GRANTED, analytics_storage: GRANTED } );
+		page.consent( 'default', { ad_storage: DENIED, analytics_storage: DENIED } );
+		page.consent( 'update', { ad_storage: DENIED } );
+		reader.settle();
+		vi.advanceTimersByTime( MAX_COOKIE_WAIT_MS );
+
+		expect( page.starts ).toEqual( [] );
 	} );
 
 	it( 'holds GTM when that default arrives before the loader is parsed, as without the wait', () => {

@@ -4,8 +4,8 @@
  * PHP prints the GTM snippet as `<script type="text/plain" id="custom-loader">`,
  * which no browser runs, and prints this script before it. The snippet runs once
  * the consent commands in the dataLayer grant `ad_storage` or
- * `analytics_storage`. As in Google's own merge of these commands, the last
- * value of each key wins.
+ * `analytics_storage`. The last value of each key wins, but a late `default`
+ * does not take back a grant once GTM waits only for `_sbp`.
  */
 
 const LOADER_ID = 'custom-loader';
@@ -16,7 +16,7 @@ type ConsentKey = 'ad_storage' | 'analytics_storage';
 
 type ConsentCommand = [ 'consent', 'default' | 'update', { [ key in ConsentKey ]?: string } ];
 
-/** What `assets/js/consent-reader.js` leaves on the page while "Wait for marketing consent" is ticked. */
+/** What `assets/js/consent-reader.js` leaves on the page while "Wait for marketing consent" is in effect. */
 export interface ConsentReader {
 	/** Calls back once the request for `_sbp` is over, or at once when none is needed. */
 	whenSettled( callback: () => void ): void;
@@ -85,14 +85,17 @@ export function holdGtmUntilConsent( options: { window: GateWindow; gtmVariable:
 		}
 	}
 
+	/** A consent tool's late default is not the visitor's refusal. */
+	function isDefaultAfterGtmWouldRun( command: ConsentCommand ): boolean {
+		return 'default' === command[ 1 ] && !! cookieWait && cookieWait.isAllThatHoldsGtm;
+	}
+
 	function record( entry: unknown ): void {
 		if ( ! isConsentCommand( entry ) ) {
 			return;
 		}
 
-		// A consent tool's late default is not the visitor's refusal, and without the wait it would come after GTM's start.
-		const isTooLateForAds = 'default' === entry[ 1 ] && !! cookieWait && cookieWait.isAllThatHoldsGtm;
-		if ( ! isTooLateForAds ) {
+		if ( ! isDefaultAfterGtmWouldRun( entry ) ) {
 			consent.ad_storage = entry[ 2 ].ad_storage || consent.ad_storage;
 		}
 		consent.analytics_storage = entry[ 2 ].analytics_storage || consent.analytics_storage;

@@ -49,7 +49,7 @@ class GTM_Server_Side_Tracking_Code {
 		}
 
 		if ( GTM_Server_Side_Helpers::is_enable_placement_gtm_consent() ) {
-			$this->print_gtm_consent_loader();
+			$this->print_consent_gate();
 		}
 
 		if ( GTM_Server_Side_Helpers::has_gtm_custom_loader_from_api() ) {
@@ -185,10 +185,9 @@ class GTM_Server_Side_Tracking_Code {
 	 *
 	 * @return void
 	 */
-	private function print_gtm_consent_loader() {
+	private function print_consent_gate() {
 		$gate = GTM_Server_Side_Helpers::get_inline_script( 'consent-gate.js' );
 		if ( '' === $gate ) {
-			// GTM stays held: without the script nothing on the page knows the visitor's consent.
 			$this->print_unreadable_script_error( 'consent-gate.js', 'GTM is not loaded' );
 			return;
 		}

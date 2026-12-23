@@ -121,6 +121,18 @@ class ConsentReaderTest extends Site_Requests_TestCase {
 		$this->assertStringNotContainsString( 'stapeConsentReader', $this->home_page_html( $options ) );
 	}
 
+	/** @dataProvider placement_independent_setups_where_the_option_has_no_effect */
+	public function test_the_gate_is_printed_without_a_reader_where_nothing_waits_for_consent( $options ): void {
+		$page = $this->home_page_html( array( 'gtm_server_side_placement' => 'gtm_consent' ) + $options );
+
+		$this->assertStringNotContainsString( 'stapeConsentReader', $page );
+		$this->assertStringContainsString( $this->gate(), $page );
+	}
+
+	public function placement_independent_setups_where_the_option_has_no_effect() {
+		return array_diff_key( $this->setups_where_the_option_has_no_effect(), array( 'placement Disable' => true ) );
+	}
+
 	public function test_the_reader_is_an_unedited_copy_of_the_shared_one(): void {
 		$this->assertSame( self::SHARED_READER_SHA1, sha1_file( self::READER_FILE ) );
 	}
