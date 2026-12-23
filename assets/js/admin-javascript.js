@@ -117,6 +117,38 @@ jQuery( document ).ready(
 			'Container API key must be colon-separated, as copied from Stape container settings'
 		);
 
+		jQuery.validator.addMethod(
+			'domainFilledNeedsWebContainerId',
+			function( value, element ) {
+				return '' !== value.trim() || ! pluginGtmServerSide.isDomainRowFilled( jQuery( element ).closest( '.js-gtm-md-row' ) );
+			},
+			'A domain with its own setup needs a Web GTM ID.'
+		);
+		jQuery.validator.addMethod(
+			'domainWebIdentifierNeedsUrl',
+			function( value, element ) {
+				if ( '' === value.trim() ) {
+					return true;
+				}
+				return '' !== jQuery( element ).closest( '.js-gtm-md-row' ).find( '.js-gtm-md-web-container-url' ).val().trim();
+			},
+			'A Stape container ID needs this domain\'s own Server GTM container URL.'
+		);
+		jQuery.validator.addClassRules(
+			{
+				'js-gtm-md-web-container-id': {
+					domainFilledNeedsWebContainerId: true,
+					webContainerId: true,
+				},
+				'js-gtm-md-web-container-url': {
+					webContainerUrl: true,
+				},
+				'js-gtm-md-web-identifier': {
+					domainWebIdentifierNeedsUrl: true,
+				},
+			}
+		);
+
 		// Tab "General".
 		pluginGtmServerSide.changeContainerId();
 		pluginGtmServerSide.validateContainerIdByPlacementPlugin(); // tmp.
@@ -157,6 +189,37 @@ jQuery( document ).ready(
 				function( e ) {
 					e.preventDefault();
 					pluginGtmServerSide.testSameOrigin( false );
+					pluginGtmServerSide.testDomainRows();
+				}
+			);
+		}
+
+		if ( jQuery( '#gtm_server_side_multi_domain_enable' ).length ) {
+			pluginGtmServerSide.initMultiDomain();
+			pluginGtmServerSide.testDomainRows();
+			jQuery( '.js-gtm-md-row' ).each(
+				function() {
+					pluginGtmServerSide.updateDomainRow( jQuery( this ) );
+				}
+			);
+			jQuery( document ).on(
+				'input change',
+				'.js-gtm-md-field',
+				function() {
+					pluginGtmServerSide.updateDomainRow( jQuery( this ).closest( '.js-gtm-md-row' ) );
+				}
+			);
+			jQuery( '#gtm_server_side_multi_domain_enable' ).on(
+				'click',
+				function() {
+					pluginGtmServerSide.initMultiDomain();
+				}
+			);
+			jQuery( document ).on(
+				'click',
+				'.js-gtm-md-delete',
+				function() {
+					pluginGtmServerSide.deleteDomainRow( jQuery( this ) );
 				}
 			);
 		}
@@ -547,13 +610,108 @@ const pluginGtmServerSide = {
 	},
 
 	/**
+	 * Follow a domain row's fields: its Cookie Keeper can be ticked only with
+	 * the row's own Server GTM container URL and Stape container ID.
+	 *
+	 * @param {jQuery} $row The row, `.js-gtm-md-row`.
+	 * @return {void}
+	 */
+	updateDomainRow: function( $row ) {
+		const hasUrl        = '' !== $row.find( '.js-gtm-md-web-container-url' ).val().trim();
+		const hasIdentifier = '' !== $row.find( '.js-gtm-md-web-identifier' ).val().trim();
+		const $cookieKeeper = $row.find( '.js-gtm-md-cookie-keeper' );
+
+		if ( hasUrl && hasIdentifier ) {
+			$cookieKeeper.prop( 'disabled', false );
+		} else {
+			$cookieKeeper.prop( 'checked', false ).prop( 'disabled', true );
+		}
+	},
+
+	/**
+	 * Take a domain that left its source plugin out of the table, without
+	 * asking: the form then posts only the row's delete marker, and the save
+	 * removes the row. Nothing is stored until the admin saves.
+	 *
+	 * @param {jQuery} $button The row's Delete button, `.js-gtm-md-delete`.
+	 * @return {void}
+	 */
+	deleteDomainRow: function( $button ) {
+		const $row = $button.closest( '.js-gtm-md-row' );
+		$row.closest( 'form' ).append(
+			jQuery( '<input type="hidden" value="yes">' ).attr( 'name', $button.data( 'name' ) )
+		);
+		$row.remove();
+	},
+
+	/**
+	 * Whether a domain row has its own setup: any of its fields is filled.
+	 *
+	 * @param {jQuery} $row The row, `.js-gtm-md-row`.
+	 * @return {boolean}
+	 */
+	isDomainRowFilled: function( $row ) {
+		let isFilled = false;
+		$row.find( '.js-gtm-md-field' ).each(
+			function() {
+				const $field = jQuery( this );
+				if ( $field.is( ':checkbox' ) ? $field.is( ':checked' ) : '' !== $field.val().trim() ) {
+					isFilled = true;
+				}
+			}
+		);
+		return isFilled;
+	},
+
+	/**
+	 * Move the default setup's four fields into the DEFAULT row of the domains
+	 * table while "Use multiple domains" is on, and back into the form while
+	 * it is off, each with its validation message. The fields keep their
+	 * names, so the form posts them as today.
+	 *
+	 * @return {void}
+	 */
+	initMultiDomain: function() {
+		const isOn = jQuery( '#gtm_server_side_multi_domain_enable' ).is( ':checked' );
+
+		jQuery( '.js-gtm-md-default-slot' ).each(
+			function() {
+				const $slot  = jQuery( this );
+				const field  = $slot.data( 'field' );
+				const $field = jQuery( '#' + field );
+				if ( ! $field.length ) {
+					return;
+				}
+
+				let $origin = jQuery( '.js-gtm-md-origin[data-field="' + field + '"]' );
+				if ( ! $origin.length ) {
+					$origin = jQuery( '<span class="js-gtm-md-origin" hidden></span>' ).attr( 'data-field', field );
+					$field.before( $origin );
+				}
+
+				const $error = jQuery( 'label.error[for="' + field + '"]' );
+				if ( isOn ) {
+					$slot.append( $field );
+					if ( $slot.data( 'placeholder' ) ) {
+						$field.attr( 'placeholder', $slot.data( 'placeholder' ) );
+					}
+				} else {
+					$origin.after( $field );
+					$field.removeAttr( 'placeholder' );
+				}
+				$field.after( $error );
+			}
+		);
+	},
+
+	/**
 	 * Position the Web GTM ID field for the current same-origin state.
 	 *
 	 * @return {void}
 	 */
 	initSameOrigin: function() {
 		const isSameOrigin = jQuery( '#gtm_server_side_same_origin_enable' ).is( ':checked' );
-		const $webIdRow    = jQuery( '#gtm_server_side_web_container_id' ).closest( 'tr' );
+		const $webIdRow    = jQuery( '.js-gtm-server-side-web-container-id-row' );
 
 		if ( $webIdRow.length ) {
 			if ( isSameOrigin ) {
@@ -642,6 +800,60 @@ const pluginGtmServerSide = {
 				done( false, '<span class="error">Connection failed.</span>' );
 			}
 		} );
+	},
+
+	/**
+	 * Test the Proxy path on the domain of every row of the domains table and
+	 * show each result in the row's Same Origin cell. Other domains' requests
+	 * are cross-origin, so this stays a plain GET the browser sends without a
+	 * preflight.
+	 *
+	 * @return {void}
+	 */
+	testDomainRows: function() {
+		jQuery( '.js-gtm-md-same-origin' ).each(
+			function() {
+				const $result = jQuery( this );
+				const url     = $result.data( 'url' );
+				if ( ! url ) {
+					return;
+				}
+
+				const previous = $result.data( 'request' );
+				if ( previous ) {
+					previous.abort();
+				}
+
+				const uid  = Date.now().toString( 36 );
+				const show = function( isOk ) {
+					$result
+						.toggleClass( 'success', isOk )
+						.toggleClass( 'error', ! isOk )
+						.text( $result.data( isOk ? 'passed' : 'failed' ) );
+				};
+
+				$result.removeClass( 'success error' ).text( $result.data( 'checking' ) );
+				$result.data(
+					'request',
+					jQuery.ajax( {
+						url:      url,
+						method:   'GET',
+						data:     { 'test-uid': uid },
+						dataType: 'text',
+						timeout:  15000,
+						success:  function( response ) {
+							show( String( response ).trim() === uid );
+						},
+						error:    function( request, status ) {
+							// A test that a newer one replaced has nothing to show.
+							if ( 'abort' !== status ) {
+								show( false );
+							}
+						}
+					} )
+				);
+			}
+		);
 	},
 
 	/**

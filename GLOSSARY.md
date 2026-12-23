@@ -37,3 +37,48 @@ _Avoid_: proxy, reverse proxy (for the feature as a whole)
 **Proxy path**:
 The path on the site's own host where Same Origin answers, such as `/gtm`.
 _Avoid_: same-origin path, Same-origin proxy path
+
+### Multiple domains
+
+**Main domain**:
+The domain of the site's Site Address (its home URL). Its settings are the
+default setup.
+_Avoid_: primary domain, home domain
+
+**Default setup**:
+The General tab's Web GTM ID, Server GTM container URL, Stape container ID and
+Cookie Keeper from before multiple domains. The main domain and every host
+without a filled row of its own get it. Shown as the DEFAULT row.
+_Avoid_: default row (for the settings), global setup
+
+**Listed domain**:
+A domain in the domains table, other than the main domain, taken from a
+source.
+_Avoid_: language domain (for the table's entries), market
+
+**Domain row**:
+A listed domain's settings. An empty row has every field empty and gives the
+default setup; a filled row has any field set and uses only its own fields.
+_Avoid_: domain setup, domain settings
+
+**Source**:
+The multilingual plugin a listed domain comes from: WPML, Polylang or
+TranslatePress.
+_Avoid_: provider, integration
+
+**Left its source**:
+Said of a listed domain that its source no longer lists. It keeps its row
+until the admin deletes it.
+_Avoid_: orphaned, removed domain
+
+**Current domain**:
+The host a page builds its Same Origin URL and its `_sbp` cookie domain from.
+When the browser would reject a cookie for it (a host with no filled row
+outside home_url()'s host), the cookie goes to the visitor's own host instead.
+_Avoid_: request host (for this), active domain
+
+### Testing
+
+**Matrix site**:
+An e2e WordPress site started with one multilingual plugin active and its
+language domains on `*.localhost` hosts. Only the multi-domain specs run on it.

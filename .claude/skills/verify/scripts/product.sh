@@ -13,12 +13,14 @@
 #       deletes a variable product's variations with it; exits 1 if one is left
 #
 # Name products "E2E verify <something unique>", so the e2e preflight and a
-# person can tell them from real content.
+# person can tell them from real content. VERIFY_SITE=polylang (or
+# translatepress) acts on that matrix site instead of the plain e2e store.
 set -euo pipefail
 
 root="$( cd "$( dirname "$0" )/../../../.." && pwd )"
 cd "$root"
-wp() { npx wp-env --config=.wp-env.e2e.json run cli wp "$@" 2>/dev/null | tail -1; }
+config=".wp-env.e2e${VERIFY_SITE:+.$VERIFY_SITE}.json"
+wp() { npx wp-env --config="$config" run cli wp "$@" 2>/dev/null | tail -1; }
 
 case "${1:-}" in
 	create)

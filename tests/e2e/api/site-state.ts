@@ -60,3 +60,118 @@ export async function deleteStoredOption( requestUtils: RequestUtils, name: Plug
 		throw new Error( `${ name } is still stored after deleting it.` );
 	}
 }
+
+/** A value writeStoredOptions() can store: a string, or an array of them keyed by strings, nested. */
+export type OptionValue = string | { [ key: string ]: OptionValue };
+
+/**
+ * Stores the plugin's options as `wp option update` would, without running
+ * any option hook: a string as it is, an array serialized. A new option is
+ * autoloaded. Changes what every page reads, so for tests whose siteState
+ * puts it back only.
+ */
+export async function writeStoredOptions( requestUtils: RequestUtils, values: Partial< Record< PluginOptionName, OptionValue > > ): Promise< void > {
+	const { options, cron } = await readSiteState( requestUtils );
+	for ( const [ name, value ] of Object.entries( values ) as [ PluginOptionName, OptionValue ][] ) {
+		options[ name ] = [ typeof value === 'string' ? value : serialize( value ), options[ name ]?.[ 1 ] ?? 'on' ];
+	}
+	await restoreSiteState( requestUtils, { options, cron } );
+}
+
+function serialize( value: OptionValue ): string {
+	if ( typeof value === 'string' ) {
+		// Lengths in PHP's format count bytes.
+		return `s:${ Buffer.byteLength( value, 'utf8' ) }:"${ value }";`;
+	}
+	const entries = Object.entries( value );
+	return `a:${ entries.length }:{${ entries.map( ( [ key, item ] ) => serialize( key ) + serialize( item ) ).join( '' ) }}`;
+}
+
+/** The autoload flag of one of the plugin's options (`on`, `off`, `auto`, `yes`...), or undefined when there is no such row. */
+export async function readStoredOptionAutoload( requestUtils: RequestUtils, name: PluginOptionName ): Promise< string | undefined > {
+	return ( await readSiteState( requestUtils ) ).options[ name ]?.[ 1 ];
+}
+
+/**
+ * The plugin's options as the database holds them, name => value
+ * (serialized), without the transients the state also covers.
+ */
+export async function readStoredOptions( requestUtils: RequestUtils ): Promise< Record< PluginOptionName, string > > {
+	const options: Record< PluginOptionName, string > = {};
+	for ( const [ name, [ value ] ] of Object.entries( ( await readSiteState( requestUtils ) ).options ) ) {
+		if ( name.startsWith( 'gtm_server_side_' ) ) {
+			options[ name as PluginOptionName ] = value;
+		}
+	}
+	return options;
+}
+
+/** A value PHP's unserialize() gives for what the plugin stores: arrays become objects keyed as PHP keys them. */
+export type StoredValue = string | number | boolean | null | { [ key: string ]: StoredValue };
+
+/**
+ * One of the plugin's array options as the database holds it, unserialized,
+ * or undefined when there is no such row. Reads only what update_option()
+ * writes for strings, numbers, booleans, null and arrays; an object or a
+ * reference in the row fails.
+ */
+export async function readStoredArrayOption( requestUtils: RequestUtils, name: PluginOptionName ): Promise< StoredValue | undefined > {
+	const raw = await readStoredOption( requestUtils, name );
+	return raw === undefined ? undefined : unserialize( raw );
+}
+
+function unserialize( serialized: string ): StoredValue {
+	// Lengths in PHP's format count bytes, so read the UTF-8 bytes.
+	const bytes = Buffer.from( serialized, 'utf8' );
+	let at = 0;
+	const expectText = ( text: string ): void => {
+		if ( bytes.toString( 'utf8', at, at + text.length ) !== text ) {
+			throw new Error( `Unexpected serialized data at byte ${ at }: ${ serialized }` );
+		}
+		at += text.length;
+	};
+	const readUntil = ( end: string ): string => {
+		const stop = bytes.indexOf( end, at );
+		const text = bytes.toString( 'utf8', at, stop );
+		at = stop + 1;
+		return text;
+	};
+	const value = (): StoredValue => {
+		const type = bytes.toString( 'utf8', at, at + 1 );
+		at += 1;
+		if ( type === 'N' ) {
+			expectText( ';' );
+			return null;
+		}
+		expectText( ':' );
+		switch ( type ) {
+			case 'b':
+				return readUntil( ';' ) === '1';
+			case 'i':
+			case 'd':
+				return Number( readUntil( ';' ) );
+			case 's': {
+				const length = Number( readUntil( ':' ) );
+				expectText( '"' );
+				const text = bytes.toString( 'utf8', at, at + length );
+				at += length;
+				expectText( '";' );
+				return text;
+			}
+			case 'a': {
+				const count = Number( readUntil( ':' ) );
+				expectText( '{' );
+				const entries: { [ key: string ]: StoredValue } = {};
+				for ( let index = 0; index < count; index++ ) {
+					const key = value();
+					entries[ String( key ) ] = value();
+				}
+				expectText( '}' );
+				return entries;
+			}
+			default:
+				throw new Error( `Unsupported serialized type "${ type }" in: ${ serialized }` );
+		}
+	};
+	return value();
+}

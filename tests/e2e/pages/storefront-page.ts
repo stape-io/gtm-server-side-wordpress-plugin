@@ -1,4 +1,5 @@
 import type { CDPSession, Cookie, Page, Request, Response } from '@playwright/test';
+import type { MatrixHost } from '../fixtures/multi-domain';
 
 /**
  * Any storefront page, opened by its path, for a case about what every page
@@ -26,11 +27,18 @@ export class StorefrontPage {
 
 	/**
 	 * Opens `path` (`/`, `/?s=…`, a product's permalink) and waits for its
-	 * load event. A 404 page opens like any other.
+	 * load event. A 404 page opens like any other. With `host`, opens it on
+	 * that host of a matrix site, on the store's port, instead of the store's
+	 * own host.
 	 */
-	async goto( path: string ): Promise< void > {
+	async goto( path: string, { host }: { host?: MatrixHost } = {} ): Promise< void > {
 		this.requests = [];
-		this.landing = await this.page.goto( path );
+		this.landing = await this.page.goto( host ? this.onHost( host, path ) : path );
+	}
+
+	/** The page's language as `<html lang>` gives it (`fr-FR`): the locale WordPress served it in. */
+	async language(): Promise< string > {
+		return this.page.evaluate( () => document.documentElement.lang );
 	}
 
 	/** Reloads the page goto() opened, as the browser's reload button does; source() and requestedUrls() are the reload's. */
@@ -53,9 +61,14 @@ export class StorefrontPage {
 			.filter( ( value ) => value.startsWith( `${ name }=` ) );
 	}
 
-	/** The browser's cookie `name` for the store, as DevTools → Application → Cookies shows it. */
-	async cookie( name: string ): Promise< Cookie | undefined > {
-		return ( await this.page.context().cookies( this.baseURL ) ).find( ( cookie ) => cookie.name === name );
+	/**
+	 * The browser's cookie `name` for the store, as DevTools → Application →
+	 * Cookies shows it. With `host`, the cookie the browser sends to that host
+	 * of a matrix site instead.
+	 */
+	async cookie( name: string, { host }: { host?: MatrixHost } = {} ): Promise< Cookie | undefined > {
+		const url = host ? this.onHost( host, '/' ) : this.baseURL;
+		return ( await this.page.context().cookies( url ) ).find( ( cookie ) => cookie.name === name );
 	}
 
 	/** Gives the browser cookie `name` the value `value` for the store, as editing it in DevTools → Application → Cookies does. */
@@ -131,5 +144,45 @@ export class StorefrontPage {
 	 */
 	requestedUrls( filter: string ): string[] {
 		return this.requests.map( ( request ) => request.url() ).filter( ( url ) => url.includes( filter ) );
+	}
+
+	/**
+	 * The answer to the first request the page goto() opened made whose URL
+	 * contains `filter`, as DevTools → Network shows it: URL, status, headers
+	 * (lower-cased names) and body.
+	 */
+	async responseTo( filter: string ): Promise< { url: string; status: number; headers: Record< string, string >; body: string } > {
+		const request = this.requests.find( ( candidate ) => candidate.url().includes( filter ) );
+		const response = await request?.response();
+		if ( ! response ) {
+			throw new Error( `The page made no request containing ${ filter } that was answered.` );
+		}
+		return { url: response.url(), status: response.status(), headers: response.headers(), body: await response.text() };
+	}
+
+	/**
+	 * What a script on the page open now reads from a GET of `path`, as
+	 * `await ( await fetch( url ) ).text()` in the DevTools console: on the
+	 * main domain, or on `host` of a matrix site. `undefined` when the
+	 * browser keeps the answer from the page, as it does one from another
+	 * origin that doesn't allow it.
+	 */
+	async fetchText( path: string, { host }: { host?: MatrixHost } = {} ): Promise< string | undefined > {
+		return this.page.evaluate(
+			async ( url ) => {
+				try {
+					return await ( await fetch( url ) ).text();
+				} catch {
+					return undefined;
+				}
+			},
+			host ? this.onHost( host, path ) : new URL( path, this.baseURL ).toString()
+		);
+	}
+
+	private onHost( host: MatrixHost, path: string ): string {
+		const url = new URL( path, this.baseURL );
+		url.hostname = host;
+		return url.toString();
 	}
 }

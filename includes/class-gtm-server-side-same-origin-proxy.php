@@ -141,9 +141,11 @@ class GTM_Server_Side_Same_Origin_Proxy {
 		add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
 		add_action( 'template_redirect', array( $this, 'handle_request' ), 0 );
 
-		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, array( $this, 'on_option_change' ), 10, 2 );
-		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, array( $this, 'on_option_change' ), 10, 2 );
-		add_action( 'update_option_' . GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, array( $this, 'on_option_change' ), 10, 2 );
+		foreach ( array( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY ) as $option ) {
+			add_action( 'update_option_' . $option, array( $this, 'on_option_change' ), 10, 2 );
+			// The first save of an option goes through add_option(), which fires no update_option_ action.
+			add_action( 'add_option_' . $option, array( $this, 'on_option_add' ) );
+		}
 	}
 
 	/**
@@ -191,6 +193,16 @@ class GTM_Server_Side_Same_Origin_Proxy {
 		if ( $old_value === $new_value ) {
 			return;
 		}
+		$this->schedule_flush();
+	}
+
+	/**
+	 * Flush rewrite rules when a relevant setting is stored for the first
+	 * time, as on_option_change() does for a later change.
+	 *
+	 * @return void
+	 */
+	public function on_option_add() {
 		$this->schedule_flush();
 	}
 
@@ -262,9 +274,10 @@ class GTM_Server_Side_Same_Origin_Proxy {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$test_uid = isset( $_GET['test-uid'] ) ? sanitize_text_field( wp_unslash( $_GET['test-uid'] ) ) : '';
 		if ( '' !== $test_uid ) {
-			header( 'Content-Type: text/plain; charset=utf-8' );
-			header( 'Cache-Control: no-store' );
-			header( 'X-Content-Type-Options: nosniff' );
+			foreach ( $this->get_test_echo_headers() as $name => $value ) {
+				// Vary is added to what the site already varies on.
+				header( $name . ': ' . $value, 'Vary' !== $name );
+			}
 			echo esc_html( $test_uid );
 			exit;
 		}
@@ -360,6 +373,67 @@ class GTM_Server_Side_Same_Origin_Proxy {
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		echo $body;
 		exit;
+	}
+
+	/**
+	 * The headers of the connection test's echo. With multiple domains on,
+	 * the settings page tests every listed domain from one wp-admin page, so
+	 * the echo lets that page read it cross-origin.
+	 *
+	 * @return array<string,string>
+	 */
+	private function get_test_echo_headers() {
+		$headers = array(
+			'Content-Type'           => 'text/plain; charset=utf-8',
+			'Cache-Control'          => 'no-store',
+			'X-Content-Type-Options' => 'nosniff',
+		);
+
+		if ( GTM_SERVER_SIDE_FIELD_VALUE_YES !== GTM_Server_Side_Helpers::get_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ) ) {
+			return $headers;
+		}
+
+		$headers['Vary'] = 'Origin';
+
+		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
+		$origin = isset( $_SERVER['HTTP_ORIGIN'] ) ? (string) wp_unslash( $_SERVER['HTTP_ORIGIN'] ) : '';
+		if ( $this->can_read_test_echo( $origin ) ) {
+			$headers['Access-Control-Allow-Origin'] = $origin;
+		}
+
+		return $headers;
+	}
+
+	/**
+	 * Whether a page on `$origin` may read the connection test's echo: a
+	 * listed domain, where WPML can open wp-admin, or wp-admin's own host.
+	 *
+	 * The WordPress Address counts too, since Polylang points admin_url() at
+	 * the requested domain, here the one being tested. WPML rewrites the
+	 * WordPress Address itself to that domain, so its value as stored, read
+	 * past the option's filters, counts as well.
+	 *
+	 * @param  string $origin The request's Origin header.
+	 * @return bool
+	 */
+	private function can_read_test_echo( $origin ) {
+		if ( ! preg_match( '#^https?://[^/?\#@\\\\\s]+\z#i', $origin ) ) {
+			return false;
+		}
+
+		$stored      = wp_load_alloptions();
+		$host        = GTM_Server_Side_Domain_Rows::normalise_host( $origin );
+		$admin_hosts = array_map(
+			array( GTM_Server_Side_Domain_Rows::class, 'normalise_host' ),
+			array(
+				admin_url(),
+				(string) get_option( 'siteurl' ),
+				(string) ( $stored['siteurl'] ?? '' ),
+				defined( 'WP_SITEURL' ) ? (string) WP_SITEURL : '',
+			)
+		);
+
+		return in_array( $host, $admin_hosts, true ) || GTM_Server_Side_Domain_Rows::is_listed( $host );
 	}
 
 	/**
@@ -463,7 +537,7 @@ class GTM_Server_Side_Same_Origin_Proxy {
 	/**
 	 * Build the set of request headers to forward upstream.
 	 * Removes hop-by-hop headers, restates the visitor's IP and adds
-	 * x-stape-host.
+	 * x-stape-host, the current domain.
 	 *
 	 * Header keys are lower-cased so the ones set here cannot end up alongside
 	 * a differently-cased copy of the same header from the incoming request.
@@ -483,7 +557,7 @@ class GTM_Server_Side_Same_Origin_Proxy {
 			$out[ $lower ] = $value;
 		}
 
-		$out['x-stape-host'] = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+		$out['x-stape-host'] = GTM_Server_Side_Domain_Resolver::current_domain();
 		$out['x-from-cdn'] = 'cft-stape';
 
 		$client_ip = $this->get_client_ip();

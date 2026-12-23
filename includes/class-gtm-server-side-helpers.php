@@ -42,13 +42,6 @@ class GTM_Server_Side_Helpers {
 	private static $is_enable_webhook;
 
 	/**
-	 * Enable or disable cookie keeper.
-	 *
-	 * @var bool
-	 */
-	private static $is_enable_cookie_keeper;
-
-	/**
 	 * Enable or disable GTM exclude roles.
 	 *
 	 * @var bool
@@ -77,30 +70,30 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Return Raw GTM web container ID (Web Google Tag Manager ID).
+	 * Return the raw Web GTM ID of the request's GTM setup (its domain row, or the default setup).
 	 *
 	 * @return string
 	 */
 	public static function get_raw_gtm_container_id() {
-		return self::get_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID );
+		return GTM_Server_Side_Domain_Resolver::setup()['web_container_id'];
 	}
 
 	/**
-	 * Return Raw GTM web container url (Server GTM container URL).
+	 * Return the raw Server GTM container URL of the request's GTM setup.
 	 *
 	 * @return string
 	 */
 	public static function get_raw_gtm_container_url() {
-		return self::get_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_URL );
+		return GTM_Server_Side_Domain_Resolver::setup()['web_container_url'];
 	}
 
 	/**
-	 * Return Raw web identifier (Stape container identifier).
+	 * Return the raw Stape container ID of the request's GTM setup.
 	 *
 	 * @return string
 	 */
 	public static function get_raw_gtm_container_identifier() {
-		return self::get_option( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER );
+		return GTM_Server_Side_Domain_Resolver::setup()['web_identifier'];
 	}
 
 	/**
@@ -113,20 +106,25 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Return gtm custom loader from api.
+	 * Return the custom loader of the request's GTM setup.
 	 *
 	 * @return string
 	 */
 	public static function get_gtm_custom_loader_from_api() {
-		static $cache = null;
+		return GTM_Server_Side_Domain_Resolver::setup()['custom_loader'];
+	}
 
-		if ( null !== $cache ) {
-			return $cache;
+	/**
+	 * Send the response to the browser now, where PHP-FPM allows it, so that
+	 * work left for shutdown, such as fetching the domain rows' loaders,
+	 * doesn't keep the admin waiting.
+	 *
+	 * @return void
+	 */
+	public static function finish_response() {
+		if ( function_exists( 'fastcgi_finish_request' ) ) {
+			fastcgi_finish_request();
 		}
-
-		$cache = self::get_option( GTM_SERVER_SIDE_GTM_CUSTOM_LOADER_FROM_API );
-
-		return $cache;
 	}
 
 	/**
@@ -236,8 +234,7 @@ class GTM_Server_Side_Helpers {
 	 *
 	 * Built from home_url() so it reflects WordPress's canonical host, scheme
 	 * and (sub-directory) path. Used directly as the connection-test target in
-	 * the admin, and decomposed into host + path when registering the custom
-	 * loader with Stape.
+	 * the admin; its path is registered with Stape for the custom loader.
 	 *
 	 * @return string  Empty string when no path is configured.
 	 */
@@ -246,6 +243,30 @@ class GTM_Server_Side_Helpers {
 			return '';
 		}
 		return home_url( self::get_same_origin_path() );
+	}
+
+	/**
+	 * The Same Origin URL a page loads GTM from: the Proxy path on the
+	 * current domain, with the site's scheme, port and sub-directory.
+	 *
+	 * @return string  Empty string when no path is configured.
+	 */
+	private static function get_current_domain_same_origin_url() {
+		$url    = self::get_same_origin_url();
+		$domain = GTM_Server_Side_Domain_Resolver::current_domain();
+		if ( '' === $url || strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) ) === $domain ) {
+			return $url;
+		}
+		return (string) preg_replace( '#^([a-z][a-z0-9+.-]*://)[^/:?\#]+#i', '${1}' . $domain, $url, 1 );
+	}
+
+	/**
+	 * The port of the Site Address, which every listed domain is served on.
+	 *
+	 * @return string Empty when the Site Address names none.
+	 */
+	public static function get_home_port() {
+		return (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_PORT );
 	}
 
 	/**
@@ -428,7 +449,7 @@ class GTM_Server_Side_Helpers {
 		}
 
 		$container_id = self::get_cache_field(
-			GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID,
+			GTM_Server_Side_Domain_Resolver::cache_key( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID ),
 			function() use ( $container_id ) {
 				$query_ends = array(
 					'cgm=nmB',
@@ -466,7 +487,7 @@ class GTM_Server_Side_Helpers {
 	 */
 	public static function get_gtm_container_url() {
 		if ( self::has_same_origin_settings() && self::has_gtm_custom_loader_from_api()) {
-			return rtrim( home_url( self::get_same_origin_path() ), '/' );
+			return rtrim( self::get_current_domain_same_origin_url(), '/' );
 		}
 
 		$url = self::get_raw_gtm_container_url();
@@ -494,7 +515,7 @@ class GTM_Server_Side_Helpers {
 		}
 
 		$identifier = self::get_cache_field(
-			GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER,
+			GTM_Server_Side_Domain_Resolver::cache_key( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER ),
 			function() {
 				$raw_identifier = self::get_raw_gtm_container_identifier();
 				$random_string  = self::generate_gtm_container_identifier_prefix( 1, 5 );
@@ -565,11 +586,7 @@ class GTM_Server_Side_Helpers {
 	 * @return bool
 	 */
 	public static function is_enable_cookie_keeper() {
-		if ( null === static::$is_enable_cookie_keeper ) {
-			static::$is_enable_cookie_keeper = GTM_SERVER_SIDE_FIELD_VALUE_YES === self::get_option( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER ) && ! self::has_same_origin_settings();
-		}
-
-		return static::$is_enable_cookie_keeper;
+		return GTM_SERVER_SIDE_FIELD_VALUE_YES === GTM_Server_Side_Domain_Resolver::setup()['cookie_keeper'] && ! self::has_same_origin_settings();
 	}
 
 	/**
@@ -763,6 +780,23 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
+	 * `$domain` and each domain above it, down to two labels: `.www.fr.shop.com`,
+	 * `.fr.shop.com`, `.shop.com`.
+	 *
+	 * @param string $domain A cookie domain with its leading dot.
+	 * @return string[]
+	 */
+	private static function cookie_domain_and_parents( $domain ) {
+		$domains = array( $domain );
+		$labels  = explode( '.', ltrim( $domain, '.' ) );
+		while ( count( $labels ) > 2 ) {
+			array_shift( $labels );
+			$domains[] = '.' . implode( '.', $labels );
+		}
+		return $domains;
+	}
+
+	/**
 	 * Return default cookie options.
 	 *
 	 * @return array
@@ -773,7 +807,7 @@ class GTM_Server_Side_Helpers {
 			'value'    => '',
 			'expires'  => 0,
 			'path'     => '/',
-			'domain'   => '.' . wp_parse_url( home_url(), PHP_URL_HOST ),
+			'domain'   => '.' . GTM_Server_Side_Domain_Resolver::cookie_domain(),
 			'secure'   => true,
 			'httponly' => false,
 			'samesite' => 'lax',
@@ -781,16 +815,21 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Delete cookie using javascript.
+	 * Delete cookie using javascript, on the cookie domain and every domain
+	 * above it: a flag the main domain or a domain's non-www spelling set
+	 * reaches this page too, and must not fire again on the next one.
 	 *
 	 * @param  string $name Name.
 	 * @return void
 	 */
 	public static function javascript_delete_cookie( $name ) {
 		$options = self::get_default_cookie_options();
+		$domains = self::cookie_domain_and_parents( $options['domain'] );
 		?>
 			<script>
-				document.cookie = '<?php echo esc_attr( $name ); ?>=; max-age=-1; path=<?php echo esc_attr( $options['path'] ); ?>; domain=<?php echo esc_attr( $options['domain'] ); ?>;';
+				<?php foreach ( $domains as $domain ) : ?>
+				document.cookie = '<?php echo esc_attr( $name ); ?>=; max-age=-1; path=<?php echo esc_attr( $options['path'] ); ?>; domain=<?php echo esc_attr( $domain ); ?>;';
+				<?php endforeach; ?>
 			</script>
 		<?php
 	}

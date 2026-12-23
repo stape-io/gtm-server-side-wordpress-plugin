@@ -34,6 +34,7 @@ class GTM_Server_Side_Admin_Settings_General {
 				}
 
 				self::render_same_origin_card();
+				self::render_multi_domain_card();
 			},
 			GTM_SERVER_SIDE_ADMIN_SLUG
 		);
@@ -227,7 +228,8 @@ class GTM_Server_Side_Admin_Settings_General {
 				esc_html_e( 'Enter the WEB Google Tag Manager ID, should be formatted as "GTM-XXXXXX".', 'gtm-server-side' ); //phpcs:ignore WordPress.Security.EscapeOutput.UnsafePrintingFunction
 			},
 			GTM_SERVER_SIDE_ADMIN_SLUG,
-			GTM_SERVER_SIDE_ADMIN_GROUP_GENERAL
+			GTM_SERVER_SIDE_ADMIN_GROUP_GENERAL,
+			array( 'class' => 'js-gtm-server-side-web-container-id-row js-gtm-server-side-per-domain-field' )
 		);
 
 		register_setting(
@@ -259,7 +261,7 @@ class GTM_Server_Side_Admin_Settings_General {
 			},
 			GTM_SERVER_SIDE_ADMIN_SLUG,
 			GTM_SERVER_SIDE_ADMIN_GROUP_GENERAL,
-			array( 'class' => 'js-gtm-server-side-alternative-scenario' )
+			array( 'class' => 'js-gtm-server-side-alternative-scenario js-gtm-server-side-per-domain-field' )
 		);
 
 		register_setting( GTM_SERVER_SIDE_ADMIN_GROUP, GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER );
@@ -285,7 +287,7 @@ class GTM_Server_Side_Admin_Settings_General {
 			},
 			GTM_SERVER_SIDE_ADMIN_SLUG,
 			GTM_SERVER_SIDE_ADMIN_GROUP_GENERAL,
-			array( 'class' => 'js-gtm-server-side-alternative-scenario' )
+			array( 'class' => 'js-gtm-server-side-alternative-scenario js-gtm-server-side-per-domain-field' )
 		);
 
 		register_setting(
@@ -303,6 +305,8 @@ class GTM_Server_Side_Admin_Settings_General {
 				'sanitize_callback' => 'sanitize_text_field',
 			)
 		);
+
+		GTM_Server_Side_Domain_Rows::register_settings();
 
 		register_setting(
 			GTM_SERVER_SIDE_ADMIN_GROUP,
@@ -331,7 +335,7 @@ class GTM_Server_Side_Admin_Settings_General {
 			},
 			GTM_SERVER_SIDE_ADMIN_SLUG,
 			GTM_SERVER_SIDE_ADMIN_GROUP_GENERAL,
-			array( 'class' => 'js-gtm-server-side-alternative-scenario' )
+			array( 'class' => 'js-gtm-server-side-alternative-scenario js-gtm-server-side-per-domain-field' )
 		);
 	}
 
@@ -358,6 +362,7 @@ class GTM_Server_Side_Admin_Settings_General {
 									id="<?php echo esc_attr( $toggle_id ); ?>"
 									name="<?php echo esc_attr( $toggle_id ); ?>"
 									<?php checked( GTM_Server_Side_Helpers::get_option( $toggle_id ), GTM_SERVER_SIDE_FIELD_VALUE_YES ); ?>
+									aria-label="<?php esc_attr_e( 'Use the same-origin proxy', 'gtm-server-side' ); ?>"
 									value="yes">
 								<label class="gtm-so-switch" for="<?php echo esc_attr( $toggle_id ); ?>"><span class="gtm-so-slider"></span></label>
 								<span class="gtm-so-state"></span>
@@ -466,5 +471,276 @@ class GTM_Server_Side_Admin_Settings_General {
 			</table>
 		</div>
 		<?php
+	}
+
+	/**
+	 * Render the "Use multiple domains" card, right under the same-origin card.
+	 *
+	 * @return void
+	 */
+	public static function render_multi_domain_card() {
+		$toggle_id = GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE;
+		$rows      = GTM_Server_Side_Domain_Rows::listed();
+		ksort( $rows );
+		// Another domain's answer is readable from here only while the toggle is stored.
+		$can_test        = GTM_Server_Side_Helpers::is_same_origin_path_active() && GTM_SERVER_SIDE_FIELD_VALUE_YES === GTM_Server_Side_Helpers::get_option( $toggle_id );
+		$same_origin_url = $can_test ? self::stored_same_origin_url() : '';
+		$main_domain     = GTM_Server_Side_Domain_Rows::main_domain();
+		?>
+		<div class="gtm-so-card gtm-md-card">
+			<table class="form-table gtm-so-card-table" role="presentation">
+				<tbody>
+					<tr class="gtm-so-toggle-row">
+						<th scope="row">
+							<?php esc_html_e( 'Use multiple domains', 'gtm-server-side' ); ?>
+							<span class="gtm-label-beta"><?php esc_html_e( 'Beta', 'gtm-server-side' ); ?></span>
+						</th>
+						<td>
+							<span class="gtm-so-toggle-wrap">
+								<input
+									type="checkbox"
+									class="gtm-so-input"
+									id="<?php echo esc_attr( $toggle_id ); ?>"
+									name="<?php echo esc_attr( $toggle_id ); ?>"
+									aria-label="<?php esc_attr_e( 'Use multiple domains', 'gtm-server-side' ); ?>"
+									<?php checked( GTM_Server_Side_Helpers::get_option( $toggle_id ), GTM_SERVER_SIDE_FIELD_VALUE_YES ); ?>
+									value="yes">
+								<label class="gtm-so-switch" for="<?php echo esc_attr( $toggle_id ); ?>"><span class="gtm-so-slider"></span></label>
+								<span class="gtm-so-state"></span>
+								<span class="gtm-md-pill"><?php echo esc_html( self::domains_found_text( $rows ) ); ?></span>
+							</span>
+							<p class="gtm-so-desc">
+								<?php esc_html_e( 'Configure GTM separately for each domain. Domains are listed automatically from WPML, Polylang or TranslatePress. When off, all domains use the default setup.', 'gtm-server-side' ); ?>
+							</p>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+			<div class="gtm-md-domains">
+				<table class="widefat gtm-md-table" aria-label="<?php esc_attr_e( 'Domains', 'gtm-server-side' ); ?>">
+					<thead>
+						<tr>
+							<th scope="col"><?php esc_html_e( 'Domain', 'gtm-server-side' ); ?></th>
+							<th scope="col"><?php esc_html_e( 'Web GTM ID', 'gtm-server-side' ); ?></th>
+							<th scope="col" class="gtm-md-col-direct"><?php esc_html_e( 'Server GTM container URL', 'gtm-server-side' ); ?></th>
+							<th scope="col" class="gtm-md-col-direct"><?php esc_html_e( 'Stape container ID', 'gtm-server-side' ); ?></th>
+							<th scope="col" class="gtm-md-col-direct">
+								<?php esc_html_e( 'Cookie Keeper', 'gtm-server-side' ); ?>
+								<span class="dashicons dashicons-info-outline gtm-md-info" title="<?php esc_attr_e( 'Needs the domain\'s own Server GTM container URL and Stape container ID.', 'gtm-server-side' ); ?>"></span>
+							</th>
+							<th scope="col" class="gtm-md-col-same-origin"><?php esc_html_e( 'Same Origin', 'gtm-server-side' ); ?></th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr class="gtm-md-row-default">
+							<th scope="row">
+								<span class="gtm-md-domain"><?php echo esc_html( $main_domain ); ?></span>
+								<span class="gtm-md-badge"><?php esc_html_e( 'DEFAULT', 'gtm-server-side' ); ?></span>
+							</th>
+							<td class="js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID ); ?>" data-placeholder="GTM-XXXXXXX"></td>
+							<td class="gtm-md-col-direct js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_URL ); ?>" data-placeholder="https://sgtm.example.fr"></td>
+							<td class="gtm-md-col-direct js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_WEB_IDENTIFIER ); ?>" data-placeholder="<?php esc_attr_e( 'Stape container ID', 'gtm-server-side' ); ?>"></td>
+							<td class="gtm-md-col-direct js-gtm-md-default-slot" data-field="<?php echo esc_attr( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER ); ?>"></td>
+							<?php self::render_same_origin_cell( $main_domain, '' === $same_origin_url ? '' : GTM_Server_Side_Domain_Rows::url_on( $main_domain, $same_origin_url ) ); ?>
+						</tr>
+						<?php foreach ( $rows as $host => $row ) : ?>
+							<?php self::render_domain_row( $host, $row, '' === $same_origin_url ? '' : GTM_Server_Side_Domain_Rows::url_on( $host, $same_origin_url ) ); ?>
+						<?php endforeach; ?>
+					</tbody>
+				</table>
+				<p class="description"><?php esc_html_e( 'Not set up: this domain falls back to the default setup.', 'gtm-server-side' ); ?></p>
+				<p class="description"><?php esc_html_e( 'Cookie Keeper: extends first-party cookie lifetime for this domain. Requires Stape Cookie Keeper power-up, and the domain\'s own server URL and Stape container ID.', 'gtm-server-side' ); ?></p>
+			</div>
+		</div>
+		<?php
+	}
+
+	/**
+	 * The Same Origin URL on the main domain, from the stored Site Address:
+	 * home_url() may be filtered by a multilingual plugin to another host,
+	 * scheme or port. The scheme follows wp-admin's, as home_url()'s does.
+	 *
+	 * @return string
+	 */
+	private static function stored_same_origin_url() {
+		$home = untrailingslashit( (string) get_option( 'home' ) );
+		return set_url_scheme( $home . GTM_Server_Side_Helpers::get_same_origin_path(), is_ssl() ? 'https' : (string) wp_parse_url( $home, PHP_URL_SCHEME ) );
+	}
+
+	/**
+	 * Render one listed domain's row of the domains table.
+	 *
+	 * @param string $host            The row's host.
+	 * @param array  $row             The row, from GTM_Server_Side_Domain_Rows::listed().
+	 * @param string $same_origin_url The Same Origin URL on the row's host, empty while it can't be tested.
+	 * @return void
+	 */
+	private static function render_domain_row( $host, $row, $same_origin_url ) {
+		$name        = GTM_SERVER_SIDE_FIELD_DOMAINS . '[' . $host . ']';
+		$has_left    = GTM_Server_Side_Domain_Rows::has_left_source( $host );
+		$same_origin = GTM_Server_Side_Helpers::is_enable_same_origin();
+		?>
+		<tr class="js-gtm-md-row">
+			<th scope="row">
+				<span class="gtm-md-domain"><?php echo esc_html( $host ); ?></span>
+				<?php if ( $has_left ) : ?>
+					<span class="gtm-md-note gtm-md-note-left">
+						<?php
+						/* translators: %s: the multilingual plugin the domain came from, such as WPML. */
+						echo esc_html( sprintf( __( 'No longer in %s', 'gtm-server-side' ), self::source_label( $row['source'] ) ) );
+						?>
+					</span>
+					<button
+						type="button"
+						class="button-link button-link-delete gtm-md-delete js-gtm-md-delete"
+						data-name="<?php echo esc_attr( $name . '[' . GTM_Server_Side_Domain_Rows::DELETE_FIELD . ']' ); ?>"
+						<?php /* translators: %s: domain. */ ?>
+						aria-label="<?php echo esc_attr( sprintf( __( 'Delete %s', 'gtm-server-side' ), $host ) ); ?>"><?php esc_html_e( 'Delete', 'gtm-server-side' ); ?></button>
+				<?php endif; ?>
+			</th>
+			<td>
+				<input
+					type="text"
+					class="js-gtm-md-field js-gtm-md-web-container-id"
+					name="<?php echo esc_attr( $name . '[web_container_id]' ); ?>"
+					<?php /* translators: %s: domain. */ ?>
+					aria-label="<?php echo esc_attr( sprintf( __( 'Web GTM ID for %s', 'gtm-server-side' ), $host ) ); ?>"
+					placeholder="GTM-XXXXXXX"
+					value="<?php echo esc_attr( $row['web_container_id'] ); ?>">
+				<?php foreach ( GTM_Server_Side_Domain_Rows::errors_for( $host ) as $message ) : ?>
+					<p class="error gtm-md-row-error"><?php echo esc_html( $message ); ?></p>
+				<?php endforeach; ?>
+				<?php
+				// Same Origin hides the Stape container ID column, whose cell shows the error otherwise.
+				if ( $same_origin ) {
+					self::render_loader_error( $host );
+				}
+				?>
+			</td>
+			<td class="gtm-md-col-direct">
+				<input
+					type="text"
+					class="js-gtm-md-field js-gtm-md-web-container-url"
+					name="<?php echo esc_attr( $name . '[web_container_url]' ); ?>"
+					<?php /* translators: %s: domain. */ ?>
+					aria-label="<?php echo esc_attr( sprintf( __( 'Server GTM container URL for %s', 'gtm-server-side' ), $host ) ); ?>"
+					placeholder="https://sgtm.example.fr"
+					value="<?php echo esc_attr( $row['web_container_url'] ); ?>">
+			</td>
+			<td class="gtm-md-col-direct">
+				<input
+					type="text"
+					class="js-gtm-md-field js-gtm-md-web-identifier"
+					name="<?php echo esc_attr( $name . '[web_identifier]' ); ?>"
+					<?php /* translators: %s: domain. */ ?>
+					aria-label="<?php echo esc_attr( sprintf( __( 'Stape container ID for %s', 'gtm-server-side' ), $host ) ); ?>"
+					placeholder="<?php esc_attr_e( 'Stape container ID', 'gtm-server-side' ); ?>"
+					value="<?php echo esc_attr( $row['web_identifier'] ); ?>">
+				<?php
+				if ( ! $same_origin ) {
+					self::render_loader_error( $host );
+				}
+				?>
+			</td>
+			<td class="gtm-md-col-direct">
+				<input
+					type="checkbox"
+					class="js-gtm-md-field js-gtm-md-cookie-keeper"
+					name="<?php echo esc_attr( $name . '[cookie_keeper]' ); ?>"
+					<?php /* translators: %s: domain. */ ?>
+					aria-label="<?php echo esc_attr( sprintf( __( 'Cookie Keeper for %s', 'gtm-server-side' ), $host ) ); ?>"
+					<?php checked( $row['cookie_keeper'], GTM_SERVER_SIDE_FIELD_VALUE_YES ); ?>
+					value="yes">
+			</td>
+			<?php self::render_same_origin_cell( $host, $same_origin_url ); ?>
+		</tr>
+		<?php
+	}
+
+	/**
+	 * Render a row's Same Origin cell: whether the Proxy path answers on the
+	 * row's domain, which the admin script tests from the browser.
+	 *
+	 * @param string $host The row's host.
+	 * @param string $url  The Same Origin URL on that host, empty while it can't be tested.
+	 * @return void
+	 */
+	private static function render_same_origin_cell( $host, $url ) {
+		?>
+		<td class="gtm-md-col-same-origin">
+			<span
+				role="status"
+				class="js-gtm-md-same-origin"
+				<?php /* translators: %s: domain. */ ?>
+				aria-label="<?php echo esc_attr( sprintf( __( 'Same Origin test for %s', 'gtm-server-side' ), $host ) ); ?>"
+				data-url="<?php echo esc_attr( $url ); ?>"
+				data-checking="<?php esc_attr_e( 'Checking…', 'gtm-server-side' ); ?>"
+				data-passed="<?php esc_attr_e( 'Connected', 'gtm-server-side' ); ?>"
+				data-failed="<?php esc_attr_e( 'Connection failed', 'gtm-server-side' ); ?>"><?php esc_html_e( 'Save settings to test', 'gtm-server-side' ); ?></span>
+		</td>
+		<?php
+	}
+
+	/**
+	 * Render why a row's custom loader could not be fetched, if it could not.
+	 *
+	 * @param string $host The row's host.
+	 * @return void
+	 */
+	private static function render_loader_error( $host ) {
+		$loader_error = GTM_Server_Side_Domain_Loaders::error_for( $host );
+		if ( '' === $loader_error ) {
+			return;
+		}
+		?>
+		<p class="error gtm-md-row-error gtm-md-loader-error">
+			<?php
+			/* translators: %s: error returned when fetching the loader. */
+			echo esc_html( sprintf( __( 'Custom loader not fetched, retried every 3 hours: %s', 'gtm-server-side' ), $loader_error ) );
+			?>
+		</p>
+		<?php
+	}
+
+	/**
+	 * What the multilingual plugin a domain comes from is called.
+	 *
+	 * @param string $source wpml, polylang or translatepress.
+	 * @return string
+	 */
+	private static function source_label( $source ) {
+		$labels = array(
+			'wpml'           => 'WPML',
+			'polylang'       => 'Polylang',
+			'translatepress' => 'TranslatePress',
+		);
+		return $labels[ $source ] ?? $source;
+	}
+
+	/**
+	 * The pill next to the toggle: how many domains the source plugins list
+	 * now, and which. A domain that left its source is not counted.
+	 *
+	 * @param array $rows The listed domains, from GTM_Server_Side_Domain_Rows::listed().
+	 * @return string
+	 */
+	private static function domains_found_text( $rows ) {
+		$rows = array_filter(
+			$rows,
+			function ( $host ) {
+				return ! GTM_Server_Side_Domain_Rows::has_left_source( $host );
+			},
+			ARRAY_FILTER_USE_KEY
+		);
+		if ( ! $rows ) {
+			return __( 'No domains found in WPML, Polylang or TranslatePress', 'gtm-server-side' );
+		}
+		$sources = array_unique( array_map( array( __CLASS__, 'source_label' ), wp_list_pluck( $rows, 'source' ) ) );
+		return sprintf(
+			/* translators: 1: number of domains, 2: the multilingual plugins they come from, such as WPML. */
+			_n( '%1$d domain found in %2$s', '%1$d domains found in %2$s', count( $rows ), 'gtm-server-side' ),
+			count( $rows ),
+			implode( ', ', $sources )
+		);
 	}
 }

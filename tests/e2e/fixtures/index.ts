@@ -17,6 +17,7 @@ import { ClassicLoopPage } from '../pages/classic-loop-page';
 import { CART_STATE_ACTION } from '../pages/product-listing';
 import { OrderReceivedPage } from '../pages/order-received-page';
 import { PluginsPage } from '../pages/plugins-page';
+import { PermalinksPage } from '../pages/permalinks-page';
 import { ProductPage } from '../pages/product-page';
 import { ProductSearchPage } from '../pages/product-search-page';
 import { ProductTagPage } from '../pages/product-tag-page';
@@ -59,14 +60,21 @@ import { deleteOutgoingHttp, OUTGOING_HTTP_COOKIE, readOutgoingHttp, type Outgoi
 import {
 	deleteStoredOption,
 	readSiteState,
+	readStoredArrayOption,
 	readStoredOption,
+	readStoredOptionAutoload,
+	readStoredOptions,
 	restoreSiteState,
+	writeStoredOptions,
+	type OptionValue,
 	type PluginOptionName,
+	type StoredValue,
 } from '../api/site-state';
 import { createCoupon, deleteCoupon, type CreatedCoupon } from '../api/coupons';
 import { createTaxRate, deleteTaxRate, type CreatedTaxRate, type TaxRateOptions } from '../api/taxes';
 import { STORE_OPTIONS_COOKIE, storeOptionsCookieValue, type StoreOptions } from './store-options';
 import { EXCLUSIVE } from './exclusive';
+import { MULTI_DOMAIN, type MatrixHost } from './multi-domain';
 
 /** Read by mu-plugins/record-php-errors.php; the PHP side names it GTM_SERVER_SIDE_E2E_PHP_ERRORS_COOKIE. */
 const PHP_ERRORS_COOKIE = 'gtm_e2e_php_errors';
@@ -80,6 +88,7 @@ const CONFIRMATION_PAGE_COOKIE = 'gtm_e2e_order_confirmation_page';
 const NO_EMAIL_VERIFICATION_GRACE_COOKIE = 'gtm_e2e_no_email_verification_grace';
 const CONSENT_PLATFORM_COOKIE = 'gtm_e2e_consent_platform';
 const CMP_STAND_IN_COOKIE = 'gtm_e2e_cmp_stand_in';
+const WWW_WITHOUT_REDIRECT_COOKIE = 'gtm_e2e_www_without_redirect';
 
 /**
  * Whether a request belongs to the plugin: its own assets, or the admin-ajax
@@ -209,6 +218,12 @@ type TestPlugins = {
 	 * grant followed by an update denying both storages.
 	 */
 	cmpStandIn: ( choice: 'granted' | 'granted-denied' ) => Promise< void >;
+	/**
+	 * A page on the www. host `host` is served as it is, without the
+	 * redirect to the host without www. (mu-plugins/www-without-redirect.php).
+	 * The cookie is set for that host, which the store's cookies don't reach.
+	 */
+	wwwWithoutRedirect: ( host: string ) => Promise< void >;
 };
 
 /** Orders the guestBuyer fixture doesn't clean up, and what a case does to them as the store admin. */
@@ -265,8 +280,12 @@ type OutgoingHttp = {
 };
 
 type SameOriginProxy = {
-	/** GETs a path on this site, expecting the proxy to answer it with a 200. */
-	get: ( path: string ) => Promise< APIResponse >;
+	/**
+	 * GETs a path on this site, expecting the proxy to answer it with a 200.
+	 * With `host`, on that host of a matrix site, on the store's port. With
+	 * `origin`, as a page on that origin asks for it, cross-origin.
+	 */
+	get: ( path: string, options?: { host?: MatrixHost; origin?: string } ) => Promise< APIResponse >;
 };
 
 /**
@@ -294,6 +313,7 @@ type ShopFixtures = {
 	adminNewOrderPage: AdminNewOrderPage;
 	adminSettingsPage: AdminSettingsPage;
 	pluginsPage: PluginsPage;
+	permalinksPage: PermalinksPage;
 	productTagPage: ProductTagPage;
 	productSearchPage: ProductSearchPage;
 	storefrontPage: StorefrontPage;
@@ -319,6 +339,15 @@ type ShopFixtures = {
 	 * undefined when there is no such row (see readStoredOption()).
 	 */
 	storedOption: ( name: PluginOptionName ) => Promise< string | undefined >;
+	/**
+	 * `wp option get <name> --format=json` for an option stored as an array:
+	 * as storedOption(), unserialized (see readStoredArrayOption()).
+	 */
+	storedArrayOption: ( name: PluginOptionName ) => Promise< StoredValue | undefined >;
+	/** The autoload flag of one of the plugin's options (see readStoredOptionAutoload()). */
+	storedOptionAutoload: ( name: PluginOptionName ) => Promise< string | undefined >;
+	/** Every one of the plugin's options as storedOption() reads it, by name. */
+	storedOptions: () => Promise< Record< PluginOptionName, string > >;
 	/** See TestPlugins. */
 	testPlugins: TestPlugins;
 	/**
@@ -333,9 +362,10 @@ type ShopFixtures = {
 	 * Logs this test's browser in as the admin, with the cookies requestUtils
 	 * already logged in with. The admin's WooCommerce session belongs to the
 	 * user, not the browser, so it is shared with any other browser logged in
-	 * as the admin.
+	 * as the admin. With `host`, the login holds on that host of a matrix
+	 * site instead, since `localhost`'s cookies don't reach it.
 	 */
-	loginAsAdmin: () => Promise< void >;
+	loginAsAdmin: ( options?: { host?: MatrixHost } ) => Promise< void >;
 	/** See Orders. */
 	orders: Orders;
 	/**
@@ -406,6 +436,14 @@ type ShopFixtures = {
 	 */
 	deleteStoredOption: ( name: PluginOptionName ) => Promise< void >;
 	/**
+	 * A case's `wp option update` for the plugin's options, without option
+	 * hooks (see writeStoredOptions()). Multi-domain and exclusive tests only:
+	 * it changes what every page reads, and siteState puts it back. The way a
+	 * multi-domain test sets the toggle and the domain rows, since the
+	 * storeOptions() cookie doesn't reach a matrix site's other hosts.
+	 */
+	writeStoredOptions: ( values: Partial< Record< PluginOptionName, OptionValue > > ) => Promise< void >;
+	/**
 	 * Option: uncaught errors pageErrors lets through, set with `test.use()` for
 	 * a case that lists a known defect's error under "Not covered here". Only
 	 * an uncaught error from the plugin with exactly that message is let
@@ -449,7 +487,9 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 	knownPageErrors: [ [], { option: true } ],
 	siteState: [
 		async ( { requestUtils }, use, testInfo ) => {
-			if ( ! testInfo.tags.includes( EXCLUSIVE.tag ) ) {
+			// A multi-domain test writes its settings to the database too: the
+			// storeOptions() cookie doesn't reach a matrix site's other hosts.
+			if ( ! testInfo.tags.includes( EXCLUSIVE.tag ) && ! testInfo.tags.includes( MULTI_DOMAIN.tag ) ) {
 				await use();
 				return;
 			}
@@ -462,8 +502,10 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 		{ auto: true },
 	],
 	pageErrors: [
-		async ( { page, pluginDir, knownPageErrors }, use ) => {
+		async ( { page, baseURL, pluginDir, knownPageErrors }, use ) => {
 			const errors: string[] = [];
+			const storeHost = baseURL ? new URL( baseURL ).host : undefined;
+			const onLanguageDomain = () => new URL( page.url() ).host !== storeHost;
 			// Only errors from the plugin's own scripts count: WooCommerce, the
 			// theme and other plugins log their own (SCRIPT_DEBUG makes React
 			// warn through console.error), and they change with every release.
@@ -478,11 +520,16 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 				}
 				errors.push( error.message );
 			} );
-			// "Failed to load resource" lines are judged by URL below instead.
+			// "Failed to load resource" lines are judged by URL below instead, and
+			// so are CORS refusals on a matrix site's language domain
+			// (fr.localhost): Chrome reports them as the page's own, and every
+			// asset of core, WooCommerce and the theme still comes from the main
+			// domain. On the store's own host a CORS refusal still counts.
 			page.on( 'console', ( message ) => {
 				if (
 					message.type() === 'error' &&
 					! message.text().startsWith( 'Failed to load resource' ) &&
+					! ( onLanguageDomain() && message.text().includes( 'has been blocked by CORS policy' ) ) &&
 					isPluginScript( message.location().url, pluginDir, page.url() )
 				) {
 					errors.push( message.text() );
@@ -515,6 +562,15 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 		await use( async ( name ) => {
 			expect( testInfo.tags, 'deleteStoredOption() in a test without EXCLUSIVE' ).toContain( EXCLUSIVE.tag );
 			await deleteStoredOption( requestUtils, name );
+		} );
+	},
+	writeStoredOptions: async ( { requestUtils }, use, testInfo ) => {
+		await use( async ( values ) => {
+			expect(
+				testInfo.tags.some( ( tag ) => tag === EXCLUSIVE.tag || tag === MULTI_DOMAIN.tag ),
+				'writeStoredOptions() in a test without MULTI_DOMAIN or EXCLUSIVE'
+			).toBe( true );
+			await writeStoredOptions( requestUtils, values );
 		} );
 	},
 	dataLayer: async ( { page }, use ) => {
@@ -568,6 +624,9 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 	pluginsPage: async ( { page }, use ) => {
 		await use( new PluginsPage( page ) );
 	},
+	permalinksPage: async ( { page }, use, testInfo ) => {
+		await use( new PermalinksPage( page, testInfo.tags.includes( EXCLUSIVE.tag ) ) );
+	},
 	productTagPage: async ( { page }, use ) => {
 		await use( new ProductTagPage( page ) );
 	},
@@ -601,6 +660,11 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 			endEmailVerificationGrace: () => setCookie( NO_EMAIL_VERIFICATION_GRACE_COOKIE, '1' ),
 			consentPlatform: ( choice ) => setCookie( CONSENT_PLATFORM_COOKIE, choice ),
 			cmpStandIn: ( choice ) => setCookie( CMP_STAND_IN_COOKIE, choice ),
+			wwwWithoutRedirect: async ( host ) => {
+				const url = new URL( baseURL ?? '' );
+				url.hostname = host;
+				await page.context().addCookies( [ { name: WWW_WITHOUT_REDIRECT_COOKIE, value: '1', url: url.origin } ] );
+			},
 		} );
 	},
 	newSession: async ( { page }, use ) => {
@@ -614,11 +678,12 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 		} );
 	},
 	loginAsAdmin: async ( { page, requestUtils }, use ) => {
-		await use( async () => {
+		await use( async ( { host } = {} ) => {
 			if ( ! requestUtils.storageState?.nonce ) {
 				await requestUtils.setupRest();
 			}
-			await page.context().addCookies( ( await requestUtils.request.storageState() ).cookies );
+			const cookies = ( await requestUtils.request.storageState() ).cookies;
+			await page.context().addCookies( host ? cookies.map( ( cookie ) => ( { ...cookie, domain: host } ) ) : cookies );
 		} );
 	},
 	orders: async ( { requestUtils }, use ) => {
@@ -633,6 +698,15 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 	},
 	storedOption: async ( { requestUtils }, use ) => {
 		await use( ( name ) => readStoredOption( requestUtils, name ) );
+	},
+	storedArrayOption: async ( { requestUtils }, use ) => {
+		await use( ( name ) => readStoredArrayOption( requestUtils, name ) );
+	},
+	storedOptionAutoload: async ( { requestUtils }, use ) => {
+		await use( ( name ) => readStoredOptionAutoload( requestUtils, name ) );
+	},
+	storedOptions: async ( { requestUtils }, use ) => {
+		await use( () => readStoredOptions( requestUtils ) );
 	},
 	loaderCache: async ( { page, baseURL }, use ) => {
 		let scope: string | undefined;
@@ -653,10 +727,17 @@ export const test = base.extend< ShopFixtures, WorkerFixtures >( {
 			await clearLoaderCache( page.request, scope );
 		}
 	},
-	sameOriginProxy: async ( { page }, use ) => {
+	sameOriginProxy: async ( { page, baseURL }, use ) => {
 		await use( {
-			get: async ( path ) => {
-				const response = await page.request.get( path, { maxRedirects: 0 } );
+			get: async ( path, { host, origin } = {} ) => {
+				const url = new URL( path, baseURL );
+				if ( host ) {
+					url.hostname = host;
+				}
+				const response = await page.request.get( host ? url.toString() : path, {
+					maxRedirects: 0,
+					headers: origin ? { origin } : {},
+				} );
 				expect(
 					response.status(),
 					`${ path } did not reach the proxy's upstream. Is same-origin set up, and did the test supply sameOriginApiKey? ${ RECREATE_ENVIRONMENT }`

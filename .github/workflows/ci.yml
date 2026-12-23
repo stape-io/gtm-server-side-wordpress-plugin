@@ -60,6 +60,29 @@ jobs:
           npm run build
           git diff --exit-code -- assets/js/service-worker-patch.js
 
+  phpunit:
+    name: PHPUnit (WordPress integration)
+    # The suite runs on the WordPress pinned in .wp-env.phpunit.json, which a
+    # schedule doesn't change.
+    if: github.event_name != 'schedule'
+    runs-on: ubuntu-latest
+    # Stops a hung wp-env from burning a full runner hour.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+
+      # Starts the plain WordPress site of .wp-env.phpunit.json, installs the
+      # Composer dev dependencies in its cli container and runs tests/phpunit.
+      # A failing test exits non-zero and fails the job (bin/phpunit.sh).
+      - run: npm run test:php
+
   e2e:
     name: End-to-end (WordPress + WooCommerce${{ github.event_name == 'schedule' && ', latest' || '' }})
     runs-on: ubuntu-latest
@@ -152,3 +175,109 @@ jobs:
       - name: Print WordPress debug log
         if: failure()
         run: npx wp-env --config=.wp-env.e2e.json run wordpress cat /var/www/html/wp-content/debug.log || true
+
+  # The multi-domain specs (tagged @multi-domain, left out of the job above)
+  # on matrix sites: one WordPress + WooCommerce site per multilingual plugin,
+  # serving French and German on fr.localhost and de.localhost
+  # (bin/wp-env-configure-multi-domain.sh). Chromium resolves every *.localhost
+  # name to the runner itself, so no hosts file is touched.
+  e2e-multi-domain:
+    name: End-to-end, multi-domain (${{ matrix.source }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - source: polylang
+            enabled: true
+          # The free plugin and the paid TranslatePress Developer, which ships
+          # the Multiple Domains add-on.
+          - source: translatepress
+            enabled: true
+            needs-secret: true
+          # The paid WPML Multilingual CMS.
+          - source: wpml
+            enabled: true
+            needs-secret: true
+    steps:
+      # A matrix entry can't be skipped as a whole, so every step below asks
+      # this one whether the entry runs.
+      - name: Decide whether this entry runs
+        id: gate
+        env:
+          ENABLED: ${{ matrix.enabled }}
+          NEEDS_SECRET: ${{ matrix.needs-secret || false }}
+          FORK: ${{ github.event.pull_request.head.repo.fork || false }}
+        run: |
+          run=true
+          if [ "$ENABLED" != "true" ]; then
+            echo "::notice::${{ matrix.source }} is switched off in the matrix."
+            run=false
+          elif [ "$NEEDS_SECRET" = "true" ] && [ "$FORK" = "true" ]; then
+            echo "::notice::${{ matrix.source }} needs a secret, which a pull request from a fork doesn't get."
+            run=false
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+
+      # A secret-gated entry's paid plugins come from a private repository,
+      # read with a deploy key. The start script below checks each zip against
+      # tests/e2e/matrix-plugins.sha256 and unzips it (bin/fetch-matrix-plugins.sh).
+      - name: Check out the paid plugins
+        if: steps.gate.outputs.run == 'true' && matrix.needs-secret
+        uses: actions/checkout@v4
+        with:
+          repository: stape-io/gtm-server-side-wordpress-plugin-ci
+          ssh-key: ${{ secrets.CI_PLUGINS_DEPLOY_KEY }}
+          persist-credentials: false
+          path: tests/e2e/matrix-plugins/.repo
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: '22'
+          cache: npm
+
+      - run: npm ci
+        if: steps.gate.outputs.run == 'true'
+
+      - name: Install Playwright browser
+        if: steps.gate.outputs.run == 'true'
+        run: npx playwright install --with-deps chromium
+
+      # Boots the matrix site and runs bin/wp-env-setup.sh through its
+      # afterStart hook, which configures the store and the language domains.
+      - name: Start WordPress with ${{ matrix.source }}
+        if: steps.gate.outputs.run == 'true'
+        run: npm run env:e2e:${{ matrix.source }}:start
+
+      # One worker: the multi-domain specs write their settings to the
+      # database, since the per-test options cookie is set for localhost only.
+      # A trace keeps every response the browser got, the paid plugins' own
+      # scripts and styles included, and this public repository's artifacts
+      # can be downloaded by anyone. So an entry with paid plugins records no
+      # trace, and its report is uploaded without any zip.
+      - name: Run multi-domain e2e tests
+        if: steps.gate.outputs.run == 'true'
+        run: npm run test:e2e:multi-domain -- ${{ matrix.needs-secret && '--trace=off' || '' }}
+        env:
+          MULTI_DOMAIN_SOURCE: ${{ matrix.source }}
+
+      - name: Upload Playwright report
+        if: failure() && steps.gate.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-multi-domain-${{ matrix.source }}
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+            ${{ matrix.needs-secret && '!tests/e2e/**/*.zip' || '!tests/e2e/no-such-path' }}
+          retention-days: 7
+          if-no-files-found: ignore
+
+      - name: Print WordPress debug log
+        if: failure() && steps.gate.outputs.run == 'true'
+        run: npx wp-env --config=.wp-env.e2e.${{ matrix.source }}.json run wordpress cat /var/www/html/wp-content/debug.log || true
