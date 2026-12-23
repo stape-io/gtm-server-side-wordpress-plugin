@@ -130,7 +130,7 @@ export class ProductPage {
 			.fill( String( quantity ) );
 	}
 
-	/** Sets the quantity of the product: the form's only number field, whose label changes between WooCommerce releases. */
+	/** Fills the form's only number field; its label changes between WooCommerce releases. */
 	async setQuantity( quantity: number ): Promise< void > {
 		await this.form().getByRole( 'spinbutton' ).fill( String( quantity ) );
 	}
