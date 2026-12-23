@@ -10,30 +10,22 @@ on:
   schedule:
     - cron: '0 4 * * *'
   workflow_dispatch:
-    inputs:
-      nightly:
-        description: Run what the nightly run does, on the latest WordPress and WooCommerce
-        type: boolean
-        default: false
 
-env:
-  NIGHTLY: ${{ github.event_name == 'schedule' || inputs.nightly == true }}
-
-# The jobs only read the repository, but for nightly-alert.
+# The jobs only read the repository, except nightly-alert.
 permissions:
   contents: read
 
 # A newer push to the same pull request makes the in-flight run obsolete.
-# Every other run is a group of its own, so none cancels the nightly run.
+# Pushes to master keep running, since each commit there is checked on its own.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.run_id }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
   scripts:
     name: Inline browser scripts
     # Nothing upstream changes on a schedule for these.
-    if: github.event_name != 'schedule' && !inputs.nightly
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -72,7 +64,7 @@ jobs:
     name: PHPUnit (WordPress integration)
     # The suite runs on the WordPress pinned in .wp-env.phpunit.json, which a
     # schedule doesn't change.
-    if: github.event_name != 'schedule' && !inputs.nightly
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     # Stops a hung wp-env from burning a full runner hour.
     timeout-minutes: 15
@@ -92,13 +84,12 @@ jobs:
       - run: npm run test:php
 
   e2e:
-    name: End-to-end (WordPress + WooCommerce${{ (github.event_name == 'schedule' || inputs.nightly) && ', latest' || '' }})
+    name: End-to-end (WordPress + WooCommerce${{ github.event_name == 'schedule' && ', latest' || '' }})
     runs-on: ubuntu-latest
-    # A healthy run takes about 10 minutes. A hung wp-env is stopped by its
-    # step's limit and a hung suite by globalTimeout in playwright.config.ts;
-    # both fail the job, so the report is uploaded. This cap is the last
-    # resort: it cancels the job, and then nothing is.
-    timeout-minutes: 35
+    # Stops a hung wp-env or browser from burning a full runner hour. A passing
+    # run takes about 10 minutes, and up to 13 when the nightly run's random
+    # order starts the longest case last.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -116,7 +107,7 @@ jobs:
       # wp-env merges this file over .wp-env.e2e.json. `plugins` and `themes`
       # are replaced rather than merged, hence the full lists.
       - name: Track the latest WordPress, WooCommerce and theme
-        if: env.NIGHTLY == 'true'
+        if: github.event_name == 'schedule'
         run: |
           cat > .wp-env.e2e.override.json <<'JSON'
           {
@@ -129,7 +120,6 @@ jobs:
       # Boots WordPress + WooCommerce in Docker and runs bin/wp-env-setup.sh
       # through the afterStart lifecycle hook, which configures the store.
       - name: Start WordPress
-        timeout-minutes: 8
         run: npm run env:e2e:start
 
       # Names the Testomat run. A pull request shows the commit it was pushed
@@ -151,7 +141,7 @@ jobs:
           echo "TESTOMATIO_TITLE=${title}" >> "$GITHUB_ENV"
           # The nightly run tests the latest WordPress and WooCommerce, not the
           # pinned versions, so it gets its own group in Testomat.
-          if [ "$NIGHTLY" = "true" ]; then
+          if [ "$EVENT" = "schedule" ]; then
             echo "TESTOMATIO_RUNGROUP_TITLE=Nightly (latest WP and WC)" >> "$GITHUB_ENV"
           fi
 
@@ -159,19 +149,19 @@ jobs:
       # PRs from forks; playwright.config.ts then leaves the reporter out).
       # Cases are matched by the @T{id} tag in each test title.
       # The nightly run starts the tests in a random order (--shuffle), so a
-      # test that depends on another one's leftovers fails there. The seed is
-      # the run's ID, the number in its URL, which replays that order:
-      # npm run test:e2e -- --shuffle <run ID>.
+      # test that depends on another one's leftovers fails there; the run's ID
+      # is the seed: npm run test:e2e -- --shuffle <run ID> replays that order.
       # PRs keep the fixed order, so their result doesn't depend on chance.
       - name: Run e2e tests
-        run: npm run test:e2e ${{ env.NIGHTLY == 'true' && format('-- --shuffle {0}', github.run_id) || '' }}
+        run: npm run test:e2e ${{ github.event_name == 'schedule' && format('-- --shuffle {0}', github.run_id) || '' }}
         env:
           TESTOMATIO: ${{ secrets.TESTOMATIO }}
 
       # The HTML report plus the traces kept by retain-on-failure: what makes a
-      # red run debuggable without reproducing it locally.
+      # red run debuggable without reproducing it locally. cancelled() is a run
+      # stopped by timeout-minutes.
       - name: Upload Playwright report
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report
@@ -185,7 +175,7 @@ jobs:
       # land here. They never reach the Playwright report, and a failing test
       # is often explained by them.
       - name: Print WordPress debug log
-        if: failure()
+        if: failure() || cancelled()
         run: npx wp-env --config=.wp-env.e2e.json run wordpress cat /var/www/html/wp-content/debug.log || true
 
   # The multi-domain specs (tagged @multi-domain, left out of the job above)
@@ -195,9 +185,10 @@ jobs:
   # name to the runner itself, so no hosts file is touched.
   e2e-multi-domain:
     name: End-to-end, multi-domain (${{ matrix.source }})
+    # These sites stay on their pinned versions, which a schedule doesn't change.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    # The same limits as the job above.
-    timeout-minutes: 35
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -265,7 +256,6 @@ jobs:
       # afterStart hook, which configures the store and the language domains.
       - name: Start WordPress with ${{ matrix.source }}
         if: steps.gate.outputs.run == 'true'
-        timeout-minutes: 8
         run: npm run env:e2e:${{ matrix.source }}:start
 
       # One worker: the multi-domain specs write their settings to the
@@ -281,7 +271,7 @@ jobs:
           MULTI_DOMAIN_SOURCE: ${{ matrix.source }}
 
       - name: Upload Playwright report
-        if: failure() && steps.gate.outputs.run == 'true'
+        if: (failure() || cancelled()) && steps.gate.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report-multi-domain-${{ matrix.source }}
@@ -293,30 +283,41 @@ jobs:
           if-no-files-found: ignore
 
       - name: Print WordPress debug log
-        if: failure() && steps.gate.outputs.run == 'true'
+        if: (failure() || cancelled()) && steps.gate.outputs.run == 'true'
         run: npx wp-env --config=.wp-env.e2e.${{ matrix.source }}.json run wordpress cat /var/www/html/wp-content/debug.log || true
 
-  # Tells someone when a night is red: GitHub itself mails only the author of
-  # the cron line. bin/nightly-alert.sh keeps one issue open while the nightly
-  # run fails, and closes it when it passes again.
+  # GitHub mails a failed scheduled run to one person only, so the repository
+  # shows it too: one open issue for as long as the nightly run fails.
   nightly-alert:
     name: Report the nightly result
-    needs: [e2e, e2e-multi-domain]
-    # always(): a job stopped by its time limit counts as cancelled, not failed.
+    needs: [e2e]
+    # Without always() the job is skipped exactly when e2e fails.
     if: always() && github.event_name == 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
-      contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Open, update or close the issue
-        run: bash bin/nightly-alert.sh
+      - name: Open or close the issue
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          NEEDS: ${{ toJSON(needs) }}
-          RUN_ID: ${{ github.run_id }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RESULT: ${{ needs.e2e.result }}
+          TITLE: Nightly e2e run is failing
+          ACTIONS_URL: ${{ github.server_url }}/${{ github.repository }}/actions
+        run: |
+          # By author too: anyone can open an issue with this title.
+          issue="$(gh issue list --state open --author 'github-actions[bot]' --limit 100 \
+            --json number,title --jq 'map(select(.title == env.TITLE))[0].number // empty')"
+
+          if [ "$RESULT" = success ] && [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "The nightly run passed: $ACTIONS_URL/runs/$GITHUB_RUN_ID"
+          elif [ "$RESULT" != success ] && [ -z "$issue" ]; then
+            gh issue create \
+              --title "$TITLE" \
+              --body "The nightly e2e run on the latest WordPress and WooCommerce failed: $ACTIONS_URL/runs/$GITHUB_RUN_ID
+
+          All nightly runs: $ACTIONS_URL/workflows/ci.yml?query=event%3Aschedule
+
+          This issue closes itself on the first night that passes."
+          fi

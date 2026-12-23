@@ -60,16 +60,12 @@ shipped a release. CI's scheduled run
 (`.github/workflows/ci.yml`) tests against the latest releases every night,
 except on the matrix sites (see Matrix sites), which stay on their pins.
 
-When the nightly run fails, it opens the GitHub issue "Nightly e2e run is
-failing", or comments on the open one; the first green night closes it
-(`bin/nightly-alert.sh`, which also names the assignee). Fix the regression or
-the test, then bump the pins:
+While the nightly run fails, the GitHub issue "Nightly e2e run is failing" is
+open; the first green night closes it. Fix the regression or the test, then
+bump the pins:
 
 - `core` in every `.wp-env*.json`, and WooCommerce where the config has it;
 - `wp-phpunit/wp-phpunit` in `composer.json`, to the same WordPress version.
-
-To run on a branch what the nightly run does, without the issue:
-`gh workflow run ci.yml --ref <branch> -f nightly=true`.
 
 WP-CLI is pinned too, to 3.0.1. wp-env has no setting for it and always builds
 on the newest `wordpress:cli` image, so `patches/` holds a patch of wp-env with
