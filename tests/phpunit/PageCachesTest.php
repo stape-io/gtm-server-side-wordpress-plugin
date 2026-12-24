@@ -1,7 +1,6 @@
 <?php
 /**
- * Page caches after a multi-domain save: which cache plugins are purged, and
- * when.
+ * Page caches after a save: which cache plugins are purged, and when.
  *
  * @package GTM_Server_Side
  */
@@ -242,6 +241,131 @@ class PageCachesTest extends WP_UnitTestCase {
 		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, 'yes' );
 		do_action( 'shutdown' );
 		$this->assertCount( 4, $this->purged(), 'on' );
+	}
+
+	/** @dataProvider multiple_domains_on_and_off */
+	public function test_ticking_or_unticking_wait_for_marketing_consent_purges_every_page_cache_once_on_every_host( $toggle ): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $toggle );
+		GTM_Server_Side_Domain_Loaders::watch_saves();
+
+		foreach ( array( 'yes', '' ) as $value ) {
+			$GLOBALS['gtm_server_side_test_purges'] = array();
+			update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, $value );
+			do_action( 'shutdown' );
+
+			$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+			$this->assertEqualsCanonicalizing(
+				array( home_url( '/' ), GTM_Server_Side_Domain_Rows::url_on( 'de.localhost', home_url( '/' ) ) ),
+				$this->purge_of( 'wp-rocket' )['args']
+			);
+		}
+	}
+
+	public function multiple_domains_on_and_off() {
+		return array(
+			'multiple domains on'  => array( 'yes' ),
+			'multiple domains off' => array( '' ),
+		);
+	}
+
+	public function test_a_save_that_also_changes_a_row_purges_every_page_cache_once(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_DOMAINS, array( 'fr.localhost' => $this->row( 'GTM-FR' ) ) );
+		do_action( 'shutdown' );
+
+		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+	}
+
+	/** @dataProvider multiple_domains_on_and_off */
+	public function test_the_first_save_after_an_update_purges_nothing_when_it_stores_wait_for_marketing_consent_unticked( $toggle ): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $toggle );
+		GTM_Server_Side_Domain_Loaders::watch_saves();
+
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, '' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( '', get_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT ) );
+		$this->assertSame( array(), $this->purged() );
+	}
+
+	/** @dataProvider saves_of_cookie_keeper_and_placement */
+	public function test_with_wait_for_marketing_consent_ticked_cookie_keeper_and_placement_purge_every_page_cache_once( $toggle, $save ): void {
+		$this->start_with_cookie_keeper_on( $toggle, 'yes' );
+
+		foreach ( $save as $option => $value ) {
+			update_option( $option, $value );
+		}
+		do_action( 'shutdown' );
+
+		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+	}
+
+	/** @dataProvider saves_of_cookie_keeper_and_placement */
+	public function test_with_wait_for_marketing_consent_unticked_cookie_keeper_and_placement_purge_nothing( $toggle, $save ): void {
+		$this->start_with_cookie_keeper_on( $toggle, '' );
+
+		foreach ( $save as $option => $value ) {
+			update_option( $option, $value );
+		}
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->purged() );
+	}
+
+	public function saves_of_cookie_keeper_and_placement() {
+		$saves = array(
+			'Cookie Keeper'                   => array( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER => '' ),
+			'placement Disable'               => array( GTM_SERVER_SIDE_FIELD_PLACEMENT => 'disable' ),
+			'placement Load GTM with consent' => array( GTM_SERVER_SIDE_FIELD_PLACEMENT => 'gtm_consent' ),
+			'Cookie Keeper and placement'     => array(
+				GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER => '',
+				GTM_SERVER_SIDE_FIELD_PLACEMENT     => 'disable',
+			),
+		);
+		$cases = array();
+		foreach ( $saves as $name => $save ) {
+			$cases[ $name . ', multiple domains on' ]  = array( 'yes', $save );
+			$cases[ $name . ', multiple domains off' ] = array( '', $save );
+		}
+		return $cases;
+	}
+
+	private function start_with_cookie_keeper_on( $toggle, $waits ) {
+		update_option( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_PLACEMENT, 'code' );
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, $toggle );
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, $waits );
+		GTM_Server_Side_Domain_Loaders::watch_saves();
+	}
+
+	public function test_same_origin_which_removes_the_reader_purges_with_multiple_domains_off(): void {
+		$this->start_with_cookie_keeper_on( '', 'yes' );
+
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/gtm' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'eu:sgtmid:secret' );
+		do_action( 'shutdown' );
+
+		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+	}
+
+	public function test_unticking_wait_for_marketing_consent_along_with_cookie_keeper_purges_every_page_cache_once(): void {
+		$this->start_with_cookie_keeper_on( '', 'yes' );
+
+		update_option( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER, '' );
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, '' );
+		do_action( 'shutdown' );
+
+		$this->assertEqualsCanonicalizing( array( 'wp-super-cache', 'wp-rocket', 'litespeed', 'w3-total-cache' ), $this->purged() );
+	}
+
+	public function test_with_wait_for_marketing_consent_ticked_a_changed_web_gtm_id_purges_nothing(): void {
+		$this->start_with_cookie_keeper_on( '', 'yes' );
+
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-OTHER' );
+		do_action( 'shutdown' );
+
+		$this->assertSame( array(), $this->purged() );
 	}
 
 	public function test_a_save_that_changes_only_default_fields_purges_nothing(): void {

@@ -208,8 +208,9 @@ export class AdminSettingsPage {
 	async clearWebIdentifierWithKeyboard(): Promise< void > {
 		const length = ( await this.webIdentifierInput.inputValue() ).length;
 		// press() focuses the field with the caret before its text, where
-		// Backspace deletes nothing.
-		await this.webIdentifierInput.press( 'End' );
+		// Backspace deletes nothing. On a Mac, End may scroll the page instead.
+		await this.webIdentifierInput.press( 'ControlOrMeta+a' );
+		await this.webIdentifierInput.press( 'ArrowRight' );
 		for ( let key = 0; key < length; key++ ) {
 			await this.webIdentifierInput.press( 'Backspace' );
 		}

@@ -45,6 +45,7 @@ const GTM_SERVER_SIDE_E2E_OVERRIDABLE_OPTIONS = array(
 	'gtm_server_side_web_container_url',
 	'gtm_server_side_web_identifier',
 	'gtm_server_side_cookie_keeper',
+	'gtm_server_side_wait_for_marketing_consent',
 	'gtm_server_side_gtm_custom_loader_from_api',
 	'gtm_server_side_same_origin_api_key',
 	'gtm_server_side_same_origin_api_key@every_page',

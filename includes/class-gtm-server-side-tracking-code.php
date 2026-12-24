@@ -21,10 +21,7 @@ class GTM_Server_Side_Tracking_Code {
 	 * @return void
 	 */
 	public function init() {
-		if (
-			! GTM_Server_Side_Helpers::is_enable_placement_code() &&
-			! GTM_Server_Side_Helpers::is_enable_placement_gtm_consent()
-		) {
+		if ( ! GTM_Server_Side_Helpers::is_gtm_printed() ) {
 			return;
 		}
 
@@ -47,8 +44,12 @@ class GTM_Server_Side_Tracking_Code {
 
 		$this->print_login_state( is_user_logged_in() );
 
+		if ( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() ) {
+			$this->print_consent_reader();
+		}
+
 		if ( GTM_Server_Side_Helpers::is_enable_placement_gtm_consent() ) {
-			$this->print_gtm_consent_loader();
+			$this->print_consent_gate();
 		}
 
 		if ( GTM_Server_Side_Helpers::has_gtm_custom_loader_from_api() ) {
@@ -94,6 +95,26 @@ class GTM_Server_Side_Tracking_Code {
 			window.dataLayer.push(<?php echo GTM_Server_Side_Helpers::array_to_json( $data_layer ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>);
 		</script>
 		<?php
+	}
+
+	/**
+	 * Print the script that sets and deletes `_sbp` by marketing consent.
+	 *
+	 * @return void
+	 */
+	private function print_consent_reader() {
+		$reader = GTM_Server_Side_Helpers::get_inline_script( 'consent-reader.js' );
+		if ( '' === $reader ) {
+			$this->print_unreadable_script_error( 'consent-reader.js', '_sbp is not set' );
+			return;
+		}
+
+		$config = array(
+			'endpoint'      => GTM_Server_Side_Cookie_Keeper_Endpoint::url(),
+			'cookieDomains' => GTM_Server_Side_Helpers::possible_cookie_domains(),
+		);
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+		echo "<script>(function () {\n" . $reader . "\nwindow.gtmServerSideConsentReader = stapeConsentReader(" . wp_json_encode( $config, JSON_HEX_TAG ) . ");\n})();</script>\n";
 	}
 
 	/**
@@ -160,19 +181,31 @@ class GTM_Server_Side_Tracking_Code {
 	}
 
 	/**
-	 * Print GTM Consent Loader Code.
-	 *
-	 * Releases the `#custom-loader` element printed after it once the latest
-	 * consent state grants `ad_storage` or `analytics_storage`, the way Google
-	 * merges `consent default|update` commands: per key, the last value wins.
-	 * A consent tool that restores a stored grant in `wp_head` before this
-	 * script (CookieYes) is found by the start-up scan, while the element
-	 * isn't parsed yet, so the release then waits for DOMContentLoaded.
+	 * Print the script that holds `#custom-loader` back until consent, built from `assets/src/consent-gate.ts`.
 	 *
 	 * @return void
 	 */
-	private function print_gtm_consent_loader() {
-		echo '<script>!function(){"use strict";var t={window:window,gtmVariable:"dataLayer",onConsentGranted:function(){var t,e,n;t="custom-loader",(t=document.getElementById(t))&&"text/plain"===t.type&&(t.type="text/javascript",n=t.cloneNode(!0),null!=(e=t.parentNode))&&e.replaceChild(n,t)}},e=t.window,n=t.gtmVariable,a=t.onConsentGranted,o=e[n]=e[n]||[],s={},r=!1,d=!1,u=o.push;function c(t){var e=t&&"consent"===t[0]&&("default"===t[1]||"update"===t[1])&&t[2];e&&"object"==typeof e&&(e.ad_storage&&(s.ad_storage=e.ad_storage),e.analytics_storage&&(s.analytics_storage=e.analytics_storage))}function i(){r||"granted"!==s.ad_storage&&"granted"!==s.analytics_storage||(document.getElementById("custom-loader")?(r=!0,a()):"loading"!==document.readyState||d||(d=!0,document.addEventListener("DOMContentLoaded",i)))}for(var l=0;l<o.length;l++)c(o[l]);o.push=function(){for(var t=u.apply(o,arguments),e=0;e<arguments.length;e++)c(arguments[e]);return i(),t},i()}();</script>';
+	private function print_consent_gate() {
+		$gate = GTM_Server_Side_Helpers::get_inline_script( 'consent-gate.js' );
+		if ( '' === $gate ) {
+			$this->print_unreadable_script_error( 'consent-gate.js', 'GTM is not loaded' );
+			return;
+		}
+
+		echo '<script>' . $gate . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+	}
+
+	/**
+	 * Say in the browser console that a script of the plugin is missing from the page.
+	 *
+	 * @param  string $name   File name in assets/js.
+	 * @param  string $effect What the page does without it.
+	 * @return void
+	 */
+	private function print_unreadable_script_error( $name, $effect ) {
+		$message = "GTM Server Side: $effect, because assets/js/$name cannot be read. Reinstall the plugin.";
+
+		echo '<script>console.error(' . wp_json_encode( $message, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES ) . ');</script>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 	}
 
 	/**
@@ -240,16 +273,10 @@ class GTM_Server_Side_Tracking_Code {
 			return;
 		}
 
-		if ( ! empty( $_COOKIE[ GTM_SERVER_SIDE_COOKIE_KEEPER_NAME ] ) ) {
+		if ( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() ) {
 			return;
 		}
 
-		GTM_Server_Side_Helpers::set_cookie(
-			array(
-				'name'    => GTM_SERVER_SIDE_COOKIE_KEEPER_NAME,
-				'value'   => md5( wp_rand( PHP_INT_MIN, PHP_INT_MAX ) . '|' . filter_input( INPUT_SERVER, 'HTTP_USER_AGENT', FILTER_DEFAULT ) . '|' . time() ),
-				'expires' => time() + ( YEAR_IN_SECONDS * 2 ),
-			)
-		);
+		GTM_Server_Side_Helpers::add_cookie_keeper_cookie();
 	}
 }

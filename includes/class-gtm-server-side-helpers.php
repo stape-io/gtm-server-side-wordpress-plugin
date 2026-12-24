@@ -318,7 +318,7 @@ class GTM_Server_Side_Helpers {
 			return '';
 		}
 
-		$script = self::get_service_worker_patch_script();
+		$script = self::get_inline_script( 'service-worker-patch.js' );
 		if ( '' === $script ) {
 			return '';
 		}
@@ -333,23 +333,22 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * Read the built service worker patch, once per request.
+	 * Read a script the plugin prints inline, once per request.
 	 *
-	 * @return string  Bundle contents, or an empty string when it is missing.
+	 * @param  string $name File name in assets/js.
+	 * @return string  Its contents, or an empty string when it cannot be read.
 	 */
-	private static function get_service_worker_patch_script() {
-		static $cache = null;
+	public static function get_inline_script( $name ) {
+		static $cache = array();
 
-		if ( null !== $cache ) {
-			return $cache;
+		if ( ! isset( $cache[ $name ] ) ) {
+			$file = GTM_SERVER_SIDE_PATH . 'assets/js/' . $name;
+
+			// phpcs:ignore WordPress.WP.AlternativeFunctions
+			$cache[ $name ] = is_readable( $file ) ? trim( (string) file_get_contents( $file ) ) : '';
 		}
 
-		$file = GTM_SERVER_SIDE_PATH . 'assets/js/service-worker-patch.js';
-
-		// phpcs:ignore WordPress.WP.AlternativeFunctions
-		$cache = is_readable( $file ) ? trim( (string) file_get_contents( $file ) ) : '';
-
-		return $cache;
+		return $cache[ $name ];
 	}
 
 	/**
@@ -590,6 +589,15 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
+	 * Whether `_sbp` waits for marketing consent on the current domain.
+	 *
+	 * @return bool
+	 */
+	public static function is_enable_wait_for_marketing_consent() {
+		return self::is_enable_cookie_keeper() && GTM_SERVER_SIDE_FIELD_VALUE_YES === self::get_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT );
+	}
+
+	/**
 	 * Enable or disable GTM exclude roles.
 	 *
 	 * @return bool
@@ -608,7 +616,7 @@ class GTM_Server_Side_Helpers {
 	 * @return bool
 	 */
 	public static function is_current_user_gtm_excluded() {
-		if ( ! is_user_logged_in() || ! self::is_enable_gtm_exclude_roles() ) {
+		if ( ! self::is_enable_gtm_exclude_roles() || ! is_user_logged_in() ) {
 			return false;
 		}
 
@@ -631,6 +639,15 @@ class GTM_Server_Side_Helpers {
 	 */
 	public static function is_enable_placement_gtm_consent() {
 		return GTM_SERVER_SIDE_FIELD_PLACEMENT_VALUE_GTM_CONSENT === self::get_option_container_placement();
+	}
+
+	/**
+	 * Whether the plugin itself prints GTM: neither GTM4WP nor "Disable" is chosen as its placement.
+	 *
+	 * @return bool
+	 */
+	public static function is_gtm_printed() {
+		return self::is_enable_placement_code() || self::is_enable_placement_gtm_consent();
 	}
 
 	/**
@@ -780,13 +797,54 @@ class GTM_Server_Side_Helpers {
 	}
 
 	/**
-	 * `$domain` and each domain above it, down to two labels: `.www.fr.shop.com`,
-	 * `.fr.shop.com`, `.shop.com`.
+	 * Set `_sbp`, unless the visitor already has it.
 	 *
-	 * @param string $domain A cookie domain with its leading dot.
+	 * @return void
+	 */
+	public static function add_cookie_keeper_cookie() {
+		if ( ! empty( $_COOKIE[ GTM_SERVER_SIDE_COOKIE_KEEPER_NAME ] ) ) {
+			return;
+		}
+
+		self::set_cookie(
+			array(
+				'name'    => GTM_SERVER_SIDE_COOKIE_KEEPER_NAME,
+				'value'   => md5( wp_rand( PHP_INT_MIN, PHP_INT_MAX ) . '|' . filter_input( INPUT_SERVER, 'HTTP_USER_AGENT', FILTER_DEFAULT ) . '|' . time() ),
+				'expires' => time() + ( YEAR_IN_SECONDS * 2 ),
+			)
+		);
+	}
+
+	/**
+	 * The cookie domain and each domain above it, down to two labels.
+	 *
 	 * @return string[]
 	 */
-	private static function cookie_domain_and_parents( $domain ) {
+	private static function cookie_domain_and_parents() {
+		return self::domain_and_parents( self::get_default_cookie_options()['domain'] );
+	}
+
+	/**
+	 * Every domain the visitor can have `_sbp` on, whatever the settings were.
+	 *
+	 * @return string[]
+	 */
+	public static function possible_cookie_domains() {
+		$domains = self::cookie_domain_and_parents();
+		$host    = GTM_Server_Side_Domain_Resolver::host_header();
+		if ( '' !== $host ) {
+			$domains = array_merge( $domains, self::domain_and_parents( '.' . $host ) );
+		}
+		return array_values( array_unique( $domains ) );
+	}
+
+	/**
+	 * A cookie domain and each domain above it, down to two labels.
+	 *
+	 * @param  string $domain Domain with a leading dot.
+	 * @return string[]
+	 */
+	private static function domain_and_parents( $domain ) {
 		$domains = array( $domain );
 		$labels  = explode( '.', ltrim( $domain, '.' ) );
 		while ( count( $labels ) > 2 ) {
@@ -824,7 +882,7 @@ class GTM_Server_Side_Helpers {
 	 */
 	public static function javascript_delete_cookie( $name ) {
 		$options = self::get_default_cookie_options();
-		$domains = self::cookie_domain_and_parents( $options['domain'] );
+		$domains = self::cookie_domain_and_parents();
 		?>
 			<script>
 				<?php foreach ( $domains as $domain ) : ?>

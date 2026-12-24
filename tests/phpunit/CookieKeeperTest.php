@@ -395,4 +395,56 @@ class CookieKeeperTest extends WP_UnitTestCase {
 			$this->assertFalse( GTM_Server_Side_Helpers::is_enable_cookie_keeper(), $host );
 		}
 	}
+
+	public function test_sbp_does_not_wait_for_consent_until_the_option_is_saved(): void {
+		$this->visit( 'fr.localhost' );
+
+		$this->assertFalse( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() );
+	}
+
+	/** @dataProvider hosts_with_cookie_keeper_on_and_off */
+	public function test_sbp_waits_for_consent_where_cookie_keeper_is_on( $host, $waits ): void {
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, 'yes' );
+		$this->visit( $host );
+
+		$this->assertSame( $waits, GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() );
+	}
+
+	public function hosts_with_cookie_keeper_on_and_off() {
+		return array(
+			'main domain, on'              => array( 'localhost', true ),
+			'filled row, on'               => array( 'fr.localhost', true ),
+			'filled row, off'              => array( 'de.localhost', false ),
+			'empty row, the default setup' => array( 'es.localhost', true ),
+		);
+	}
+
+	public function test_sbp_waits_for_consent_on_a_single_domain_only_with_cookie_keeper_on(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE, '' );
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, 'yes' );
+		$this->visit( 'localhost' );
+		$this->assertTrue( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() );
+
+		update_option( GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER, '' );
+		$this->visit( 'localhost' );
+		$this->assertFalse( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() );
+	}
+
+	public function test_sbp_does_not_wait_for_consent_under_same_origin(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_ENABLE, 'yes' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_PATH, '/gtm' );
+		update_option( GTM_SERVER_SIDE_FIELD_SAME_ORIGIN_API_KEY, 'a0:a1:a2' );
+		$this->visit( 'fr.localhost' );
+
+		$this->assertFalse( GTM_Server_Side_Helpers::is_enable_wait_for_marketing_consent() );
+	}
+
+	public function test_an_empty_row_still_gets_the_default_setup_with_the_option_on(): void {
+		update_option( GTM_SERVER_SIDE_FIELD_WEB_CONTAINER_ID, 'GTM-DEFAULT' );
+		update_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT, 'yes' );
+		$this->visit( 'es.localhost' );
+
+		$this->assertSame( 'GTM-DEFAULT', GTM_Server_Side_Helpers::get_raw_gtm_container_id() );
+	}
 }

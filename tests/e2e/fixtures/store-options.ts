@@ -27,8 +27,8 @@ type StoreOptionValues = {
 	/**
 	 * The General tab's GTM placement: `code` ("Add web GTM script onto every
 	 * page") on the baseline store, `gtm_consent`, `plugin` (GTM4WP) or
-	 * `disable`. Nothing runs when it is saved, and the plugin reads it on
-	 * every request, when it loads (GTM_Server_Side_Tracking_Code::init()).
+	 * `disable`. Saving it at most purges the page caches, and the plugin reads
+	 * it on every request, when it loads (GTM_Server_Side_Tracking_Code::init()).
 	 */
 	placement: 'code' | 'gtm_consent' | 'plugin' | 'disable';
 	/**
@@ -57,6 +57,8 @@ type StoreOptionValues = {
 	webIdentifier: string;
 	/** `yes` on; `''` is how wp-admin saves the unticked checkbox. */
 	cookieKeeper: 'yes' | '';
+	/** Saving it only purges the page caches; the plugin reads it on every request. */
+	waitForMarketingConsent: 'yes' | '';
 	/**
 	 * The custom loader fetched from the Stape API, the script the plugin
 	 * prints instead of any snippet. Not set on the baseline store; the plugin
@@ -151,6 +153,7 @@ export const STORE_OPTIONS = {
 	webContainerUrl: 'gtm_server_side_web_container_url',
 	webIdentifier: 'gtm_server_side_web_identifier',
 	cookieKeeper: 'gtm_server_side_cookie_keeper',
+	waitForMarketingConsent: 'gtm_server_side_wait_for_marketing_consent',
 	customLoaderFromApi: 'gtm_server_side_gtm_custom_loader_from_api',
 	sameOriginApiKey: 'gtm_server_side_same_origin_api_key',
 	sameOriginApiKeyOnEveryPage: 'gtm_server_side_same_origin_api_key@every_page',
