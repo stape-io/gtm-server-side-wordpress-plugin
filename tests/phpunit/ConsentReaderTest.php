@@ -15,7 +15,7 @@ class ConsentReaderTest extends Site_Requests_TestCase {
 
 	const READER_FILE = GTM_SERVER_SIDE_PATH . 'assets/js/consent-reader.js';
 
-	const SHARED_READER_SHA1 = '5c793f1614f361b056d0ace6f4abbd888dfb7b6f';
+	const SHARED_READER_SHA1 = 'e989fc816044e7f827761dea689fa8a27b697efc';
 
 	const GATE_FILE = GTM_SERVER_SIDE_PATH . 'assets/js/consent-gate.js';
 

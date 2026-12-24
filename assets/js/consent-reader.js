@@ -46,7 +46,8 @@ function stapeConsentReader(config) {
     if (command[1] === 'update') {
       dataLayerConsent.update = granted;
     } else if (command[1] === 'default') {
-      // Only Google knows the visitor's region, so a denying default for any region counts.
+      // Only Google knows the visitor's region, so a default for any region counts if it denies, never if it grants.
+      if (granted && command[2].region) return;
       dataLayerConsent.default = granted && dataLayerConsent.default !== false;
       if (!granted && !command[2].region) dataLayerConsent.deniedEverywhere = true;
     }
