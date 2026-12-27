@@ -3,6 +3,7 @@ import { expectedGuestOrderUserData, expectedOrderUserData, expectedUserData } f
 
 test( "With user data on, a logged-in customer's events carry user_data with profile and billing fields, empty fields omitted @Tbde21463", async ( {
 	storeOptions,
+	testPlugins,
 	myAccountPage,
 	productPage,
 	dataLayer,
@@ -23,6 +24,19 @@ test( "With user data on, a logged-in customer's events carry user_data with pro
 	// string, customer_id included.
 	expect( viewItem.user_data ).toEqual( expectedUserData( customer ) );
 	expect( ( await dataLayer.pluginConfig() ).user_data ).toEqual( viewItem.user_data );
+
+	// Same customer and settings, but the HTML can now be served to other shoppers.
+	await testPlugins.enablePageCache();
+	await productPage.goto( product );
+	const shared = await dataLayer.expectPushedOnce( 'view_item' );
+	expect( shared.event ).toBe( viewItem.event );
+	expect( shared.ecommerce ).toEqual( viewItem.ecommerce );
+	expect( await dataLayer.entriesWith( 'user_data' ) ).toEqual( [] );
+	expect( await dataLayer.entriesWith( 'cart_state' ) ).toEqual( [] );
+	expect( await dataLayer.entriesWith( 'login_state' ) ).toEqual( [] );
+	const config = await dataLayer.pluginConfig();
+	expect( config.user_data ).toBeUndefined();
+	expect( config.security ).toBe( '' );
 } );
 
 test( 'With user data off, no event carries user_data, even for a logged-in customer @T4e729faf', async ( {

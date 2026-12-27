@@ -34,7 +34,7 @@ class GTM_Server_Side_Event_BeginCheckout {
 	 * @return void
 	 */
 	public function wp_footer() {
-		if ( ! is_checkout() ) {
+		if ( ! is_checkout() || GTM_Server_Side_Helpers::is_page_cached() ) {
 			return;
 		}
 

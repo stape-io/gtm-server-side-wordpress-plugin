@@ -169,6 +169,10 @@ class GTM_Server_Side_Event_AddToCart {
 	 * @return void
 	 */
 	public function wp_footer() {
+		if ( GTM_Server_Side_Helpers::is_page_cached() ) {
+			return;
+		}
+
 		if ( ! function_exists( 'WC' ) || ! WC()->session ) {
 			return;
 		}
@@ -357,6 +361,10 @@ class GTM_Server_Side_Event_AddToCart {
 	 * @return string
 	 */
 	public function woocommerce_cart_item_remove_link( $link, $cart_item_key ) {
+		if ( GTM_Server_Side_Helpers::is_page_cached() ) {
+			return $link;
+		}
+
 		$item = WC()->cart->get_cart_item( $cart_item_key );
 		if ( empty( $item ) ) {
 			return $link;

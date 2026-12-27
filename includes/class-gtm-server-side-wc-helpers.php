@@ -207,6 +207,28 @@ class GTM_Server_Side_WC_Helpers {
 	}
 
 	/**
+	 * Return the optional visitor fields for product and category views.
+	 *
+	 * @return array
+	 */
+	public function get_catalog_event_context() {
+		if ( GTM_Server_Side_Helpers::is_page_cached() ) {
+			return array();
+		}
+
+		$context = array();
+		if ( GTM_Server_Side_Helpers::is_enable_data_layer_custom_event_name() ) {
+			$context['cart_state'] = GTM_Server_Side_State_Helpers::instance()->get_cart_data( WC()->cart );
+		}
+
+		if ( $this->is_enable_user_data() ) {
+			$context['user_data'] = $this->get_data_layer_user_data();
+		}
+
+		return $context;
+	}
+
+	/**
 	 * Return formatted user data to data layer.
 	 *
 	 * @return array
