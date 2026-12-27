@@ -17,7 +17,7 @@ dataLayer.
 - `npm run test:php`: the PHPUnit integration suite in `tests/phpunit/`, run in
   the cli container of a plain WordPress site with only this plugin
   (`.wp-env.phpunit.json`, port 8887, Docker). It starts that site when needed
-  and runs `composer install` there; pass PHPUnit arguments after `--`, e.g.
+  and runs `composer update` there; pass PHPUnit arguments after `--`, e.g.
   `npm run test:php -- --filter PluginTest`. Tests seed plugin options with
   `update_option()`.
 

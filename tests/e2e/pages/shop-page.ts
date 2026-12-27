@@ -12,12 +12,6 @@ export class ShopPage extends ProductListing {
 		await this.page.goto( orderby ? `/shop/?${ new URLSearchParams( { orderby } ) }` : '/shop/' );
 	}
 
-	/** The path and query the browser is on now. */
-	path(): string {
-		const url = new URL( this.page.url() );
-		return url.pathname + url.search;
-	}
-
 	/** Opens the shop through an `?add-to-cart=` link, which adds `product` on the way. */
 	async gotoAddingToCart( product: CreatedProduct ) {
 		await this.page.goto( `/shop/?add-to-cart=${ product.id }` );

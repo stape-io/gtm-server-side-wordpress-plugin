@@ -18,11 +18,10 @@ export class AdminNewOrderPage {
 		const modal = this.page
 			.getByRole( 'main' )
 			.filter( { has: this.page.getByRole( 'heading', { name: 'Add products' } ) } );
-		await modal.getByRole( 'combobox', { name: 'Search for a product…' } ).click();
-		// The product search is a select2 box. Opening it focuses its search
-		// field, which opens outside the modal and has no name of its own (the
-		// box it belongs to is a combobox too), so the name is typed there.
-		await this.page.keyboard.type( product.name );
+		// The product search is a select2 box that WooCommerce opens with the
+		// modal, so a click on it would close it.
+		// eslint-disable-next-line playwright/no-raw-locators -- the search field has no name of its own, and the box it belongs to is a combobox too
+		await this.page.locator( '.select2-container--open .select2-search__field' ).fill( product.name );
 		await this.page.getByRole( 'listbox' ).getByRole( 'option', { name: product.name } ).click();
 		// Picking a product adds an empty row for the next one.
 		await modal.getByRole( 'row' ).filter( { hasText: product.name } ).getByRole( 'spinbutton' ).fill( String( quantity ) );

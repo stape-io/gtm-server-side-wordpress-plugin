@@ -17,8 +17,9 @@ permissions:
 
 # A newer push to the same pull request makes the in-flight run obsolete.
 # Pushes to master keep running, since each commit there is checked on its own.
+# The event name keeps a manual run from cancelling the nightly one.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || github.sha }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.head_ref || format('{0}-{1}', github.event_name, github.sha) }}
   cancel-in-progress: true
 
 jobs:
@@ -86,9 +87,10 @@ jobs:
   e2e:
     name: End-to-end (WordPress + WooCommerce${{ github.event_name == 'schedule' && ', latest' || '' }})
     runs-on: ubuntu-latest
-    # The suite currently takes seconds; the cap is here to stop a hung
-    # wp-env or browser from burning a full runner hour.
-    timeout-minutes: 15
+    # Stops a hung wp-env or browser from burning a full runner hour. A passing
+    # run takes about 10 minutes, and up to 13 when the nightly run's random
+    # order starts the longest case last.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -148,11 +150,13 @@ jobs:
       # PRs from forks; playwright.config.ts then leaves the reporter out).
       # Cases are matched by the @T{id} tag in each test title.
       # The nightly run starts the tests in a random order (--shuffle), so a
-      # test that depends on another one's leftovers fails there; the log's
-      # "shuffle seed N" replays that order: npm run test:e2e -- --shuffle N.
+      # test that depends on another one's leftovers fails there; the run's ID
+      # is the seed: npm run test:e2e -- --shuffle <run ID> replays that order.
       # PRs keep the fixed order, so their result doesn't depend on chance.
+      # --global-timeout (15 minutes) ends a suite that hangs before the job's
+      # own limit does: a job stopped by timeout-minutes has no report to upload.
       - name: Run e2e tests
-        run: npm run test:e2e ${{ github.event_name == 'schedule' && '-- --shuffle' || '' }}
+        run: npm run test:e2e -- --global-timeout=900000 ${{ github.event_name == 'schedule' && format('--shuffle {0}', github.run_id) || '' }}
         env:
           TESTOMATIO: ${{ secrets.TESTOMATIO }}
 
@@ -176,6 +180,21 @@ jobs:
         if: failure()
         run: npx wp-env --config=.wp-env.e2e.json run wordpress cat /var/www/html/wp-content/debug.log || true
 
+      # Posts a red nightly run to the team's Slack. A job stopped by timeout-minutes
+      # is "cancelled", not "failure". Without the secret the action fails,
+      # which continue-on-error keeps out of the job's result.
+      - name: Report a red nightly run to Slack
+        if: always() && github.event_name == 'schedule'
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: ravsamhq/notify-slack-action@be814b201e233b2dc673608aa46e5447c8ab13f2 # 2.5.0
+        with:
+          status: ${{ job.status }}
+          notify_when: failure,cancelled
+          notification_title: 'WordPress plugin: nightly e2e run {status_message}'
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL_ALERT }}
+
   # The multi-domain specs (tagged @multi-domain, left out of the job above)
   # on matrix sites: one WordPress + WooCommerce site per multilingual plugin,
   # serving French and German on fr.localhost and de.localhost
@@ -183,6 +202,8 @@ jobs:
   # name to the runner itself, so no hosts file is touched.
   e2e-multi-domain:
     name: End-to-end, multi-domain (${{ matrix.source }})
+    # These sites stay on their pinned versions, which a schedule doesn't change.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:

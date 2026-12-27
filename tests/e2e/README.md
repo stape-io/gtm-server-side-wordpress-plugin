@@ -54,19 +54,25 @@ domains on top.
 
 ### Pinned versions
 
-Both configs pin WordPress, WooCommerce and the Twenty Twenty-Five theme, so a
-PR can't go red because one of them shipped a release. CI's scheduled run
-(`.github/workflows/ci.yml`) tests against the latest releases every night.
-When it fails, either fix the regression or bump the pins in both configs, and
-in the matrix sites' configs (see Matrix sites), which the nightly run doesn't
-cover.
+Every config pins WordPress, WooCommerce and the Twenty Twenty-Five theme (the
+PHPUnit site has WordPress only), so a PR can't go red because one of them
+shipped a release. CI's scheduled run
+(`.github/workflows/ci.yml`) tests against the latest releases every night,
+except on the matrix sites (see Matrix sites), which stay on their pins.
+
+A red nightly run posts to the team's Slack, once the repository has the secret
+`SLACK_WEBHOOK_URL_ALERT`. Fix the regression or the test, then bump the pins:
+
+- `core` in every `.wp-env*.json`, and WooCommerce and the theme where the
+  config has them;
+- `wp-phpunit/wp-phpunit` in `composer.json`, to the same WordPress version.
 
 WP-CLI is pinned too, to 3.0.1. wp-env has no setting for it and always builds
 on the newest `wordpress:cli` image, so `patches/` holds a patch of wp-env with
 the version, which `npm ci` applies (`patch-package`). The same patch gives
-WP-CLI 512M: since 3.0 it keeps PHP's default limit of 128M, which WooCommerce
-nearly fills. The nightly run uses the pinned WP-CLI as well, so a new one is
-only tried by bumping it:
+WP-CLI 512M: since 3.0 it keeps PHP's default limit of 128M, and with
+WooCommerce 11.4 it needs up to 137M. The nightly run uses the pinned WP-CLI as
+well, so a new one is only tried by bumping it:
 
 - change the version in `node_modules/@wordpress/env/lib/runtime/docker/docker-config.js`
   and run `npx patch-package @wordpress/env`. Run it after upgrading
@@ -140,10 +146,10 @@ The rest is up to the author and the review.
   no state shared between tests, no order they rely on. (An exclusive test,
   in Store settings, runs while no other test runs, and is still
   independent.) The nightly CI run checks this: it starts the tests in
-  a random order (`--shuffle`). Its log prints `shuffle seed N`, and
-  `npm run test:e2e -- --shuffle N` starts them in that order again. With
-  more than one worker, which tests end up running side by side can still
-  differ; `--workers=1` replays the order exactly.
+  a random order (`--shuffle`). The seed is the run's ID, the number in its
+  URL: `npm run test:e2e -- --shuffle <run ID>` starts them in that order
+  again. With more than one worker, which tests end up running side by side
+  can still differ; `--workers=1` replays the order exactly.
 - **Specs import `test` and `expect` from `tests/e2e/fixtures`** (lint),
   never from `@playwright/test` directly.
 
@@ -154,11 +160,17 @@ The rest is up to the author and the review.
   and theme-specific markup stays in one place. Locators live only in
   `pages/`; the preflight, which runs on the base test, is the one exception.
 - **Priority:** `getByRole()` with a name, then `getByLabel()` for form
-  fields, then `getByText()`. CSS only for a stable WooCommerce core hook
-  (`form.cart`), with an `eslint-disable-next-line <rule> -- <why>` comment
-  (lint: the CSS needs the comment, and the comment needs the reason).
-  No XPath, no theme classes (`.wp-block-…`), no `nth()` / `first()` (lint),
-  unless the position is what the case checks.
+  fields, then `getByText()`. CSS only for a stable hook of WooCommerce or a
+  library it ships (`form.cart`, `.select2-search__field`), with an
+  `eslint-disable-next-line <rule> -- <why>` comment (lint: the CSS needs the
+  comment, and the comment needs the reason). No XPath, no theme classes
+  (`.wp-block-…`), no `nth()` / `first()` (lint), unless the position is what
+  the case checks.
+- **WooCommerce's own words change between releases**, so a label or message
+  of its own is matched only when nothing else tells the element apart. A
+  quantity field is the `spinbutton` in the product's form or row, or the one
+  whose name contains the product's, and the empty cart is found by
+  WooCommerce's class for it.
 - **The plugin's own settings fields in wp-admin** have no accessible name
   (no `<label>`, and WordPress's settings table has role=presentation), so
   `AdminSettingsPage` finds them by their id, the option they save, which the

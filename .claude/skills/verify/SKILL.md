@@ -25,8 +25,8 @@ npm run env:e2e:start
 
 Ready when the start command prints `✔ Done!` and `doctor.sh` (below)
 passes: the setup script runs before `Done!`, so a store that answers earlier
-may not be configured yet. A first start downloads WordPress 7.1.2 and
-WooCommerce 11.1.2 (about 2.5 minutes); later starts take about a minute.
+may not be configured yet. A first start downloads WordPress and
+WooCommerce (about 2.5 minutes); later starts take about a minute.
 Run the start in the background: it blocks until done. If a journey fails
 with `Executable doesn't exist`, the repo's Playwright version wants a newer
 browser: rerun `npx playwright install chromium`. `bin/wp-env-configure.sh` runs on every
