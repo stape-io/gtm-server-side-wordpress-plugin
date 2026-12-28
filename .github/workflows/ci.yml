@@ -53,12 +53,12 @@ jobs:
       # (bin/check-release.mjs). deploy.yml runs it again against the tag.
       - run: npm run check:release
 
-      # The package ships straight from the repository, so the bundle is
-      # committed. Fail if it no longer matches its source.
-      - name: Built bundle matches assets/src
+      # The package ships straight from the repository, so the bundles
+      # are committed. Fail if one no longer matches its source.
+      - name: Built bundles match assets/src
         run: |
           npm run build
-          git diff --exit-code -- assets/js/service-worker-patch.js
+          git diff --exit-code -- assets/js/service-worker-patch.js assets/js/consent-gate.js
 
   phpunit:
     name: PHPUnit (WordPress integration)

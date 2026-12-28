@@ -1,6 +1,6 @@
 <?php
 /**
- * Page caches: purged after a multi-domain save.
+ * Page caches: purges the active page cache plugins.
  *
  * @package    GTM_Server_Side
  * @subpackage GTM_Server_Side/includes

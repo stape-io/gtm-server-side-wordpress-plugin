@@ -14,6 +14,9 @@ defined( 'ABSPATH' ) || exit;
  * `gtm_server_side_domain_loaders` (ADR 0001): which rows need one, what a
  * save of the General tab fetches, and what the cron retries. The default
  * setup's loader stays with GTM_Server_Side_Customer_Loader_Handler::refresh().
+ *
+ * It also decides which saves of the General tab purge the page caches: a
+ * cached page keeps the old loader, or the old consent reader.
  */
 class GTM_Server_Side_Domain_Loaders {
 	/**
@@ -38,6 +41,16 @@ class GTM_Server_Side_Domain_Loaders {
 	);
 
 	/**
+	 * The options of the General tab that decide whether pages carry the
+	 * consent reader, apart from Same Origin and the domain settings.
+	 */
+	const CONSENT_READER_OPTIONS = array(
+		GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT,
+		GTM_SERVER_SIDE_FIELD_COOKIE_KEEPER,
+		GTM_SERVER_SIDE_FIELD_PLACEMENT,
+	);
+
+	/**
 	 * Watches a save of the General tab, so that the request's shutdown
 	 * fetches the loaders of the rows it changed and purges the page caches.
 	 *
@@ -45,9 +58,9 @@ class GTM_Server_Side_Domain_Loaders {
 	 */
 	public static function watch_saves() {
 		self::$before_save = array();
-		foreach ( array_merge( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ), self::SAME_ORIGIN_OPTIONS ) as $option ) {
+		foreach ( array_merge( array( GTM_SERVER_SIDE_FIELD_DOMAINS, GTM_SERVER_SIDE_FIELD_MULTI_DOMAIN_ENABLE ), self::CONSENT_READER_OPTIONS, self::SAME_ORIGIN_OPTIONS ) as $option ) {
 			add_action( 'update_option_' . $option, array( self::class, 'remember_before_save' ), 10, 3 );
-			add_action( 'add_option_' . $option, array( self::class, 'remember_added' ) );
+			add_action( 'add_option_' . $option, array( self::class, 'remember_added' ), 10, 2 );
 		}
 		// After the default setup's refresh, which keeps today's timing.
 		add_action( 'shutdown', array( self::class, 'fetch_after_save' ), 20 );
@@ -73,17 +86,20 @@ class GTM_Server_Side_Domain_Loaders {
 	 * action.
 	 *
 	 * @param string $option The option.
+	 * @param mixed  $value  Its first value.
 	 * @return void
 	 */
-	public static function remember_added( $option ) {
-		self::remember_before_save( false, null, $option );
+	public static function remember_added( $option, $value ) {
+		// WordPress stores every option of the tab on a save, so a new one can be added empty.
+		if ( ! empty( $value ) ) {
+			self::remember_before_save( false, $value, $option );
+		}
 	}
 
 	/**
 	 * Brings the rows' loaders up to date with a save that changed the
-	 * toggle, the rows or Same Origin, then purges the page caches unless
-	 * multiple domains were off before the save and still are, as the
-	 * shutdown action.
+	 * toggle, the rows or Same Origin, then purges the page caches if needed,
+	 * as the shutdown action.
 	 *
 	 * @return void
 	 */
@@ -95,11 +111,37 @@ class GTM_Server_Side_Domain_Loaders {
 		self::$before_save = array();
 
 		self::fetch_changed( $before );
-		if ( self::is_on() || self::was_on( $before ) ) {
+		if ( self::needs_purge( $before ) ) {
 			GTM_Server_Side_Helpers::finish_response();
 			$rows_before = $before[ GTM_SERVER_SIDE_FIELD_DOMAINS ] ?? array();
 			self::purge_page_caches( is_array( $rows_before ) ? array_keys( $rows_before ) : array() );
 		}
+	}
+
+	/**
+	 * Whether a save purges the page caches.
+	 *
+	 * @param array<string, mixed> $before The watched options' values before the save, by option name.
+	 * @return bool
+	 */
+	private static function needs_purge( array $before ) {
+		if ( self::waits_or_waited_for_consent( $before ) ) {
+			return true;
+		}
+		$changed_besides_consent_reader = array_diff_key( $before, array_flip( self::CONSENT_READER_OPTIONS ) );
+		return $changed_besides_consent_reader && ( self::is_on() || self::was_on( $before ) );
+	}
+
+	/**
+	 * Whether "Wait for marketing consent" is ticked, or was before the save.
+	 *
+	 * @param array<string, mixed> $before The watched options' values before the save, by option name.
+	 * @return bool
+	 */
+	private static function waits_or_waited_for_consent( array $before ) {
+		$waits  = get_option( GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT );
+		$waited = $before[ GTM_SERVER_SIDE_FIELD_WAIT_FOR_MARKETING_CONSENT ] ?? $waits;
+		return in_array( GTM_SERVER_SIDE_FIELD_VALUE_YES, array( $waited, $waits ), true );
 	}
 
 	/**

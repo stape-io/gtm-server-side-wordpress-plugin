@@ -188,6 +188,9 @@ The rest is up to the author and the review.
   grid's cart request differs by theme and the event is what the case checks,
   and so does `ProductPage.clickAddToCart()`, whose result is what the
   dataLayer gets or must not get.
+- **A time limit of the plugin's own** (GTM starts 1.5 s after the grant) runs
+  on a stopped clock: `StorefrontPage.pauseTimers()`, then `runTimersFor()`.
+  `holdRequests()` keeps a request unanswered meanwhile.
 
 ### Assertions
 
@@ -457,10 +460,10 @@ plugin's requests to Stape, recording what it sends - is a test plugin in
   store-wide filter), `endEmailVerificationGrace()`, for a guest order
   link opened more than 10 minutes later (`email-verification-grace.php`),
   `consentPlatform()`, a consent platform whose stored choice is in the
-  dataLayer before the plugin's consent script (`consent-platform.php`), and
+  dataLayer before the consent gate (`consent-platform.php`), and
   `cmpStandIn()`, the "CMP stand-in" fixtures of the GTM snippet injection
   folder: a stored grant, or a grant then a denial, pushed in `wp_head`
-  before the plugin's consent script (`cmp-stand-in.php`).
+  before the consent gate (`cmp-stand-in.php`).
 - **The loader cache is the test's own** after `loaderCache.isolate()`
   (`loader-cache.php`). The plugin caches the identifier's random prefix and
   the encoded Web GTM ID in two site-wide transients, not keyed by the
@@ -490,8 +493,8 @@ plugin's requests to Stape, recording what it sends - is a test plugin in
   nothing leaves the machine. A request sent with no test's cookie (cron, a
   `requestUtils` REST call) isn't recorded: what a case does as the store
   admin goes through the test's own browser, after `loginAsAdmin()`.
-- **The page cache plugins a multi-domain save purges** (WP Super Cache, WP
-  Rocket, LiteSpeed Cache, W3 Total Cache) are stood in for by
+- **The page cache plugins a save of the General tab can purge** (WP Super
+  Cache, WP Rocket, LiteSpeed Cache, W3 Total Cache) are stood in for by
   `page-cache-stand-in.php` while the stored option
   `gtm_server_side_e2e_page_cache_stand_in` is `yes`. Each purge adds a line
   to `gtm_server_side_e2e_page_cache_purges`, WP Rocket's with the URLs it
