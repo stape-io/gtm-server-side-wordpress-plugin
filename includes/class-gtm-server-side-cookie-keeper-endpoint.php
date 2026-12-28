@@ -4,7 +4,7 @@
  *
  * @package    GTM_Server_Side
  * @subpackage GTM_Server_Side/includes
- * @since      2.4.0
+ * @since      2.5.0
  */
 
 defined( 'ABSPATH' ) || exit;
